@@ -79,8 +79,14 @@ core = [
 # these are in place. Anything under packages/ is installed that way and belongs in no group.
 boot = ["lightdm", "plymouth"]
 
-# The metrics service the bar reads from, and its pacman hook.
-backend = ["valkey", "python-redis", "pacman-contrib"]
+# The metrics service the bar reads from: the store, the client the bar reads it through, and
+# what the service itself imports -- it is its own repository, which ./bootstrap.sh clones and
+# enables, so its dependencies are installed from here. The list is the one in its
+# docs/install.md; pacman-contrib is for its pacman hook.
+backend = [
+    "valkey", "python-redis", "pacman-contrib",
+    "python-schedule", "python-requests", "python-rich", "python-gobject", "python-obsws",
+]
 
 # Imported by the helper scripts. helper/list_dependencies.py checks this list against what
 # the code actually imports, and the pre-commit gate fails if they disagree.

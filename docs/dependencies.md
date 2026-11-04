@@ -46,6 +46,7 @@ working without them; this table says what each group's less obvious members are
 | Arch package | Role |
 |---|---|
 | `valkey` | Redis-compatible server; the backend service publishes to it and the bar reads from it |
+| `python-schedule`, `python-requests`, `python-rich`, `python-gobject`, `python-obsws` | imported by [yths.backend-service](https://github.com/yths/yths.backend-service), which `./bootstrap.sh` clones and enables; the list is that repository's `docs/install.md` and is not derived here |
 | `xorg-server`, `xorg-xinit` | X11 |
 | `qtile` | window manager (also provides `libqtile`) |
 | `ttf-iosevka-nerd` | `Iosevka NF`, the fallback font `[desktop] fallback_font_package` names in `setup.toml`. The theme's own font is installed from the bundle's `font.family` through `FONT_PACKAGES` in [../helper/fonts.py](../helper/fonts.py), and is not in `[packages]` at all |
