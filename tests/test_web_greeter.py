@@ -47,12 +47,13 @@ def test_two_roles_may_share_one_token(configuration: dict) -> None:
     assert variables["--surface"] == variables["--border"] == PALETTE["background"]
 
 
-def test_switching_theme_switches_the_login_screen(configuration: dict) -> None:
+def test_the_login_screen_stays_dark_whatever_the_desktop_theme(configuration: dict) -> None:
+    """Installing it needs root, so it cannot follow the twice-daily switch -- like plymouth."""
+    assert patch_web_greeter.PALETTE_VARIANT == "dark"
     theme_json = {"role_map": {"surface": "background"}}
-    dark = patch_web_greeter.theme_variables(configuration, theme_json, "w.png")
     configuration["state"]["theme"] = "light"
-    light = patch_web_greeter.theme_variables(configuration, theme_json, "w.png")
-    assert dark["--surface"] != light["--surface"]
+    variables = patch_web_greeter.theme_variables(configuration, theme_json, "w.png")
+    assert variables["--surface"] == PALETTE["background"]
 
 
 def test_the_font_comes_from_the_configuration(configuration: dict) -> None:

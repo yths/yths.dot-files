@@ -29,8 +29,9 @@ It has four parts:
 The usage map is recovered by reading the patcher sources with `ast` rather than by running
 them, which is what lets it render on a clone with no install. Two consumers diverge from
 what a static reading would say, so both are recorded explicitly rather than inferred:
-web-greeter's font size is **pinned** by its `theme.json#font_overrides`, and plymouth always
-renders the **dark** variant whatever `state.theme` holds.
+web-greeter's font size is **pinned** by its `theme.json#font_overrides`, and plymouth and
+web-greeter always render the **dark** variant whatever `state.theme` holds -- both install
+into root-owned directories, so neither can follow the light/dark switch.
 [`tests/test_list_palette.py`](../tests/test_list_palette.py) runs the patchers for real and
 fails if any field here disagrees with what they write.
 
@@ -143,7 +144,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | qtile | `configuration/qtile/config.py` | `widget.Chord(chords_colors=)` | direct | `configuration/qtile/config.py:837` |
 | rofi | `~/.config/rofi/theme_config.rasi` | `COLOR0` | direct | `helper/patch_rofi.py:53` |
 | tmux | `~/.config/tmux/tmux.conf` | `color0` | direct | `helper/patch_tmux.py:33` |
-| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--background` | direct | `configuration/web-greeter/themes/standard/theme.json#role_map` |
+| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--background` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
 
 #### `palette.blue`
 
@@ -179,7 +180,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `error_color` | via role `error` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
 | rofi | `~/.config/rofi/theme_config.rasi` | `COLOR2` | direct | `helper/patch_rofi.py:55` |
 | starship | `~/.config/starship.toml` | `palettes.theme.color3` | direct | `helper/patch_starship.py:27` |
-| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--failure` | direct | `configuration/web-greeter/themes/standard/theme.json#role_map` |
+| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--failure` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
 
 #### `palette.foreground`
 
@@ -216,7 +217,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | rofi | `~/.config/rofi/theme_config.rasi` | `MATCH` | embedded | `helper/patch_rofi.py:60` |
 | starship | `~/.config/starship.toml` | `palettes.theme.color0` | direct | `helper/patch_starship.py:24` |
 | tmux | `~/.config/tmux/tmux.conf` | `color3` | direct | `helper/patch_tmux.py:36` |
-| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--foreground` | direct | `configuration/web-greeter/themes/standard/theme.json#role_map` |
+| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--foreground` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
 
 #### `palette.foreground_muted`
 
@@ -232,7 +233,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | kitty | `~/.config/kitty/kitty.conf` | `color0` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 | kitty | `~/.config/kitty/kitty.conf` | `cursor` | direct | `helper/patch_kitty.py:58` |
 | starship | `~/.config/starship.toml` | `palettes.theme.color1` | direct | `helper/patch_starship.py:25` |
-| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--foreground-variant` | direct | `configuration/web-greeter/themes/standard/theme.json#role_map` |
+| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--foreground-variant` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
 
 #### `palette.green`
 
@@ -270,7 +271,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | rofi | `~/.config/rofi/theme_config.rasi` | `COLOR4` | direct | `helper/patch_rofi.py:57` |
 | starship | `~/.config/starship.toml` | `palettes.theme.color4` | direct | `helper/patch_starship.py:28` |
 | tmux | `~/.config/tmux/tmux.conf` | `color2` | direct | `helper/patch_tmux.py:35` |
-| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--highlight` | direct | `configuration/web-greeter/themes/standard/theme.json#role_map` |
+| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--highlight` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
 
 #### `palette.magenta`
 
@@ -298,7 +299,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | qtile | `configuration/qtile/config.py` | `widget.GroupBox(inactive=)` | direct | `configuration/qtile/config.py:814` |
 | rofi | `~/.config/rofi/theme_config.rasi` | `COLOR1` | direct | `helper/patch_rofi.py:54` |
 | tmux | `~/.config/tmux/tmux.conf` | `color1` | direct | `helper/patch_tmux.py:34` |
-| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--neutral` | direct | `configuration/web-greeter/themes/standard/theme.json#role_map` |
+| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--neutral` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
 
 #### `palette.notification`
 
@@ -311,7 +312,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | qtile | `configuration/qtile/config.py` | `widgets.location.WidgetLocation(notification_color=)` | direct | `configuration/qtile/config.py:979` |
 | qtile | `configuration/qtile/config.py` | `widgets.updates.WidgetUpdates(notification_color=)` | direct | `configuration/qtile/config.py:928` |
 | qtile | `configuration/qtile/config.py` | `widgets.vpn.WidgetVPN(notification_color=)` | direct | `configuration/qtile/config.py:995` |
-| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--notification` | direct | `configuration/web-greeter/themes/standard/theme.json#role_map` |
+| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--notification` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
 
 #### `palette.red`
 
@@ -332,7 +333,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `@define-color success` | direct | `helper/patch_gtk.py:ROLES` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `success_color` | via role `success` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
 | starship | `~/.config/starship.toml` | `palettes.theme.color2` | direct | `helper/patch_starship.py:26` |
-| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--success` | direct | `configuration/web-greeter/themes/standard/theme.json#role_map` |
+| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--success` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
 
 #### `palette.surface`
 
@@ -350,7 +351,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | lock | `~/.config/lock/environment` | `XSECURELOCK_AUTH_WARNING_COLOR` | direct | `helper/patch_lock.py:79` |
 | qtile | `configuration/qtile/config.py` | `widgets.claude_usage.WidgetClaudeUsage(warning_color=)` | direct | `configuration/qtile/config.py:879` |
 | qtile | `configuration/qtile/config.py` | `widgets.service_state.WidgetServiceState(warning_color=)` | direct | `configuration/qtile/config.py:1024` |
-| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--warning` | direct | `configuration/web-greeter/themes/standard/theme.json#role_map` |
+| web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--warning` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
 
 #### `palette.yellow`
 
@@ -451,18 +452,18 @@ The same records, keyed by the file each value lands in.
 
 | Field | Value | How |
 | --- | --- | --- |
-| `--background` | `palette.background` | direct |
-| `--failure` | `palette.failure` | direct |
+| `--background` | `palette.background` | direct, always dark |
+| `--failure` | `palette.failure` | direct, always dark |
 | `--font-family` | `font.family` | direct |
 | `--font-size` | `font.size` | pinned to 20 |
-| `--foreground` | `palette.foreground` | direct |
-| `--foreground-variant` | `palette.foreground_variant` | direct |
-| `--highlight` | `palette.highlight` | direct |
-| `--neutral` | `palette.neutral` | direct |
-| `--notification` | `palette.notification` | direct |
-| `--success` | `palette.success` | direct |
+| `--foreground` | `palette.foreground` | direct, always dark |
+| `--foreground-variant` | `palette.foreground_variant` | direct, always dark |
+| `--highlight` | `palette.highlight` | direct, always dark |
+| `--neutral` | `palette.neutral` | direct, always dark |
+| `--notification` | `palette.notification` | direct, always dark |
+| `--success` | `palette.success` | direct, always dark |
 | `--wallpaper-url` | `wallpapers.dark` | rendered, symlinked as wallpaper.png |
-| `--warning` | `palette.warning` | direct |
+| `--warning` | `palette.warning` | direct, always dark |
 
 #### `~/.config/dunst/dunstrc` (dunst)
 

@@ -27,7 +27,7 @@ explicitly rather than inferred, and ``tests/test_list_palette.py`` cross-checks
 map against what the patchers actually write:
 
 - web-greeter's font size is **pinned** by ``theme.json#font_overrides``, not themed.
-- plymouth always renders the **dark** variant, whatever ``state.theme`` holds.
+- plymouth and web-greeter always render the **dark** variant, whatever ``state.theme`` holds.
 
 ``generate_markdown`` returns the body that ``gendocs.py`` injects into
 ``docs/palette-reference.md``; running the module prints the same body, and ``--value`` /
@@ -459,8 +459,10 @@ def _module_numbers(tree: ast.AST) -> dict[str, float]:
 #: Patchers that pin the palette variant instead of following ``state.theme``. The walker
 #: cannot see this: ``render_theme(configuration, staged, PALETTE_VARIANT, name)`` passes the
 #: variant as an argument, so inside the function it is an ordinary parameter. Declared here
-#: with the fact it stands for, and asserted in tests/test_list_palette.py.
-PINNED_VARIANT: dict[str, str] = {"patch_plymouth": "dark"}
+#: with the fact it stands for, and asserted in tests/test_list_palette.py. web-greeter's
+#: records come from its theme manifests rather than ``_patcher_records``, which reads this
+#: entry itself.
+PINNED_VARIANT: dict[str, str] = {"patch_plymouth": "dark", "patch_web_greeter": "dark"}
 
 
 def _patcher_records(stem: str) -> list[Usage]:
@@ -631,7 +633,8 @@ def _web_greeter_records() -> list[Usage]:
         target = f"configuration/web-greeter/themes/{theme_dir.name}/theme.css"
         source = f"configuration/web-greeter/themes/{theme_dir.name}/theme.json"
         records += [
-            Usage(f"palette.{token}", "web-greeter", target, f"--{role}", HOW_DIRECT,
+            Usage(f"palette.{token}", "web-greeter", target, f"--{role}",
+                  f"{HOW_DIRECT}, always {PINNED_VARIANT['patch_web_greeter']}",
                   f"{source}#role_map")
             for role, token in manifest.get("role_map", {}).items()
         ]

@@ -247,6 +247,28 @@ def test_the_login_screen_font_size_is_reported_as_pinned(configuration: dict) -
     assert variables["--font-size"] != f"{configuration['font']['size']}px"
 
 
+# The login screen pins its variant the same way, and the map has to say so rather than let
+# a reader expect it to follow the light/dark switch.
+def test_the_login_screen_is_reported_as_always_dark(configuration: dict) -> None:
+    variant = patch_web_greeter.PALETTE_VARIANT
+    assert list_palette.PINNED_VARIANT["patch_web_greeter"] == variant
+    records = [
+        r for r in list_palette.usages()
+        if r.app == "web-greeter" and r.value.startswith("palette.")
+    ]
+    assert records
+    assert all(f"always {variant}" in record.how for record in records)
+
+    light = dict(configuration, state={"theme": "light"})
+    light["palette"] = {variant: PALETTE, "light": dict.fromkeys(PALETTE, "#ffffff")}
+    variables = patch_web_greeter.theme_variables(
+        light, {"role_map": {"surface": "background"}}, "wallpaper.png"
+    )
+    assert variables["--surface"] == PALETTE["background"], (
+        "the login screen followed state.theme; the map says it cannot"
+    )
+
+
 # `PALETTE_VARIANT` is passed to render_theme unconditionally, so state.theme never reaches
 # the boot splash. Reporting it as following the active theme would be a lie about a screen
 # nobody sees often enough to notice.
