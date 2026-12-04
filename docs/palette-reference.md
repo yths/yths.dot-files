@@ -110,6 +110,9 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `followed_fg` | direct | `helper/patch_btop.py:93` |
+| btop | `~/.config/btop/themes/palette.theme` | `main_bg` | direct | `helper/patch_btop.py:44` |
+| btop | `~/.config/btop/themes/palette.theme` | `selected_fg` | direct | `helper/patch_btop.py:50` |
 | dunst | `~/.config/dunst/dunstrc` | `global.background` | direct | `helper/patch_dunst.py:33` |
 | dunst | `~/.config/dunst/dunstrc` | `global.separator_color` | direct | `helper/patch_dunst.py:37` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `*:selected, *:selected:focus { color }` | via role `on-accent` | `helper/patch_gtk.py:RULES` |
@@ -150,24 +153,32 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `cached_end` | direct | `helper/patch_btop.py:75` |
+| btop | `~/.config/btop/themes/palette.theme` | `download_end` | direct | `helper/patch_btop.py:84` |
 | kitty | `~/.config/kitty/kitty.conf` | `color4` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 
 #### `palette.blue_variant`
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `cached_start` | direct | `helper/patch_btop.py:73` |
+| btop | `~/.config/btop/themes/palette.theme` | `download_start` | direct | `helper/patch_btop.py:82` |
+| btop | `~/.config/btop/themes/palette.theme` | `proc_misc` | direct | `helper/patch_btop.py:54` |
+| btop | `~/.config/btop/themes/palette.theme` | `temp_start` | direct | `helper/patch_btop.py:61` |
 | kitty | `~/.config/kitty/kitty.conf` | `color12` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 
 #### `palette.cyan`
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `available_end` | direct | `helper/patch_btop.py:78` |
 | kitty | `~/.config/kitty/kitty.conf` | `color6` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 
 #### `palette.cyan_variant`
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `available_start` | direct | `helper/patch_btop.py:76` |
 | kitty | `~/.config/kitty/kitty.conf` | `color14` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 
 #### `palette.failure`
@@ -186,6 +197,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `main_fg` | direct | `helper/patch_btop.py:45` |
 | dunst | `~/.config/dunst/dunstrc` | `global.foreground` | direct | `helper/patch_dunst.py:32` |
 | dunst | `~/.config/dunst/dunstrc` | `urgency_critical.foreground` | direct | `helper/patch_dunst.py:55` |
 | dunst | `~/.config/dunst/dunstrc` | `urgency_low.foreground` | direct | `helper/patch_dunst.py:60` |
@@ -223,6 +235,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `graph_text` | direct | `helper/patch_btop.py:52` |
 | dunst | `~/.config/dunst/dunstrc` | `urgency_low.format` | embedded | `helper/patch_dunst.py:62` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `@define-color muted` | direct | `helper/patch_gtk.py:ROLES` |
 
@@ -230,6 +243,8 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `proc_banner_fg` | direct | `helper/patch_btop.py:91` |
+| btop | `~/.config/btop/themes/palette.theme` | `title` | direct | `helper/patch_btop.py:46` |
 | kitty | `~/.config/kitty/kitty.conf` | `color0` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 | kitty | `~/.config/kitty/kitty.conf` | `cursor` | direct | `helper/patch_kitty.py:58` |
 | starship | `~/.config/starship.toml` | `palettes.theme.color1` | direct | `helper/patch_starship.py:25` |
@@ -239,18 +254,25 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `free_end` | direct | `helper/patch_btop.py:72` |
 | kitty | `~/.config/kitty/kitty.conf` | `color2` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 
 #### `palette.green_variant`
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `cpu_start` | direct | `helper/patch_btop.py:64` |
+| btop | `~/.config/btop/themes/palette.theme` | `free_start` | direct | `helper/patch_btop.py:70` |
+| btop | `~/.config/btop/themes/palette.theme` | `process_start` | direct | `helper/patch_btop.py:67` |
 | kitty | `~/.config/kitty/kitty.conf` | `color10` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 
 #### `palette.highlight`
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `followed_bg` | direct | `helper/patch_btop.py:92` |
+| btop | `~/.config/btop/themes/palette.theme` | `proc_follow_bg` | direct | `helper/patch_btop.py:89` |
+| btop | `~/.config/btop/themes/palette.theme` | `selected_bg` | direct | `helper/patch_btop.py:49` |
 | dunst | `~/.config/dunst/dunstrc` | `urgency_critical.format` | embedded | `helper/patch_dunst.py:57` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `*:selected, *:selected:focus { background-color }` | via role `accent` | `helper/patch_gtk.py:RULES` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `@define-color accent` | direct | `helper/patch_gtk.py:ROLES` |
@@ -277,18 +299,27 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `upload_end` | direct | `helper/patch_btop.py:87` |
 | kitty | `~/.config/kitty/kitty.conf` | `color5` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 
 #### `palette.magenta_variant`
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `temp_mid` | direct | `helper/patch_btop.py:62` |
+| btop | `~/.config/btop/themes/palette.theme` | `upload_start` | direct | `helper/patch_btop.py:85` |
 | kitty | `~/.config/kitty/kitty.conf` | `color13` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 
 #### `palette.neutral`
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `cpu_box` | direct | `helper/patch_btop.py:55` |
+| btop | `~/.config/btop/themes/palette.theme` | `div_line` | direct | `helper/patch_btop.py:59` |
+| btop | `~/.config/btop/themes/palette.theme` | `inactive_fg` | direct | `helper/patch_btop.py:51` |
+| btop | `~/.config/btop/themes/palette.theme` | `mem_box` | direct | `helper/patch_btop.py:56` |
+| btop | `~/.config/btop/themes/palette.theme` | `net_box` | direct | `helper/patch_btop.py:57` |
+| btop | `~/.config/btop/themes/palette.theme` | `proc_box` | direct | `helper/patch_btop.py:58` |
 | kitty | `~/.config/kitty/kitty.conf` | `color15` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 | plymouth | `/usr/share/plymouth/themes/<preset>/*.png` | `keyboard.png` | rendered, always dark | `helper/patch_plymouth.py:GLYPH_ASSETS` |
 | plymouth | `/usr/share/plymouth/themes/<preset>/*.png` | `lock.png` | rendered, always dark | `helper/patch_plymouth.py:GLYPH_ASSETS` |
@@ -305,6 +336,8 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `hi_fg` | direct | `helper/patch_btop.py:47` |
+| btop | `~/.config/btop/themes/palette.theme` | `proc_pause_bg` | direct | `helper/patch_btop.py:88` |
 | dunst | `~/.config/dunst/dunstrc` | `urgency_normal.format` | embedded | `helper/patch_dunst.py:52` |
 | qtile | `configuration/qtile/config.py` | `widgets.audio.WidgetAudio(notification_color=)` | direct | `configuration/qtile/config.py:895` |
 | qtile | `configuration/qtile/config.py` | `widgets.backlight.WidgetBacklight(notification_color=)` | direct | `configuration/qtile/config.py:946` |
@@ -318,12 +351,17 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `used_end` | direct | `helper/patch_btop.py:81` |
 | kitty | `~/.config/kitty/kitty.conf` | `color1` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 
 #### `palette.red_variant`
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `cpu_end` | direct | `helper/patch_btop.py:66` |
+| btop | `~/.config/btop/themes/palette.theme` | `process_end` | direct | `helper/patch_btop.py:69` |
+| btop | `~/.config/btop/themes/palette.theme` | `temp_end` | direct | `helper/patch_btop.py:63` |
+| btop | `~/.config/btop/themes/palette.theme` | `used_start` | direct | `helper/patch_btop.py:79` |
 | kitty | `~/.config/kitty/kitty.conf` | `color9` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 
 #### `palette.success`
@@ -339,6 +377,8 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `meter_bg` | direct | `helper/patch_btop.py:53` |
+| btop | `~/.config/btop/themes/palette.theme` | `proc_banner_bg` | direct | `helper/patch_btop.py:90` |
 | qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(unfocused_border=)` | direct | `configuration/qtile/config.py:743` |
 | qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(urgent_border=)` | direct | `configuration/qtile/config.py:747` |
 
@@ -363,6 +403,8 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 
 | App | Target | Field | How | Declared |
 | --- | --- | --- | --- | --- |
+| btop | `~/.config/btop/themes/palette.theme` | `cpu_mid` | direct | `helper/patch_btop.py:65` |
+| btop | `~/.config/btop/themes/palette.theme` | `process_mid` | direct | `helper/patch_btop.py:68` |
 | kitty | `~/.config/kitty/kitty.conf` | `color11` | direct | `helper/patch_kitty.py:ANSI_SLOTS` |
 
 #### `state.theme`
@@ -464,6 +506,53 @@ The same records, keyed by the file each value lands in.
 | `--success` | `palette.success` | direct, always dark |
 | `--wallpaper-url` | `wallpapers.dark` | rendered, symlinked as wallpaper.png |
 | `--warning` | `palette.warning` | direct, always dark |
+
+#### `~/.config/btop/themes/palette.theme` (btop)
+
+| Field | Value | How |
+| --- | --- | --- |
+| `available_end` | `palette.cyan` | direct |
+| `available_start` | `palette.cyan_variant` | direct |
+| `cached_end` | `palette.blue` | direct |
+| `cached_start` | `palette.blue_variant` | direct |
+| `cpu_box` | `palette.neutral` | direct |
+| `cpu_end` | `palette.red_variant` | direct |
+| `cpu_mid` | `palette.yellow_variant` | direct |
+| `cpu_start` | `palette.green_variant` | direct |
+| `div_line` | `palette.neutral` | direct |
+| `download_end` | `palette.blue` | direct |
+| `download_start` | `palette.blue_variant` | direct |
+| `followed_bg` | `palette.highlight` | direct |
+| `followed_fg` | `palette.background` | direct |
+| `free_end` | `palette.green` | direct |
+| `free_start` | `palette.green_variant` | direct |
+| `graph_text` | `palette.foreground_muted` | direct |
+| `hi_fg` | `palette.notification` | direct |
+| `inactive_fg` | `palette.neutral` | direct |
+| `main_bg` | `palette.background` | direct |
+| `main_fg` | `palette.foreground` | direct |
+| `mem_box` | `palette.neutral` | direct |
+| `meter_bg` | `palette.surface` | direct |
+| `net_box` | `palette.neutral` | direct |
+| `proc_banner_bg` | `palette.surface` | direct |
+| `proc_banner_fg` | `palette.foreground_variant` | direct |
+| `proc_box` | `palette.neutral` | direct |
+| `proc_follow_bg` | `palette.highlight` | direct |
+| `proc_misc` | `palette.blue_variant` | direct |
+| `proc_pause_bg` | `palette.notification` | direct |
+| `process_end` | `palette.red_variant` | direct |
+| `process_mid` | `palette.yellow_variant` | direct |
+| `process_start` | `palette.green_variant` | direct |
+| `selected_bg` | `palette.highlight` | direct |
+| `selected_fg` | `palette.background` | direct |
+| `temp_end` | `palette.red_variant` | direct |
+| `temp_mid` | `palette.magenta_variant` | direct |
+| `temp_start` | `palette.blue_variant` | direct |
+| `title` | `palette.foreground_variant` | direct |
+| `upload_end` | `palette.magenta` | direct |
+| `upload_start` | `palette.magenta_variant` | direct |
+| `used_end` | `palette.red` | direct |
+| `used_start` | `palette.red_variant` | direct |
 
 #### `~/.config/dunst/dunstrc` (dunst)
 

@@ -30,6 +30,7 @@ PURPOSE = {
     "picom": "compositor",
     "tmux": "terminal multiplexer",
     "kitty": "terminal",
+    "btop": "system monitor",
     "lock": "screen lock",
     "dunst": "notifications",
     "gtk 3": "application toolkit",

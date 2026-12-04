@@ -24,6 +24,7 @@ import shutil
 
 import list_palette
 import palette_tokens
+import patch_btop
 import patch_dunst
 import patch_gtk
 import patch_kitty
@@ -72,7 +73,7 @@ def configuration() -> dict:
 def home(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Path:
     """A HOME the patchers can write into, with the directories they do not create."""
     monkeypatch.setenv("HOME", str(tmp_path))
-    for directory in ("kitty", "rofi", "tmux", "dunst", "lock"):
+    for directory in ("kitty", "btop", "rofi", "tmux", "dunst", "lock"):
         (tmp_path / ".config" / directory).mkdir(parents=True, exist_ok=True)
     return tmp_path
 
@@ -87,6 +88,11 @@ def _plain(text: str, separator: str) -> dict[str, str]:
             key, _, value = line.partition(separator)
             fields[key.strip().strip(";").strip()] = value.strip().strip(";").strip()
     return fields
+
+
+def _btop(text: str) -> dict[str, str]:
+    """btop's theme file: ``theme[key]="value"``, keyed by what is inside the brackets."""
+    return dict(re.findall(r'^theme\[(\w+)\]="([^"]*)"$', text, flags=re.MULTILINE))
 
 
 def _ini(text: str) -> dict[str, str]:
@@ -122,6 +128,7 @@ def written_fields(configuration: dict, home: pathlib.Path) -> dict[str, dict[st
     generates into this repository and would leave the login screen showing the fixture.
     """
     patch_kitty.patch_kitty(configuration)
+    patch_btop.patch_btop(configuration)
     patch_tmux.patch_tmux(configuration)
     patch_starship.patch_starship(configuration)
     patch_dunst.patch_dunst(configuration)
@@ -133,6 +140,9 @@ def written_fields(configuration: dict, home: pathlib.Path) -> dict[str, dict[st
     return {
         "_gtk_css_raw": {"": stylesheet},
         "~/.config/kitty/kitty.conf": _plain(read("kitty/kitty.conf").read_text(), " "),
+        "~/.config/btop/themes/palette.theme": _btop(
+            read("btop/themes/palette.theme").read_text()
+        ),
         "~/.config/tmux/tmux.conf": _plain(read("tmux/tmux.conf").read_text(), "="),
         "~/.config/starship.toml": _flat_toml(read("starship.toml").read_text()),
         "~/.config/dunst/dunstrc": _ini(read("dunst/dunstrc").read_text()),

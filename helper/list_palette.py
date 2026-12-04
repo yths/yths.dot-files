@@ -147,6 +147,7 @@ HOW_RENDERED = "rendered"
 #: into fiction the way a hand-written table otherwise would.
 TARGETS: dict[tuple[str, str], str] = {
     ("patch_kitty", "kitty_configuration"): "~/.config/kitty/kitty.conf",
+    ("patch_btop", "btop_theme"): "~/.config/btop/themes/palette.theme",
     ("patch_lock", "lock_environment"): "~/.config/lock/environment",
     ("patch_tmux", "patch_tmux"): "~/.config/tmux/tmux.conf",
     ("patch_starship", "patch_starship"): "~/.config/starship.toml",
@@ -162,6 +163,7 @@ TARGETS: dict[tuple[str, str], str] = {
 #: The app each patcher module configures, for the ``app`` column.
 APPS: dict[str, str] = {
     "patch_kitty": "kitty",
+    "patch_btop": "btop",
     "patch_lock": "lock",
     "patch_tmux": "tmux",
     "patch_starship": "starship",

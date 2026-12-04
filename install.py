@@ -146,6 +146,7 @@ STATIC_INSTALLS = (
     ("picom", "~/.config/picom", "picom"),
     ("tmux", "~/.config/tmux", "tmux"),
     ("kitty", "~/.config/kitty", "kitty"),
+    ("btop", "~/.config/btop", "btop"),
     ("lock", "~/.config/lock", "lock"),
     ("dunst", "~/.config/dunst", "dunst"),
     ("gtk/gtk-3.0", "~/.config/gtk-3.0", "gtk 3"),

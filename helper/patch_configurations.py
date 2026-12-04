@@ -18,6 +18,7 @@ from collections.abc import Callable
 from typing import Any
 
 import palette_tokens
+from patch_btop import patch_btop
 from patch_dunst import patch_dunst
 from patch_gtk import patch_gtk
 from patch_kitty import patch_kitty
@@ -37,6 +38,25 @@ from utils import logger
 _REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
 
+def signal_every(process: str, signum: signal.Signals) -> None:
+    """Send ``signum`` to every running process named exactly ``process``.
+
+    Nothing running is not an error: the program is simply not open, and picks up the new
+    configuration when it next starts.
+    """
+    try:
+        result = subprocess.run(
+            ["pgrep", "-x", process], capture_output=True, text=True, check=False
+        )
+    except OSError:
+        logger.info(f"pgrep is unavailable; {process} was not reloaded ...")
+        return
+    for pid in result.stdout.split():
+        if pid.isdigit():
+            with contextlib.suppress(OSError, ValueError):
+                os.kill(int(pid), signum)
+
+
 def reload_kitty() -> None:
     """Make every running kitty re-read the configuration just written.
 
@@ -49,19 +69,16 @@ def reload_kitty() -> None:
     add an ``include`` and leaves a kitty.conf.bak beside it -- inside the repository, since
     ~/.config/kitty is a symlink to it.
     """
-    try:
-        result = subprocess.run(
-            ["pgrep", "-x", "kitty"], capture_output=True, text=True, check=False
-        )
-    except OSError:
-        logger.info("pgrep is unavailable; kitty was not reloaded ...")
-        return
-    pids = [pid for pid in result.stdout.split() if pid.isdigit()]
-    if not pids:
-        return
-    for pid in pids:
-        with contextlib.suppress(OSError, ValueError):
-            os.kill(int(pid), signal.SIGUSR1)
+    signal_every("kitty", signal.SIGUSR1)
+
+
+def reload_btop() -> None:
+    """Make every running btop re-read btop.conf, and with it the theme file it names.
+
+    btop watches neither file. SIGUSR2 is its own "reload config from disk", and the theme is
+    re-read with the configuration even though its name has not changed.
+    """
+    signal_every("btop", signal.SIGUSR2)
 
 
 def reload_qutebrowser() -> None:
@@ -92,6 +109,7 @@ PATCHERS: tuple[tuple[str, Callable[[dict[str, Any]], None]], ...] = (
     ("rofi", patch_rofi),
     ("xorg", patch_xorg),
     ("kitty", patch_kitty),
+    ("btop", patch_btop),
     ("lock", patch_lock),
     ("tmux", patch_tmux),
     ("starship", patch_starship),
@@ -165,7 +183,7 @@ def patch_vsc_subprocess(configuration: dict[str, Any]) -> bool:
     """Patch VSCode, which runs as a subprocess rather than a registry entry.
 
     It takes CLI arguments, and keeping it out of ``PATCHERS`` keeps the heavyweight ``colour``
-    import off the path of the nine patchers that do not need it.
+    import off the path of the patchers that do not need it.
 
     Called from ``patch_all`` rather than from ``reload_applications``, where it used to live.
     That put it on the one path ``install.py`` does not take: installing and migrating both call
@@ -204,6 +222,7 @@ def reload_applications(configuration: dict[str, Any]) -> None:
         ]
     )
     reload_kitty()
+    reload_btop()
     reload_qutebrowser()
     subprocess.call(args=["qtile", "cmd-obj", "-o", "cmd", "-f", "restart"])
 

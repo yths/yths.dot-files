@@ -145,6 +145,7 @@ What the installer links into place, and where. The screenshots on this page sho
 | picom | `~/.config/picom` | compositor |
 | tmux | `~/.config/tmux` | terminal multiplexer |
 | kitty | `~/.config/kitty` | terminal |
+| btop | `~/.config/btop` | system monitor |
 | lock | `~/.config/lock` | screen lock |
 | dunst | `~/.config/dunst` | notifications |
 | gtk 3 | `~/.config/gtk-3.0` | application toolkit |

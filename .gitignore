@@ -47,6 +47,12 @@ configuration/kitty/kitty.conf.bak
 configuration/kitty/current-theme.conf
 configuration/kitty/themes/
 
+# btop's whole configuration is generated the same way: helper/patch_btop.py writes btop.conf
+# and the theme it names through the ~/.config/btop symlink. btop would rewrite btop.conf on
+# exit as well, which the patcher turns off; settings live in helper/patch_btop.py.
+configuration/btop/btop.conf
+configuration/btop/themes/
+
 # GTK's stylesheet and settings, written whole by helper/patch_gtk.py for each toolkit
 # version. The file chooser and light/dark preferences are not here at all: they are
 # GSettings, which lives in dconf, so the patcher applies them rather than writing them.
