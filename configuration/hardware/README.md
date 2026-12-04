@@ -49,7 +49,9 @@ as hostname to `{device: level}`, where the device is the directory name under
 
 The bar's backlight cell shows the icon alone at that level (±1 point) and the offset in
 percentage points of the range otherwise. A machine with no entry shows the plain level; one
-with no backlight, nothing. qtile reads the file at start, so restart it after an edit.
+with no backlight, nothing. Middle-click the cell to set the backlight back to that level
+(`brightnessctl set <level>`); without an entry the click does nothing. qtile reads the file
+at start, so restart it after an edit.
 
 ## `modprobe/`
 

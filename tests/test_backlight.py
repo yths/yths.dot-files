@@ -63,3 +63,22 @@ def test_the_target_is_read_for_this_host(tmp_path: pathlib.Path) -> None:
 def test_the_tracked_file_is_valid_json() -> None:
     path = pathlib.Path(utils.REPOSITORY_ROOT) / "configuration" / "hardware" / "backlight.json"
     assert isinstance(json.loads(path.read_text(encoding="utf-8")), dict)
+
+
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [
+        (("intel_backlight", 750), ["brightnessctl", "--quiet", "--device", "intel_backlight", "set", "750"]),
+        ((None, 549), ["brightnessctl", "--quiet", "set", "549"]),
+        (None, None),
+    ],
+)
+def test_middle_click_sets_the_target(
+    monkeypatch: pytest.MonkeyPatch, target: tuple | None, expected: list[str] | None,
+) -> None:
+    launched: list[list[str]] = []
+    monkeypatch.setattr(
+        "widgets.backlight.subprocess.Popen", launched.append,
+    )
+    WidgetBacklight(r=None, target=target).reset_to_target()
+    assert launched == ([expected] if expected else [])

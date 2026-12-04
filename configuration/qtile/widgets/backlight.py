@@ -5,12 +5,15 @@ and ``max_brightness`` per device) and renders an icon. With a target recorded f
 in ``configuration/hardware/backlight.json`` -- the raw level that measured 120 cd/m² when
 the display was calibrated, see docs/install.md -- the icon alone means "on target", and an
 offset in percentage points of the range follows it otherwise, in ``notification_color``:
-off-calibration is worth knowing and nothing to act on. Without a target the plain level is
-shown. A machine without a backlight shows nothing. ``BackgroundPoll`` based.
+off-calibration is worth knowing and nothing to act on. Middle-click puts the backlight back on
+the target. Without a target the plain level is shown and the click does nothing. A machine
+without a backlight shows nothing. ``BackgroundPoll`` based.
 """
 
+import contextlib
 import json
 import socket
+import subprocess
 from typing import Any
 
 import libqtile.widget.base
@@ -59,6 +62,21 @@ class WidgetBacklight(libqtile.widget.base.BackgroundPoll):
         #: The active vocabulary, passed down from config.py the same way the colours are.
         #: Defaults to ASCII so a widget built without one still draws something.
         self.symbols = symbols or vocabulary.SYMBOLS
+
+        self.add_callbacks({"Button2": self.reset_to_target})
+
+    def reset_to_target(self) -> None:
+        """Set the backlight to the calibrated level, through the same ``brightnessctl`` the
+        brightness keys use. The level is raw, not a percentage, so it lands exactly on the
+        value that was measured."""
+        if self.target is None:
+            return
+        device, level = self.target
+        arguments = ["brightnessctl", "--quiet"]
+        if device is not None:
+            arguments += ["--device", device]
+        with contextlib.suppress(OSError):
+            subprocess.Popen([*arguments, "set", str(level)])
 
     def _device(self, devices: dict[str, Any]) -> dict[str, Any] | None:
         """The target's device when it is present, else the first one published."""
