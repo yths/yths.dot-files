@@ -28,7 +28,9 @@ get there.
 To change the theme, the fallback font or the package list, edit
 [../setup.toml](../setup.toml) between the `cd` and the `./bootstrap.sh`; it is the one file
 the whole install reads. `./bootstrap.sh --dry-run` prints what would happen and stops;
-`--skip-system` leaves the login screen and boot splash alone; `--dev` adds the development
+`--skip-system` leaves the login screen and boot splash alone; `--blacklist-nouveau` keeps
+the `nouveau` driver off a laptop's secondary NVIDIA GPU (see
+[NVIDIA Laptop GPU](#nvidia-laptop-gpu)); `--dev` adds the development
 packages (ruff, pytest and the test tools; see
 [CONTRIBUTING.md](../CONTRIBUTING.md#setup) to add them later). NordVPN and Visual Studio
 Code are installed by default. It is safe to re-run.
@@ -49,14 +51,17 @@ In order, so a failure is easy to place:
    broken: `nody-greeter` (the login screen's greeter; minutes of npm) and
    `python-colour-science` (with its hidden `openimageio` dependency). Each is skipped when
    already installed.
-5. Enables the PipeWire and PulseAudio-compatible sockets and WirePlumber user service,
+5. With `--blacklist-nouveau` only, installs
+   [configuration/hardware/modprobe/blacklist-nouveau.conf](../configuration/hardware/modprobe/blacklist-nouveau.conf)
+   to `/etc/modprobe.d/` and rebuilds the initramfs with `mkinitcpio -P`.
+6. Enables the PipeWire and PulseAudio-compatible sockets and WirePlumber user service,
    then checks the audio server with `pactl info`. Clones
    [yths.backend-service](https://github.com/yths/yths.backend-service) beside this
    repository, or updates that clone, and runs its `./install.sh`: valkey, the service's
    packages, the credentials it needs, the user service and its pacman hook. Re-running
    bootstrap re-runs it, which is how the backend is updated. Backend setup failures are not
    fatal; the bar runs without its metrics.
-6. Runs `python install.py --system`: symlinks the configuration into `~/.config`, writes
+7. Runs `python install.py --system`: symlinks the configuration into `~/.config`, writes
    `~/.config/config.json` from the theme bundle, patches every application, then -- as root,
    asked for once -- installs the login screen, points LightDM at `nody-greeter`, enables
    `lightdm.service` *without starting it* (started from the console it would take the console
@@ -110,6 +115,24 @@ python helper/patch_plymouth.py --install --rebuild
 
 The installer warns if the hook is missing. Bootstrap also verifies that the configured theme
 is selected and retries the theme install if needed. Reboot for the changes to take effect.
+
+### NVIDIA Laptop GPU
+
+On a laptop with a render-only NVIDIA chip -- a GeForce MX150 in a ThinkPad T480 is the known
+case -- `nouveau` can hang in the initramfs for about a minute and then crash. A LUKS password
+typed within that minute of power-on appears to do nothing, and after a low-battery shutdown
+the boot can stay stuck until a power cycle. `journalctl -b -k | grep -E 'nouveau|Oops'`
+shows it as an `Oops` with `gp102_acr_wpr_patch` in the trace.
+
+Blacklisting the driver fixes it; such a chip has no display outputs, so nothing is lost:
+
+```bash
+sudo install -m 0644 configuration/hardware/modprobe/blacklist-nouveau.conf /etc/modprobe.d/
+sudo mkinitcpio -P
+```
+
+`./bootstrap.sh --blacklist-nouveau` does the same during the install. Details, and how to
+undo it, are in [configuration/hardware/](../configuration/hardware/README.md#modprobe).
 
 ### Screen Lock Feedback
 

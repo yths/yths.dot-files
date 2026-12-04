@@ -347,6 +347,14 @@ Edit `/etc/mkinitcpio.conf`:
   HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)
   ```
 
+On a laptop with a secondary NVIDIA GPU that hangs the boot under `nouveau` (a ThinkPad T480's
+MX150, for one), blacklist the driver before regenerating; see
+[configuration/hardware/](../configuration/hardware/README.md#modprobe):
+
+```bash
+printf 'blacklist nouveau\noptions nouveau modeset=0\n' > /etc/modprobe.d/blacklist-nouveau.conf
+```
+
 Regenerate the boot images:
 
 ```bash

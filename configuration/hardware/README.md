@@ -51,6 +51,30 @@ The bar's backlight cell shows the icon alone at that level (±1 point) and the 
 percentage points of the range otherwise. A machine with no entry shows the plain level; one
 with no backlight, nothing. qtile reads the file at start, so restart it after an edit.
 
+## `modprobe/`
+
+`blacklist-nouveau.conf` keeps the `nouveau` driver off a laptop's secondary NVIDIA GPU. On
+eridu (ThinkPad T480, GeForce MX150 / GP108) nouveau's probe in the initramfs reads
+`fb: 0 MiB`, faults on the card's registers, hangs for a minute and then oopses in
+`gp102_acr_wpr_patch`, about 62 s after power-on on every boot. A LUKS password typed
+inside that minute waits behind it, so the boot appears stuck right after the password;
+after a shutdown on a drained battery it can stay stuck past the oops until a power cycle.
+The MX150 has no display outputs, so nothing is lost by leaving it without a driver.
+
+Install it, only on a machine with this problem:
+
+```bash
+./bootstrap.sh --blacklist-nouveau        # as part of the install
+# or, on a machine that already runs the desktop:
+sudo install -m 0644 configuration/hardware/modprobe/blacklist-nouveau.conf /etc/modprobe.d/
+sudo mkinitcpio -P
+```
+
+The rebuild matters: the `modconf` hook copies `/etc/modprobe.d/` into the initramfs, and
+that is where the hang happens. Check with
+`journalctl -b -k | grep -E 'nouveau|Oops'` after a reboot -- it should print nothing.
+Undo by deleting `/etc/modprobe.d/blacklist-nouveau.conf` and rebuilding again.
+
 ## `edid/`
 
 A corrected EDID dump for a monitor that reports its physical dimensions wrongly, which

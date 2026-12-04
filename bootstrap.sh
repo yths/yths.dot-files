@@ -6,6 +6,9 @@
 #                                     the test tools), for changing the repository
 #     ./bootstrap.sh --dry-run        print what would happen and stop
 #     ./bootstrap.sh --skip-system    leave the boot splash and login screen alone
+#     ./bootstrap.sh --blacklist-nouveau
+#                                     keep nouveau off a laptop's secondary NVIDIA GPU,
+#                                     where it hangs the boot (configuration/hardware/)
 #
 # From a console on a machine that has nothing yet, it is the whole install: packages, the
 # ones under packages/ that the AUR cannot build, the services, the configuration, the login
@@ -28,12 +31,14 @@ DEFAULT_CLONE_PATH="$HOME/repositories/yths.dot-files"
 dry_run=false
 development=false
 system=true
+blacklist_nouveau=false
 for argument in "$@"; do
     case "$argument" in
         --dry-run) dry_run=true ;;
         --dev) development=true ;;
         --skip-system) system=false ;;
-        -h|--help) sed -n '2,19p' "$0" | sed 's/^# \?//'; exit 0 ;;
+        --blacklist-nouveau) blacklist_nouveau=true ;;
+        -h|--help) sed -n '2,22p' "$0" | sed 's/^# \?//'; exit 0 ;;
         *) printf 'unknown option: %s\n' "$argument" >&2; exit 2 ;;
     esac
 done
@@ -163,6 +168,18 @@ if [ -n "$theme_font" ]; then
     say "Installing the theme's font: $theme_font"
     run yay -S --needed --noconfirm "$theme_font" \
         || printf 'Could not install %s; the desktop falls back to the font in setup.toml.\n' "$theme_font" >&2
+fi
+
+# --- nouveau, only when asked: whether it breaks the boot depends on the GPU ---------------
+# On a laptop whose NVIDIA chip only renders (an MX150 in a ThinkPad T480), nouveau's probe in
+# the initramfs hangs for a minute and then oopses, and typing the LUKS password inside that
+# minute stalls the boot behind it -- after a full battery drain, for good. The modconf hook
+# copies /etc/modprobe.d into the initramfs, so the rebuild is what keeps it out of early boot.
+if $blacklist_nouveau; then
+    say "Blacklisting nouveau and rebuilding the initramfs"
+    run sudo install -m 0644 "$REPOSITORY_PATH/configuration/hardware/modprobe/blacklist-nouveau.conf" \
+        /etc/modprobe.d/blacklist-nouveau.conf
+    run sudo mkinitcpio -P
 fi
 
 say "Enabling PipeWire audio"
