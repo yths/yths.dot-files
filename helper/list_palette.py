@@ -135,7 +135,6 @@ HOW_DIRECT = "direct"
 HOW_EMBEDDED = "embedded"
 HOW_ALIASED = "via role"
 HOW_PINNED = "pinned"
-HOW_NEAREST = "nearest match"
 HOW_RENDERED = "rendered"
 
 #: Where each extracted function's output lands. Keyed by ``(module stem, function)`` rather

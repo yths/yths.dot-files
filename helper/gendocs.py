@@ -211,7 +211,7 @@ def stale_verification_markers(today: datetime.date | None = None) -> list[str]:
     overnight, with the only available remedy being to edit the date -- which is worse than
     saying nothing, because it teaches the marker to lie.
     """
-    # UTC rather than local: the threshold is six months, so which side of midnight the
+    # UTC rather than local: the threshold is a quarter, so which side of midnight the
     # machine is on cannot change the answer, and an aware clock keeps ruff's DTZ rules
     # meaningful everywhere else in this file.
     today = today or datetime.datetime.now(tz=datetime.UTC).date()

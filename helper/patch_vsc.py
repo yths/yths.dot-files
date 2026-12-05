@@ -77,11 +77,6 @@ def list_replace_value(
 #: The two variants a bundle carries, and the order they are built in.
 MODES = ("dark", "light")
 
-#: Where VSCode reads the settings from. ``install.py`` symlinks the patcher's output here,
-#: so this is a fact about the install rather than a path anything below opens.
-USER_SETTINGS_PATH = os.path.join("~", ".config", "Code", "User", "settings.json")
-
-
 #: The built-in theme pinned underneath each template, by its file in VSCode's
 #: ``theme-defaults`` extension, and the theme the templates' colours are taken from: see
 #: ``refresh_vsc_templates``. Pinned rather than left to VSCode's default: every colour the

@@ -300,8 +300,8 @@ def install_theme(
 def install_system(configuration: dict[str, Any], *, prompt: bool = False) -> bool:
     """Patch the login screen for ``configuration``, install it and point LightDM at it.
 
-    The system patchers' common entry point; ``patch_plymouth.install_system`` is the other,
-    and ``helper/patch_configurations.SYSTEM_PATCHERS`` lists both. Installs the default
+    The system patchers' common entry point; ``patch_plymouth.install_system`` is another,
+    and ``helper/patch_configurations.SYSTEM_PATCHERS`` lists them all. Installs the default
     source theme under the active theme's name, then makes sure LightDM runs nody-greeter and
     is enabled. ``prompt`` decides whether root may be asked for. Returns whether the login
     screen will show it at the next boot.

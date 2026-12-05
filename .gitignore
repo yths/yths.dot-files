@@ -1,5 +1,5 @@
-# This repository ships no Python packaging — no sdist, no wheel, no virtualenv, no test
-# runner. What follows is only what this tree actually produces. It replaced GitHub's
+# This repository ships no Python packaging — no sdist, no wheel, no virtualenv.
+# What follows is only what this tree actually produces. It replaced GitHub's
 # Python template, of which 78 of 89 rules could never have matched anything here.
 
 ### Python bytecode ###

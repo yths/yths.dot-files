@@ -104,7 +104,7 @@ INDICATORS = {"stop": "success", "error": "failure"}
 def legible_reach(surface: str, toward: str, text: str) -> float:
     """How far ``surface`` can move toward ``toward`` before ``text`` stops reading on it.
 
-    A weight for :func:`color_match.mix`, found by walking the mix in hundredths until the
+    A weight for :func:`palette_tokens.mix`, found by walking the mix in hundredths until the
     contrast drops under body text's. Zero when the text does not read on the surface itself.
     """
     reach = -1

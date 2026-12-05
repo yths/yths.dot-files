@@ -179,7 +179,7 @@ def tracked_bundles() -> list[str]:
 def monitor_average(configuration: dict[str, Any], key: str) -> float | None:
     """Mean of ``key`` across the detected monitors, or ``None`` when there are none.
 
-    Three patchers scale something to the display: rofi's width, xorg's DPI, dunst's offset.
+    Two patchers scale something to the display: xorg's DPI and dunst's offset.
     ``None`` rather than a zero or a raise, because with no monitors there is no meaningful
     average and the caller's right move is to leave its app alone -- computing one anyway
     divides by zero, in the middle of a patcher that may already have opened its target for

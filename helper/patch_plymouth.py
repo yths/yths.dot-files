@@ -355,8 +355,8 @@ def install_system(
 ) -> bool:
     """Render the boot splash for ``configuration``, install it and make it the default.
 
-    The system patchers' common entry point; ``patch_web_greeter.install_system`` is the
-    other, and ``helper/patch_configurations.SYSTEM_PATCHERS`` lists both. Rebuilds the
+    The system patchers' common entry point; ``patch_web_greeter.install_system`` is
+    another, and ``helper/patch_configurations.SYSTEM_PATCHERS`` lists them all. Rebuilds the
     initramfs by default, since that is what makes the change visible. ``prompt`` decides
     whether root may be asked for; without it this succeeds only when root is already
     available. Returns whether the splash is installed.

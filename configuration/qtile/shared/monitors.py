@@ -14,8 +14,6 @@ from typing import Any
 import screeninfo
 import shared.state
 
-#: The geometry recorded per monitor. Anything reading ``configuration["monitors"]`` expects
-#: these keys, so a change here is a change to the schema in docs/config-schema.md.
 MILLIMETRES_PER_INCH = 25.4
 
 

@@ -222,7 +222,7 @@ def bluetooth_devices(configuration: dict[str, Any], symbols: dict[str, Any]) ->
 
 
 def undeclared(configuration: dict[str, Any]) -> list[str]:
-    """Override keys that no default declares, newest rot first.
+    """Override keys that no default declares, in alphabetical order.
 
     An override of a key nothing reads is silent: the bundle looks like it set something and
     no surface changes. ``helper/gendocs.py`` refuses a commit while this is non-empty.

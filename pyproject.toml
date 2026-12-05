@@ -84,14 +84,12 @@ max-returns = 12
 # are the ones expected. Each is logged with its traceback and the reload tried again.
 "configuration/qtile/shared/screens.py" = ["BLE001"]
 # S101 flags `assert`, which is how a test states its expectation -- the rule exists because
-# asserts vanish under `python -O`, which is not how pytest runs. SLF001 flags reaching into a
-# module's private helpers, which is what a unit test does; routing every one through a public
-# wrapper that exists only for the test would be worse than the rule it satisfies.
-"tests/*" = ["S101", "SLF001"]
+# asserts vanish under `python -O`, which is not how pytest runs.
+"tests/*" = ["S101"]
 # qtile loads this file through a symlink, so helper/ has to go on sys.path before the widget
 # modules are imported -- several of them read the symbol vocabulary that lives there. That
 # one statement makes every import after it "out of order" as far as E402 is concerned, and
-# the alternative is a `# noqa: E402` on each of the fourteen. The imports are in fact
+# the alternative is a `# noqa: E402` on each of them. The imports are in fact
 # ordered; what precedes them is the path they need to resolve against.
 "configuration/qtile/config.py" = ["E402"]
 # Widgets are constructed from config.py with one keyword per themeable thing -- the colours,

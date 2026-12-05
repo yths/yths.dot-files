@@ -1,7 +1,7 @@
 #!/bin/sh
 # Lock the screen.
 #
-# Bound to mod+control+x and to XF86ScreenSaver in qtile, and run by xss-lock when the X
+# Bound to mod+Home and to XF86ScreenSaver in qtile, and run by xss-lock when the X
 # idle timer fires, when systemd asks for a session lock, and before suspend.
 #
 # The colours and the font come from `environment`, which helper/patch_lock.py generates from

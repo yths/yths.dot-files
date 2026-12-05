@@ -1,6 +1,6 @@
 """List the screenshots the README shows, in the order a boot shows them.
 
-``SHOTS`` is the one table: ``capture_tour.py`` and ``capture_boot.py`` write the files it
+``SHOTS`` is the one table: ``capture_tour.py`` writes the files it
 names, ``gendocs.py`` injects ``generate_markdown`` into ``README.md``, and the tests hold the
 files to the size it allows. ``inputs_digest`` is what a capture is recorded against, so a
 palette that has moved on since the screenshots were taken can be noticed.
@@ -137,8 +137,8 @@ def read_manifest() -> dict:
 def record(files: list[str]) -> None:
     """Record ``files`` as captured from the current inputs, keeping the other entries.
 
-    Merged rather than rewritten because the tour is captured by two tools: the boot frames
-    need root and are taken separately, and neither run may forget the other's files.
+    Merged rather than rewritten because the tour is captured in two runs: the boot frames
+    are taken in a sandbox of their own, and neither run may forget the other's files.
     """
     manifest = read_manifest()
     recorded = dict(manifest.get("files") or {})
