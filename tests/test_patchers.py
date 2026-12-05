@@ -28,6 +28,7 @@ import patch_tmux
 import patch_xorg
 import pytest
 import toml
+from conftest import reload_applications
 
 PALETTE = {
     "background": "#322f2f", "foreground": "#d5d1d1", "foreground_variant": "#fffbfb",
@@ -410,3 +411,24 @@ def test_reloading_does_not_also_patch(monkeypatch: pytest.MonkeyPatch) -> None:
     source = pathlib.Path("helper/patch_configurations.py").read_text()
     reload_body = source[source.index("def reload_applications("):source.index("def main(")]
     assert "patch_vsc" not in reload_body, "VSCode patching belongs in patch_all"
+
+
+# tmux is in setup.toml's optional group. Without it the reload raised FileNotFoundError at
+# its second step, so kitty, btop and qutebrowser kept the old palette and qtile its old bar.
+def test_a_program_that_is_not_installed_does_not_stop_the_reload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ran = []
+
+    def call(args: list[str]) -> int:
+        if args[0] == "tmux":
+            raise FileNotFoundError(args[0])
+        ran.append(args[0])
+        return 0
+
+    monkeypatch.setattr(patch_configurations.subprocess, "call", call)
+    for name in ("reload_kitty", "reload_btop", "reload_qutebrowser"):
+        monkeypatch.setattr(patch_configurations, name, lambda name=name: ran.append(name))
+    reload_applications({})
+    assert ran[0] == "killall" and ran[-1] == "qtile"
+    assert "reload_kitty" in ran

@@ -199,6 +199,18 @@ def patch_vsc_subprocess(configuration: dict[str, Any]) -> bool:
     return result == 0
 
 
+def tell(command: list[str]) -> None:
+    """Run one program's reload command, and carry on if the program is not installed.
+
+    tmux is optional, and a machine without it has nothing to reload; raising here left
+    every program after it on the previous theme and qtile not restarted.
+    """
+    try:
+        subprocess.call(args=command)
+    except OSError:
+        logger.info(f"{command[0]} is unavailable; it was not reloaded ...")
+
+
 def reload_applications(configuration: dict[str, Any]) -> None:
     """Make the running programs pick up what the patchers just wrote.
 
@@ -206,18 +218,12 @@ def reload_applications(configuration: dict[str, Any]) -> None:
     anywhere, while this restarts qtile and kills dunst. Anything that only wants the files
     updated calls ``patch_all`` alone.
     """
-    subprocess.call(args=["killall", "dunst"])
-    subprocess.call(
-        args=[
-            "tmux",
-            "source-file",
-            os.path.expanduser(os.path.join("~", ".config", "tmux", "tmux.conf")),
-        ]
-    )
+    tell(["killall", "dunst"])
+    tell(["tmux", "source-file", os.path.expanduser(os.path.join("~", ".config", "tmux", "tmux.conf"))])
     reload_kitty()
     reload_btop()
     reload_qutebrowser()
-    subprocess.call(args=["qtile", "cmd-obj", "-o", "cmd", "-f", "restart"])
+    tell(["qtile", "cmd-obj", "-o", "cmd", "-f", "restart"])
 
 
 def load_x_resources() -> None:

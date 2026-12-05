@@ -23,7 +23,7 @@ import sys
 REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 ICC_SOURCE_DIRECTORY = os.path.join(REPOSITORY_ROOT, "configuration", "hardware", "icc")
 DISPLAYS_FILE = os.path.join(ICC_SOURCE_DIRECTORY, "displays.json")
-#: Where install.py symlinks the profiles, and what ~/.xinitrc loads them from.
+#: What install.py links to the directory above, and what ~/.xinitrc loads the profiles from.
 ICC_INSTALLED_DIRECTORY = os.path.expanduser(os.path.join("~", ".config", "icc"))
 #: Create this to run uncalibrated without editing anything tracked.
 DISABLED_SENTINEL = os.path.join(ICC_INSTALLED_DIRECTORY, "disabled")
@@ -259,7 +259,7 @@ def import_profile(source: str, display: str, name: str | None) -> int:
     verb = "replaced" if existed else "added"
     print(f"{verb} {destination}")
     print(f"registered {registered} -> {stem}")
-    print("commit both to keep the calibration history in git, then re-run install.py")
+    print("commit both to keep the calibration history in git; run this again without arguments to apply it now")
     return 0
 
 

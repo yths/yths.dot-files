@@ -12,6 +12,8 @@ import list_dependencies
 import pytest
 import utils
 
+import install
+
 
 def monitors(**named: dict[str, Any]) -> dict[str, Any]:
     return {"monitors": named}
@@ -276,3 +278,24 @@ def test_anything_else_at_the_destination_is_backed_up_not_lost(tmp_path: Path) 
     utils.install_link(str(source), str(destination))
     assert destination.resolve() == source.resolve()
     assert [p.read_text() for p in destination.parent.glob("app.conf.*.bak")] == ["theirs"]
+
+
+# The installer announced "no profiles, runs uncalibrated" on every machine: it looked for
+# the host's name at the top of displays.json, where only `monitors` and `hosts` are. A
+# profile recorded under the monitor's own name was never looked for at all.
+def test_the_installer_announces_the_profile_a_monitor_is_recorded_under(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(apply_icc, "profile_path", lambda name: f"/profiles/{name}.icc")
+    mapping = {"monitors": {"U28D590": "u28d590"}, "hosts": {"elsewhere": {"HDMI-1": "other"}}}
+    lines = install.display_calibration(
+        mapping, "here", [("1", "DP-2-6"), ("2", "eDP-1")], {"DP-2-6": "U28D590"}
+    )
+    assert lines[0] == "Display 1 (DP-2-6) will use the u28d590 profile."
+    assert lines[1] == "Display 2 (eDP-1) has no profile; it stays uncalibrated."
+
+
+def test_the_installer_says_so_when_this_machine_has_no_profile_at_all() -> None:
+    mapping = {"monitors": {}, "hosts": {"elsewhere": {"HDMI-1": "other"}}}
+    (line,) = install.display_calibration(mapping, "here", [("1", "eDP-1")], {})
+    assert line.startswith("No display profile is recorded")

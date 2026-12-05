@@ -163,10 +163,16 @@ def test_the_original_jump_counts_would_deny_a_correct_password(
 # ------------------------------------------------------------------------------ the package
 
 
-def test_the_pkgbuild_checksum_matches_the_file_it_ships() -> None:
-    """Editing the stack without updating the checksum makes makepkg refuse to build."""
-    digest = hashlib.sha256(PAM_FILE.read_bytes()).hexdigest()
-    assert digest in PKGBUILD.read_text(), "run `updpkgsums` in configuration/lock/pam"
+def test_the_pkgbuild_checksums_match_the_files_it_ships() -> None:
+    """Editing a source without updating its checksum makes makepkg refuse to build.
+
+    Every local source, not the stack alone: the render test was changed in a commit that
+    only meant to reword it, and the package stopped building with nothing to say so.
+    """
+    recorded = PKGBUILD.read_text()
+    for name in ("xsecurelock.pam", "auth_x11.patch", "render-test.c", "render-test.mk"):
+        digest = hashlib.sha256((PAM_FILE.parent / name).read_bytes()).hexdigest()
+        assert digest in recorded, f"{name}: run `updpkgsums` in configuration/lock/pam"
 
 
 def test_the_package_owns_the_file_rather_than_copying_it() -> None:

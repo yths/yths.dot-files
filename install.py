@@ -79,8 +79,9 @@ def enable_git_hooks() -> None:
     if not os.path.exists(enable_script):
         return
     try:
+        # In this clone: the script arms whichever repository it is run inside.
         result = subprocess.run(
-            [enable_script], capture_output=True, text=True, check=False
+            [enable_script], capture_output=True, text=True, check=False, cwd=_REPOSITORY_ROOT
         )
     except OSError as error:
         logger.info(f"Could not arm the pre-commit gate: {error}")
@@ -95,6 +96,42 @@ def enable_git_hooks() -> None:
         )
 
 
+def display_calibration(
+    mapping: dict[str, dict], host: str, displays: list[tuple[str, str]], identities: dict[str, str]
+) -> list[str]:
+    """What will happen to display colour here, one line per thing worth saying.
+
+    A profile is found the way ``apply_icc`` finds it at session start -- by the monitor's
+    own name first, then by what this host records for the output -- so what is announced is
+    what will be applied. ``displays`` is empty when nothing could be asked, as on the
+    console a first install runs from.
+    """
+    recorded = bool(mapping["monitors"] or mapping["hosts"].get(host))
+    profiles = dict(apply_icc.resolve(mapping, host, displays, identities))
+    if not recorded or (displays and not profiles):
+        return [
+            f"No display profile is recorded for the monitors of {host!r}. The desktop "
+            "installs and runs uncalibrated; to add one, calibrate with displaycal and then "
+            "run `python helper/apply_icc.py --import-profile <file>.icc --display <output>`."
+        ]
+    if not displays:
+        lines = [
+            "Display profiles are recorded but no display could be queried from here; those "
+            "for this machine's monitors will be applied at the next X session start."
+        ]
+    else:
+        lines = []
+        for index, output in displays:
+            name = profiles.get(index)
+            if name and apply_icc.profile_path(name):
+                lines.append(f"Display {index} ({output}) will use the {name} profile.")
+            elif name:
+                lines.append(f"Display {index} ({output}) is mapped to {name}, which is missing.")
+            else:
+                lines.append(f"Display {index} ({output}) has no profile; it stays uncalibrated.")
+    return [*lines, "Create ~/.config/icc/disabled to run uncalibrated without changing anything."]
+
+
 def report_display_calibration() -> None:
     """Say what will happen to display colour on this machine, and how to change it.
 
@@ -102,32 +139,13 @@ def report_display_calibration() -> None:
     The point is that the outcome is stated at install time rather than discovered later
     from a display that looks wrong.
     """
-    host = platform.node()
-    host_map = apply_icc.read_displays().get(host, {})
-    displays = apply_icc.detect_displays()
-
-    if not host_map:
-        logger.info(
-            f"No display profiles are configured for {host!r}. The desktop installs and "
-            "runs uncalibrated; to add one, calibrate with displaycal and then run "
-            "`python helper/apply_icc.py --import-profile <file>.icc --display <output>`."
-        )
-        return
-
-    for index, output in displays or []:
-        name = host_map.get(output) or host_map.get(index)
-        if name and apply_icc.profile_path(name):
-            logger.info(f"Display {index} ({output}) will use the {name} profile.")
-        elif name:
-            logger.info(f"Display {index} ({output}) is mapped to {name}, which is missing.")
-        else:
-            logger.info(f"Display {index} ({output}) has no profile; it stays uncalibrated.")
-    if not displays:
-        logger.info(
-            f"Profiles are configured for {host!r} but no display could be queried; they "
-            "will be applied at the next X session start."
-        )
-    logger.info("Create ~/.config/icc/disabled to run uncalibrated without changing anything.")
+    for line in display_calibration(
+        apply_icc.read_displays(),
+        platform.node(),
+        apply_icc.detect_displays(),
+        apply_icc.detect_identities(),
+    ):
+        logger.info(line)
 
 
 #: Everything installed verbatim out of ``configuration/``, as (path under configuration/,

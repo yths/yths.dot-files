@@ -44,6 +44,9 @@ prompt = ["IPINFO_TOKEN"]
 # The desktop itself. Without these there is nothing to log into.
 core = [
     "xorg-server", "xorg-xinit", "xinit-xsession",
+    # The monitor layout each machine's configuration/hardware/hosts/<hostname>.sh sets, and
+    # how helper/apply_icc.py learns a monitor's own name to find its colour profile by.
+    "xorg-xrandr",
     "qtile", "python-dbus-fast",
     "kitty", "rofi", "dunst",
     "pipewire", "pipewire-audio", "pipewire-pulse", "wireplumber", "libpulse",

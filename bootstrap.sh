@@ -38,7 +38,7 @@ for argument in "$@"; do
         --dev) development=true ;;
         --skip-system) system=false ;;
         --blacklist-nouveau) blacklist_nouveau=true ;;
-        -h|--help) sed -n '2,22p' "$0" | sed 's/^# \?//'; exit 0 ;;
+        -h|--help) sed -n '2,23p' "$0" | sed 's/^# \?//'; exit 0 ;;
         *) printf 'unknown option: %s\n' "$argument" >&2; exit 2 ;;
     esac
 done

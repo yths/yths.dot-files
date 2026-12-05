@@ -33,7 +33,8 @@ alias yay-update-all='export TMPFILE="$(mktemp)"; \
 
 
 PS1='[\u@\h \W]\$ '
-eval "$(starship init bash)"
+# starship is optional; without it the prompt above stays.
+command -v starship &> /dev/null && eval "$(starship init bash)"
 
 
 export PATH="$HOME/.local/bin:$PATH"
