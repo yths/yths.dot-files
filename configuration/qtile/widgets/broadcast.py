@@ -69,7 +69,9 @@ class WidgetBroadcast(libqtile.widget.base.InLoopPollText):
             return
         path_to_wallpaper = os.path.expanduser(path_to_wallpaper)
         for screen in self.qtile.screens:
-            screen.set_wallpaper(path_to_wallpaper)
+            # In the screen's own mode: without one the image is drawn at its native size
+            # from the corner, and a wallpaper larger than the screen shows as a crop.
+            screen.set_wallpaper(path_to_wallpaper, screen.wallpaper_mode)
 
     def poll(self) -> str:
         measurement = shared.stream.read_measurement(self.r, "broadcast")

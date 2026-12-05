@@ -503,44 +503,37 @@ def start_session_programs() -> None:
         logger.info(f"Started {name}.")
 
 
-class _IdleGuard:
-    """State for the idle guard, in a class for the reason ``_ScreenChange`` is.
-
-    ``timeout`` is read once, at startup, rather than written down again here: shared.session
-    has already set it by then, so this is the value this machine was configured with and
-    there is no second copy of it to drift.
-    """
-
-    timeout: int | None = None
-    running = False
-
-
 @hook.subscribe.startup_complete
 def start_idle_guard() -> None:
-    """Begin watching the X idle counter; see ``shared.idle_guard`` for why it needs one."""
-    if _IdleGuard.running:
-        return
-    _IdleGuard.running = True
-    _IdleGuard.timeout = shared.idle_guard.screensaver_timeout()
-    if not _IdleGuard.timeout:
+    """Begin watching the X idle counter; see ``shared.idle_guard`` for why it needs one.
+
+    The timeout is read once, here, rather than written down again: shared.session has
+    already set it by then, so this is the value this machine was configured with and there
+    is no second copy of it to drift. It then travels with the guard, as the argument of each
+    pass. Nothing in this module could hold it: a change of monitors reloads the
+    configuration, which runs this file again and forgets what it had, and this hook does not
+    fire a second time to read it back.
+    """
+    timeout = shared.idle_guard.screensaver_timeout()
+    if not timeout:
         logger.warning(
             "The X screen saver timeout is 0 at startup: this session will not lock itself. "
             "Check that xorg-xset is installed and the session can run `xset s <seconds>`."
         )
-    qtile.call_later(shared.idle_guard.CHECK_SECONDS, run_idle_guard)
+    qtile.call_later(shared.idle_guard.CHECK_SECONDS, guard_idle, timeout)
 
 
-def run_idle_guard() -> None:
+def guard_idle(timeout: int | None) -> None:
     """Reset the idle counter while anything is inhibiting, then look again later."""
-    restored, inhibitors = shared.idle_guard.guard(_IdleGuard.timeout)
+    restored, inhibitors = shared.idle_guard.guard(timeout)
     if restored:
         logger.warning(
             f"The X screen saver timeout had been set to 0; restored it to "
-            f"{_IdleGuard.timeout}s. Something disabled this session's automatic lock."
+            f"{timeout}s. Something disabled this session's automatic lock."
         )
     if inhibitors:
         logger.info(f"Holding the screen awake for: {', '.join(w for w, _ in inhibitors)}.")
-    qtile.call_later(shared.idle_guard.CHECK_SECONDS, run_idle_guard)
+    qtile.call_later(shared.idle_guard.CHECK_SECONDS, guard_idle, timeout)
 
 
 @hook.subscribe.startup_complete

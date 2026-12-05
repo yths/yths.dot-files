@@ -25,7 +25,7 @@ import re
 import subprocess
 
 #: How often to look. The X timeout is several minutes, so this only has to be comfortably
-#: shorter than it; each pass is one D-Bus call and, at most, one xset.
+#: shorter than it; each pass is one D-Bus call and a few of xset.
 CHECK_SECONDS = 60
 
 #: ``xset q`` reports the screen saver timeout in seconds on this line.
