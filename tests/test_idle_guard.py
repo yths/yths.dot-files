@@ -10,8 +10,12 @@ Verified end to end against the real X server and a real `systemd-inhibit`: with
 inhibitor held, one pass took the counter from 6010 ms to 1 ms; with none, it does nothing.
 """
 
+import importlib
 import json
+import logging
 import subprocess
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from shared import idle_guard
@@ -161,3 +165,98 @@ def test_nothing_is_restored_without_a_configured_timeout(commands: FakeCommands
 def test_the_interval_is_well_inside_a_plausible_timeout() -> None:
     """A pass has to land between the counter starting and the timeout firing."""
     assert idle_guard.CHECK_SECONDS < 512 / 4
+
+
+# ----------------------------------------------------------------------------- the watch
+
+
+class FakeScheduler:
+    """A qtile that only records what it was asked to call later."""
+
+    def __init__(self) -> None:
+        self.later: list[tuple[float, Any, tuple[Any, ...]]] = []
+
+    def call_later(self, delay: float, func: Any, /, *args: Any) -> None:
+        self.later.append((delay, func, args))
+
+    def run_next(self) -> None:
+        _, func, args = self.later.pop(0)
+        func(*args)
+
+
+@pytest.fixture
+def messages(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[int, str]]]:
+    """What the guard logs, as (level, text)."""
+    logged: list[tuple[int, str]] = []
+
+    class Recorder(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            logged.append((record.levelno, record.getMessage()))
+
+    handler = Recorder()
+    idle_guard.logger.addHandler(handler)
+    monkeypatch.setattr(idle_guard.logger, "level", logging.INFO)
+    try:
+        yield logged
+    finally:
+        idle_guard.logger.removeHandler(handler)
+
+
+def test_the_watch_starts_with_the_timeout_the_session_has(commands: FakeCommands) -> None:
+    scheduler = FakeScheduler()
+    idle_guard.start(scheduler)
+    assert scheduler.later == [(idle_guard.CHECK_SECONDS, idle_guard.watch, (scheduler, 512))]
+
+
+def test_every_look_arranges_the_next_with_the_same_timeout(commands: FakeCommands) -> None:
+    scheduler = FakeScheduler()
+    idle_guard.start(scheduler)
+    for _ in range(3):
+        scheduler.run_next()
+        assert scheduler.later == [(idle_guard.CHECK_SECONDS, idle_guard.watch, (scheduler, 512))]
+
+
+# The timeout was once kept in a class of config.py. A change of monitors reloads the
+# configuration, the class came back empty, and from then on a timeout of 0 was left at 0:
+# the session stopped locking itself after the first hotplug.
+def test_the_timeout_survives_the_modules_being_run_again(commands: FakeCommands) -> None:
+    scheduler = FakeScheduler()
+    idle_guard.start(scheduler)
+    importlib.reload(idle_guard)
+    commands.timeout = 0
+    scheduler.run_next()
+    assert commands.timeout == 512
+    assert scheduler.later == [(idle_guard.CHECK_SECONDS, idle_guard.watch, (scheduler, 512))]
+
+
+def test_a_session_that_will_not_lock_itself_says_so_at_the_start(
+    commands: FakeCommands, messages: list[tuple[int, str]],
+) -> None:
+    commands.timeout = 0
+    scheduler = FakeScheduler()
+    idle_guard.start(scheduler)
+    assert [level for level, _ in messages] == [logging.WARNING]
+    assert scheduler.later[0][2] == (scheduler, 0), "and the watch still runs, for the inhibitors"
+
+
+def test_a_timeout_that_was_put_back_is_reported(commands: FakeCommands, messages: list[tuple[int, str]]) -> None:
+    scheduler = FakeScheduler()
+    idle_guard.start(scheduler)
+    commands.timeout = 0
+    scheduler.run_next()
+    assert [(level, "512s" in text) for level, text in messages] == [(logging.WARNING, True)]
+
+
+def test_a_look_that_changed_nothing_logs_nothing(commands: FakeCommands, messages: list[tuple[int, str]]) -> None:
+    scheduler = FakeScheduler()
+    idle_guard.start(scheduler)
+    scheduler.run_next()
+    assert messages == []
+
+
+def test_what_holds_the_screen_awake_is_named(commands: FakeCommands, messages: list[tuple[int, str]]) -> None:
+    commands.rows = [IDLE, IDLE_AND_SLEEP]
+    scheduler = FakeScheduler()
+    idle_guard.start(scheduler)
+    scheduler.run_next()
+    assert messages == [(logging.INFO, "Holding the screen awake for: inhibit-bridge, some-player.")]

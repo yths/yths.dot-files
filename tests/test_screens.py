@@ -177,3 +177,89 @@ def test_a_reload_that_keeps_failing_is_given_up_on() -> None:
     assert manager.reloads == 3
     assert manager.later == []
     assert manager.placed == [], "there are no screens to place a group on"
+
+
+# ---------------------------------------------------------------- when a reload is due
+
+
+class Recorded:
+    """The two things ``Changes`` is given to call, recording the order they were called in."""
+
+    def __init__(self, manager: FakeManager, new: bool = True) -> None:
+        self.manager = manager
+        self.new = new
+        self.calls: list[str] = []
+
+    def changed(self) -> bool:
+        self.calls.append("changed")
+        return self.new
+
+    def rescale(self) -> None:
+        self.calls.append(f"rescale before reload {self.manager.reloads + 1}")
+
+
+def _changes(manager: FakeManager, new: bool = True) -> tuple[shared.screens.Changes, Recorded]:
+    recorded = Recorded(manager, new)
+    changes = shared.screens.Changes(
+        changed=recorded.changed, rescale=recorded.rescale, layout=lambda: (3, 4), settle=1.0, attempts=5,
+    )
+    return changes, recorded
+
+
+# A dock raises an event for each output as it settles. Ninety-five reloads in a morning
+# were this many again before the events of one hotplug were taken together.
+def test_the_events_of_one_hotplug_make_one_look_after_the_outputs_settle() -> None:
+    manager = FakeManager(["1"])
+    changes, recorded = _changes(manager)
+    for _ in range(4):
+        changes.notice(manager)
+    assert [delay for delay, _, _ in manager.later] == [1.0]
+    assert recorded.calls == [], "nothing is looked at before the wait is over"
+
+
+def test_an_event_after_the_look_starts_a_new_wait() -> None:
+    manager = FakeManager(["1"])
+    changes, recorded = _changes(manager, new=False)
+    changes.notice(manager)
+    manager.run_later()
+    changes.notice(manager)
+    assert len(manager.later) == 1
+    manager.run_later()
+    assert recorded.calls == ["changed", "changed"]
+
+
+# The event also fires when a resolution is only queried. Reloading for it dropped the bar.
+def test_an_event_that_changed_no_monitor_reloads_nothing() -> None:
+    manager = FakeManager(["1"])
+    changes, recorded = _changes(manager, new=False)
+    changes.notice(manager)
+    manager.run_later()
+    assert recorded.calls == ["changed"]
+    assert manager.reloads == 0
+
+
+def test_new_monitors_are_recorded_then_rescaled_for_then_reloaded_for() -> None:
+    manager = FakeManager(["1"], after=["1", "2", "3"])
+    changes, recorded = _changes(manager)
+    changes.notice(manager)
+    manager.run_later()
+    assert recorded.calls == ["changed", "rescale before reload 1"]
+    assert manager.reloads == 1
+    assert manager.showing() == ["1", "5", "9"]
+
+
+def test_the_screens_get_back_what_they_showed_when_the_change_was_noticed() -> None:
+    manager = FakeManager(["1", "7"], failures=1, after=["1", "2"])
+    changes, _ = _changes(manager)
+    changes.notice(manager)
+    manager.run_later()
+    assert manager.reloads == 2, "the reload that failed was tried again"
+    assert manager.showing() == ["1", "7"], "the second monitor was handed the first one's group"
+
+
+def test_a_reload_for_new_monitors_is_tried_as_often_as_it_is_told() -> None:
+    manager = FakeManager(["1"], failures=99)
+    changes, _ = _changes(manager)
+    changes.notice(manager)
+    manager.run_later()
+    assert manager.reloads == 5

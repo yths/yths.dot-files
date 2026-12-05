@@ -417,52 +417,21 @@ groups += [
 ]
 
 
-#: A hotplug raises several screen-change events in quick succession as outputs settle, and
-#: each reload tears the bar down and builds it again. Coalescing them into one reload is the
-#: difference between a flicker and a stutter.
+#: How long the outputs are given to settle after a monitor is plugged in or unplugged,
+#: and how long a reload that failed is left before it is tried again.
 SCREEN_SETTLE_SECONDS = 1.0
 
 #: How many times a reload for new monitors is tried before it is left to a restart.
 SCREEN_RELOAD_ATTEMPTS = 5
 
 
-class _ScreenChange:
-    """Whether a reload is already scheduled.
+def rescale_configurations() -> None:
+    """Rewrite the configurations that scale to the display, for the monitors there are now.
 
-    An attribute rather than a module global so the handler can set it without rebinding a
-    name it does not own -- which is the thing that makes module state hard to follow.
+    The X server's DPI, which the patcher also hands to the server, rofi's width and dunst's
+    offset. The running programs are not reloaded: qtile is, by what calls this, and letting
+    the patcher do it too would reload it twice.
     """
-
-    pending = False
-
-
-@hook.subscribe.screen_change
-def handle_screen_change(event: object) -> None:
-    """Re-read the monitors when one is plugged in or unplugged.
-
-    Every size here is derived from monitor geometry, which install.py reads once -- so
-    without this a new display gets the old display's scaling factor until somebody restarts
-    qtile.
-    """
-    if _ScreenChange.pending:
-        return
-    _ScreenChange.pending = True
-    qtile.call_later(SCREEN_SETTLE_SECONDS, apply_screen_change)
-
-
-def apply_screen_change() -> None:
-    """Record the new layout and rebuild against it, if anything actually changed."""
-    _ScreenChange.pending = False
-
-    if not shared.monitors.refresh():
-        # The event fires for changes that are not a plug or an unplug. Reloading anyway
-        # would drop the bar every time a resolution was queried.
-        return
-
-    # Rewrite the configurations that scale to the display -- the X server's DPI, which the
-    # patcher also hands to the server, rofi's width, dunst's offset -- without reloading the
-    # running programs: this function restarts
-    # qtile a line later, and letting the patcher do it too would restart it twice.
     subprocess.Popen(
         args=[
             "python",
@@ -470,16 +439,28 @@ def apply_screen_change() -> None:
             "--no-reload",
         ]
     )
-    logger.warning("Monitor layout changed; reloading the configuration.")
-    shared.screens.reload(
-        qtile,
-        # Read once the reload has run this file again, in the same namespace: by then the
-        # names are the new configuration's.
-        lambda: (len(configuration["monitors"]), len(subscript_characters)),
-        [screen.group.name for screen in qtile.screens],
-        attempts=SCREEN_RELOAD_ATTEMPTS,
-        delay=SCREEN_SETTLE_SECONDS,
-    )
+
+
+screen_changes = shared.screens.Changes(
+    changed=shared.monitors.refresh,
+    rescale=rescale_configurations,
+    # Read once the reload has run this file again, in the same namespace: by then the
+    # names are the new configuration's.
+    layout=lambda: (len(configuration["monitors"]), len(subscript_characters)),
+    settle=SCREEN_SETTLE_SECONDS,
+    attempts=SCREEN_RELOAD_ATTEMPTS,
+)
+
+
+@hook.subscribe.screen_change
+def handle_screen_change(event: object) -> None:
+    """Re-read the monitors when one is plugged in or unplugged; see ``shared.screens``.
+
+    Every size here is derived from monitor geometry, which install.py reads once -- so
+    without this a new display gets the old display's scaling factor until somebody restarts
+    qtile.
+    """
+    screen_changes.notice(qtile)
 
 
 @hook.subscribe.startup
@@ -507,35 +488,8 @@ def start_session_programs() -> None:
 
 @hook.subscribe.startup_complete
 def start_idle_guard() -> None:
-    """Begin watching the X idle counter; see ``shared.idle_guard`` for why it needs one.
-
-    The timeout is read once, here, rather than written down again: shared.session has
-    already set it by then, so this is the value this machine was configured with and there
-    is no second copy of it to drift. It then travels with the guard, as the argument of each
-    pass. Nothing in this module could hold it: a change of monitors reloads the
-    configuration, which runs this file again and forgets what it had, and this hook does not
-    fire a second time to read it back.
-    """
-    timeout = shared.idle_guard.screensaver_timeout()
-    if not timeout:
-        logger.warning(
-            "The X screen saver timeout is 0 at startup: this session will not lock itself. "
-            "Check that xorg-xset is installed and the session can run `xset s <seconds>`."
-        )
-    qtile.call_later(shared.idle_guard.CHECK_SECONDS, guard_idle, timeout)
-
-
-def guard_idle(timeout: int | None) -> None:
-    """Reset the idle counter while anything is inhibiting, then look again later."""
-    restored, inhibitors = shared.idle_guard.guard(timeout)
-    if restored:
-        logger.warning(
-            f"The X screen saver timeout had been set to 0; restored it to "
-            f"{timeout}s. Something disabled this session's automatic lock."
-        )
-    if inhibitors:
-        logger.info(f"Holding the screen awake for: {', '.join(w for w, _ in inhibitors)}.")
-    qtile.call_later(shared.idle_guard.CHECK_SECONDS, guard_idle, timeout)
+    """Begin watching the X idle counter; see ``shared.idle_guard`` for why it needs one."""
+    shared.idle_guard.start(qtile)
 
 
 @hook.subscribe.startup_complete

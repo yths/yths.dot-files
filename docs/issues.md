@@ -83,8 +83,7 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       `test_setup.py` looks for the words "boot" and "python" anywhere in `bootstrap.sh`.
       `test_patchers.py` and `test_migrate.py` each read source text where they mean
       behaviour. `test_bundles.py` and `test_setup.py` disagree on whether `theme = ""`,
-      which `setup.toml` documents, is allowed. And nothing tests the idle guard or the
-      screen-change handler in `config.py`, which is where two of this month's defects were.
+      which `setup.toml` documents, is allowed.
 
 - [ ] Small dead code
     - (2026-12-05) `GREYS` in `palette_tokens.py` and `HEX_RE` in `list_palette.py` are read

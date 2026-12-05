@@ -50,5 +50,11 @@ Prefer not importing `libqtile` here: `stream`, `state`, `monitors`, `measure` a
 are all pure, which is why they can be tested, and reused by `helper/`, without a running window
 manager. `hover_bar` and `task_list` are the exceptions and have to be, since each
 subclasses a qtile class — their tests build the bar geometry by hand rather than starting
-qtile. `glyph_ink` measures through qtile's Pango binding, and `screens` and `timezone` take
-only its logger.
+qtile. `glyph_ink` measures through qtile's Pango binding, and `idle_guard`, `screens` and
+`timezone` take only its logger.
+
+What a hook in `config.py` does belongs here too, with qtile as an argument: `idle_guard`
+and `screens` hold what the start-up and screen-change hooks do, and the hooks are one line
+each. A module here is run again on every reload, as `config.py` is, so nothing that has to
+outlive a change of monitors can be kept in one. It travels as an argument of the call that
+was arranged for later.

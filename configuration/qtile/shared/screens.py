@@ -9,9 +9,11 @@ qtile has, until its output is lit.
 So the placing is done here, at startup and again whenever the monitors have changed, and
 only ever for the screens qtile has at that moment. The reload that a change of monitors
 calls for is here too, because it is the one reload that runs while the outputs are still
-moving, and has to survive that.
+moving, and has to survive that. ``Changes`` decides when that reload is due, and ``reload``
+carries it out.
 """
 
+import dataclasses
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Protocol
 
@@ -127,3 +129,52 @@ def reload(
             )
         return
     place_groups(manager, *layout(), shown)
+
+
+@dataclasses.dataclass
+class Changes:
+    """What follows a change of monitors: one reload, once the outputs have settled.
+
+    A hotplug raises several screen-change events in quick succession as its outputs
+    settle, and each reload tears the bar down and builds it again. So the first event
+    starts a wait of ``settle`` seconds, the events that arrive during the wait are part of
+    it, and one look at the monitors follows.
+
+    ``changed`` records the monitors there are now and says whether they differ from those
+    recorded before. The event also fires for changes that are not a plug or an unplug, and
+    reloading for those would drop the bar every time a resolution was queried. ``rescale``
+    starts whatever else has to follow the new monitors. ``layout`` and ``attempts`` are
+    ``reload``'s.
+
+    qtile is an argument of each call and not a field: the configuration that builds this
+    is read once before there is a qtile to hand over.
+    """
+
+    changed: Callable[[], bool]
+    rescale: Callable[[], Any]
+    layout: Callable[[], tuple[int, int]]
+    settle: float
+    attempts: int
+    pending: bool = False
+
+    def notice(self, manager: Reloadable) -> None:
+        """Take in one screen-change event."""
+        if self.pending:
+            return
+        self.pending = True
+        manager.call_later(self.settle, self.apply, manager)
+
+    def apply(self, manager: Reloadable) -> None:
+        """Record the new monitors and rebuild against them, if they are new."""
+        self.pending = False
+        if not self.changed():
+            return
+        self.rescale()
+        logger.warning("Monitor layout changed; reloading the configuration.")
+        reload(
+            manager,
+            self.layout,
+            [screen.group.name for screen in manager.screens],
+            attempts=self.attempts,
+            delay=self.settle,
+        )
