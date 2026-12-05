@@ -444,8 +444,9 @@ def apply_screen_change() -> None:
         # would drop the bar every time a resolution was queried.
         return
 
-    # Rewrite the configurations that scale to the display -- the X server's DPI, rofi's
-    # width, dunst's offset -- without reloading the running programs: this function restarts
+    # Rewrite the configurations that scale to the display -- the X server's DPI, which the
+    # patcher also hands to the server, rofi's width, dunst's offset -- without reloading the
+    # running programs: this function restarts
     # qtile a line later, and letting the patcher do it too would restart it twice.
     subprocess.Popen(
         args=[

@@ -62,12 +62,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       only be read on them: run `python helper/apply_icc.py --list` there, move each entry to
       `monitors`, and delete `hosts` and the code that reads it once it is empty.
 
-- [ ] A change of monitors does not reach the session's DPI
-    - (2026-12-05) `helper/patch_xorg.py` rewrites `~/.Xresources` when a monitor is plugged
-      in or removed, and X reads the file at login only, so the session stays on the old DPI
-      until `xrdb -merge ~/.Xresources`. The hotplug path in qtile's `config.py` could run
-      that once the patcher has finished.
-
 ## Code
 
 - [ ] Comments that narrate history

@@ -227,6 +227,23 @@ def reload_applications(configuration: dict[str, Any]) -> None:
     subprocess.call(args=["qtile", "cmd-obj", "-o", "cmd", "-f", "restart"])
 
 
+def load_x_resources() -> None:
+    """Hand the running X server the resources ``patch_xorg`` wrote: the DPI.
+
+    X reads ``~/.Xresources`` when a session starts, so a DPI written when a monitor is
+    plugged in or removed reached nothing until the next login. Merged, it is what every
+    program started from then on is told. Nothing is restarted, which is why this is not
+    part of ``reload_applications``: the hotplug hook wants it too.
+    """
+    path = os.path.expanduser(os.path.join("~", ".Xresources"))
+    if not os.environ.get("DISPLAY") or not os.path.isfile(path):
+        return
+    try:
+        subprocess.call(args=["xrdb", "-merge", path])
+    except OSError:
+        logger.info("xrdb is unavailable; the X server keeps its resources until the next login.")
+
+
 def report(failed: list[str]) -> None:
     """Tell the desktop what happened, since nothing is watching this script's output."""
     if failed:
@@ -259,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
     with open(os.path.expanduser("~/.config/config.json")) as input_handle:
         configuration = json.load(input_handle)
     failed = patch_all(configuration)
+    load_x_resources()
     if not arguments.no_reload:
         reload_applications(configuration)
         report(failed)

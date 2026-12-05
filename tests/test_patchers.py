@@ -86,6 +86,33 @@ def test_xorg_leaves_the_file_alone_without_geometry(
     assert existing.read_text() == "Xft.dpi: 96\n"
 
 
+# X reads ~/.Xresources at login, so the DPI written when a monitor was plugged in reached
+# nothing until the next one.
+def test_the_written_dpi_is_handed_to_the_running_server(
+    home: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = []
+
+    def record(args: list[str]) -> int:
+        calls.append(args)
+        return 0
+
+    monkeypatch.setattr(patch_configurations.subprocess, "call", record)
+    monkeypatch.setenv("DISPLAY", ":0")
+
+    patch_configurations.load_x_resources()
+    assert calls == [], "there is no file to load yet"
+
+    (home / ".Xresources").write_text("Xft.dpi: 116\n")
+    patch_configurations.load_x_resources()
+    assert calls == [["xrdb", "-merge", str(home / ".Xresources")]]
+
+    # Run from a console, at install time, there is no server to tell.
+    monkeypatch.delenv("DISPLAY")
+    patch_configurations.load_x_resources()
+    assert len(calls) == 1
+
+
 # ------------------------------------------------------------------------------ rofi
 
 def test_rofi_writes_the_palette(

@@ -24,8 +24,8 @@ an uncalibrated or misconfigured display can never stop a session from starting.
 
 One line, `Xft.dpi`, and it is generated rather than edited: `helper/patch_xorg.py` writes
 the average DPI across the detected monitors on every theme switch and whenever a monitor is
-plugged in or removed. Editing it by hand lasts until the next one. X reads it when the
-session starts.
+plugged in or removed, and hands it to the running X server, so programs started after a
+dock or undock get the new DPI. Editing it by hand lasts until the next one.
 
 ## Correcting a Monitor That Lies About Its Size
 
