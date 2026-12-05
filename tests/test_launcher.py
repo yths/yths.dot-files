@@ -1,9 +1,9 @@
 """Where rofi opens: on the screen qtile has focused, clear of its bar and its outline.
 
-Measured on the running desktop before this: rofi took the monitor under the pointer
-(its default, ``-m -5``), and the theme's averaged geometry -- 3840 pixels wide at a 62-pixel
-offset -- covered the focused screen's 5-pixel side edges and the bottom four rows of its
-66-pixel bar.
+Left to itself, measured on a running desktop: rofi takes the monitor under the pointer
+(its default, ``-m -5``), and a geometry averaged across monitors -- 3840 pixels wide at a
+62-pixel offset -- covers the focused screen's 5-pixel side edges and the bottom four rows
+of its 66-pixel bar.
 """
 
 import pathlib

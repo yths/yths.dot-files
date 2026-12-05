@@ -1,9 +1,8 @@
 """Detect connected monitors, and keep ``~/.config/config.json`` in step with them.
 
 Every size in this desktop is derived from monitor geometry -- the bar's font, the layout
-margins, rofi's width, the X server's DPI -- and that geometry was read once, by
-``install.py``, and never again. Plugging a display in therefore changed nothing until qtile
-was restarted by hand.
+margins, rofi's width, the X server's DPI -- and ``install.py`` reads that geometry once.
+Without this, plugging a display in changes nothing until qtile is restarted by hand.
 
 Lives here rather than in ``helper/`` because qtile has to reach it on a hotplug and
 ``configuration/qtile`` is already on its path. ``helper/screen_configuration.py`` imports it

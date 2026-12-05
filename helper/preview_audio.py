@@ -28,8 +28,7 @@ _REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
 # The qtile configuration directory is on sys.path when qtile loads the widgets; it is not
 # when this runs as a script. Adding it is what lets the preview share the widget's own
-# rendering rather than carrying a copy that drifts out of step -- which is exactly what
-# the harness this replaced had done.
+# rendering rather than carrying a copy that drifts out of step.
 sys.path.insert(0, os.path.join(_REPOSITORY_ROOT, "configuration", "qtile"))
 
 import shared.audio_capture  # noqa: E402

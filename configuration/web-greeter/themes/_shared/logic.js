@@ -119,8 +119,8 @@
 
     // The entry accepts typing only while LightDM is waiting on a prompt. Between an answer
     // and the next prompt -- PAM's delay after a wrong password is seconds long -- anything
-    // typed used to land in a field nobody was reading, and Enter answered a question that
-    // had not been asked.
+    // typed would land in a field nobody is reading, and Enter would answer a question that
+    // has not been asked.
     function set_input_enabled(enabled) {
         const input = $("user_input");
         if (input) input.disabled = !enabled;

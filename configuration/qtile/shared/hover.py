@@ -65,8 +65,8 @@ class HoverExpand:
 
         ``poll()`` runs on a worker thread, so the string it produced can predate a pointer
         that entered or left while the read was still in flight. Applying that stale
-        snapshot made hover sometimes fail to expand, and sometimes fail to contract on
-        leave. Re-deriving the flag here costs one pointer query per poll and makes the poll
+        snapshot would make hover sometimes fail to expand, and sometimes fail to contract
+        on leave. Re-deriving the flag here costs one pointer query per poll and makes the poll
         unable to contradict the pointer.
 
         Only the poll path reconciles. The hover handlers call ``_refresh`` directly,

@@ -82,10 +82,9 @@ configuration/lock/environment
 configuration/tmux/tmux.conf
 configuration/starship/starship.toml
 configuration/dunst/dunstrc
-# Visual Studio Code is the fourth, and was the exception until now: settings.json was both
-# the hand-written source of a handful of scalars and the generated home of 487 colours, on a
-# tracked path -- so every theme switch dirtied a 76 KB tracked file, and one commit once
-# hand-edited generated colours into it instead of fixing the generator.
+# Visual Studio Code is the fourth. Tracked, its settings.json would be both the hand-written
+# source of a handful of scalars and the generated home of 487 colours: 76 KB that every
+# theme switch dirties, and that invites fixing a colour by hand instead of in the generator.
 configuration/vscode/settings.json
 
 ### makepkg build artifacts ###

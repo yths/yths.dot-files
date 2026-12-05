@@ -64,12 +64,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
 
 ## Code
 
-- [ ] Comments that narrate history
-    - (2026-12-05) `CONTRIBUTING.md` keeps chronology out of comments. `git grep -i -E
-      "used to|no longer|until now|once was|previously"` over the code, `.gitignore` and
-      `pyproject.toml` finds 57 lines that tell it anyway. Comments and docstrings are 21 %
-      of the Python lines, and about half of several modules under `shared/`.
-
 - [ ] Migration code for installs written by older versions
     - (2026-12-05) besides the `state` translation above: `helper/convert_palette.py`, the
       `palette.pkl` unlink in `install.py`, and the stand-in palette tokens completed in

@@ -1,8 +1,8 @@
 """The window titles have to share the centre line the rest of the bar's cells sit on.
 
 qtile's TaskList draws its text at ``margin_y + padding_y`` from the top of the bar rather
-than centring it. With the hand-picked padding config.py used to pass, the titles on a
-61-pixel bar were measured at rows 20-36 while the clock and every icon centred on row 35.
+than centring it. With a hand-picked ``padding_y`` of a third of the font size, the titles
+on a 61-pixel bar measure at rows 20-36 while the clock and every icon centre on row 35.
 """
 
 import json

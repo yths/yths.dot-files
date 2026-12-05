@@ -189,7 +189,7 @@ def test_it_is_not_the_run_forever_flag() -> None:
     assert '"-i"' not in invocation[:120]
 
 
-# With no sudo timestamp and a terminal attached, pkexec used to win because DISPLAY was set.
+# With no sudo timestamp and a terminal attached, DISPLAY being set must not let pkexec win.
 # Without a graphical polkit agent it falls back to its text agent, and polkit 127's
 # socket-activated helper rejects that with "No session for cookie" -- logged as a failed
 # authentication, so it reads as a wrong password however many times the right one is typed.
@@ -206,8 +206,8 @@ def test_a_terminal_is_asked_through_sudo_not_pkexec(monkeypatch: pytest.MonkeyP
     assert utils.root_prefix(prompt=True) == ["sudo"]
 
 
-# The token was read with input(), so it echoed and stayed in the terminal's scrollback; and
-# every re-run left one more world-unreadable but never-deleted copy of the old secrets.
+# A token read with input() echoes and stays in the terminal's scrollback; and a backup per
+# re-run leaves one more world-unreadable but never-deleted copy of the old secrets each time.
 def test_credentials_are_read_without_echo_and_only_one_backup_is_kept(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

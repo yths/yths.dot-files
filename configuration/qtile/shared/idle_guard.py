@@ -3,21 +3,21 @@
 ``xss-lock`` locks the session from the X screen saver, and X's idle counter measures
 *input*. A playing film produces none, so to X it is indistinguishable from an empty room.
 Applications say otherwise over D-Bus -- ``org.freedesktop.ScreenSaver`` -- and
-``inhibit-bridge`` turns that into a logind idle inhibitor, but nothing here was listening:
+``inhibit-bridge`` turns that into a logind idle inhibitor, but X does not hear it:
 logind's idle logic and X's idle counter are two separate clocks, and ``xss-lock`` consults
-the second one. Measured with two inhibitors held, the counter ran on regardless::
+the second one. Measured with two inhibitors held, the counter runs on regardless::
 
     now                    idle= 237156 ms
     after 3s               idle= 240156 ms
     after 'xset s reset'   idle=      0 ms
 
-This is the half that was missing. While anything holds an idle inhibitor, the counter is
+This joins the two. While anything holds an idle inhibitor, the counter is
 reset before it can reach the timeout -- which defers the lock and the monitor's power-down
 together, since DPMS hangs off the same counter.
 
 It also puts the timeout back when it finds it at zero. A timeout of zero is not a longer
-wait, it is no automatic lock at all, and it is set by other people's software: this machine
-was found at ``timeout: 0`` with Steam running, having silently stopped locking itself.
+wait, it is no automatic lock at all, and it is set by other people's software: Steam, running,
+leaves a machine at ``timeout: 0`` that has silently stopped locking itself.
 """
 
 import json

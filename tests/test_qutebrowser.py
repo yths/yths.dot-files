@@ -1,10 +1,8 @@
 """Recolouring qutebrowser from its own stock defaults.
 
-The browser themed itself before this existed: `config.py` read the palette at startup and
-indexed it for twenty-eight colours chosen by hand, which left seventy-seven of its
-hundred-and-five colour settings stock. Naming those seventy-seven by hand is the work the
-patcher avoids -- it reads the value qutebrowser itself would use out of the stock dump and
-replaces it with the nearest colour the palette has.
+qutebrowser has a hundred and five colour settings. Naming a palette token for each by hand
+is the work the patcher avoids -- it reads the value qutebrowser itself would use out of the
+stock dump and replaces it with the nearest colour the palette has.
 
 What has to hold is that the *parse* is exhaustive and the *classification* is honest. A
 setting the regex misses, or a value wrongly judged not-a-colour, is a surface that silently
@@ -185,9 +183,9 @@ TWO_MODE_PALETTE = {
 
 # --------------------------------------------------------------------------- the hints
 #
-# hints.bg is a gradient, so it used to stay qutebrowser's yellow while hints.fg followed the
-# palette: stock `black` is the *background* token, which in light mode is a light grey, on
-# yellow. The three hint colours are now declared together.
+# hints.bg is a gradient, so matching leaves it qutebrowser's yellow while hints.fg follows
+# the palette: stock `black` is the *background* token, which in light mode is a light grey,
+# on yellow. So the three hint colours are declared together.
 
 
 def hint_contrast(settings: dict, name: str = "c.colors.hints.fg") -> float:
@@ -507,7 +505,7 @@ def test_config_py_loads_and_sources_the_generated_theme(loaded: tuple) -> None:
 
 
 def test_the_loaded_colours_are_all_well_formed(loaded: tuple) -> None:
-    """`#569c67en` reached a generated theme once, from an alpha slice taken on length."""
+    """An alpha slice taken on length turns a named colour into `#569c67en`."""
     applied, _ = loaded
     for name, value in applied.items():
         if not name.startswith("colors."):

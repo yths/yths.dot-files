@@ -61,9 +61,9 @@ def reload_kitty() -> None:
     """Make every running kitty re-read the configuration just written.
 
     ``patch_kitty`` sets ``auto_reload_config``, and kitty does watch the file -- but a theme
-    switch that relied on that alone left terminals on the previous palette often enough to be
-    reported as "the migration did not refresh kitty". SIGUSR1 is what kitty's own
-    ``reload_conf_in_all_kitties()`` sends, so this is the mechanism rather than a nudge.
+    switch that relies on that alone leaves terminals on the previous palette often enough to
+    notice. SIGUSR1 is what kitty's own ``reload_conf_in_all_kitties()`` sends, so this is the
+    mechanism rather than a nudge.
 
     Not `kitty +kitten themes --reload-in=all`, which reloads but also rewrites kitty.conf to
     add an ``include`` and leaves a kitty.conf.bak beside it -- inside the repository, since
@@ -82,13 +82,7 @@ def reload_btop() -> None:
 
 
 def reload_qutebrowser() -> None:
-    """Send SIGHUP to every running qutebrowser so it picks up the new palette.
-
-    This used to be ``subprocess.call(["kill", "-1", "`pgrep qutebrowser`"])``. With a list
-    argument there is no shell, so the backticks were passed to ``kill`` literally rather
-    than being command-substituted; the call failed every time and its non-zero exit was
-    discarded, so qutebrowser was never actually reloaded on a theme change.
-    """
+    """Send SIGHUP to every running qutebrowser so it picks up the new palette."""
     try:
         result = subprocess.run(
             ["pgrep", "qutebrowser"], capture_output=True, text=True, check=False
@@ -185,11 +179,10 @@ def patch_vsc_subprocess(configuration: dict[str, Any]) -> bool:
     It takes CLI arguments, and keeping it out of ``PATCHERS`` keeps the heavyweight ``colour``
     import off the path of the patchers that do not need it.
 
-    Called from ``patch_all`` rather than from ``reload_applications``, where it used to live.
-    That put it on the one path ``install.py`` does not take: installing and migrating both call
-    ``patch_all`` alone, so VSCode kept the palette of whatever theme had been installed before
-    -- visibly, and only in VSCode, which reads as an application problem rather than a missing
-    step. Patching is also the right phase for it: it writes a file, it does not reload anything.
+    Called from ``patch_all`` rather than from ``reload_applications``, which is the one path
+    ``install.py`` does not take: installing and migrating both call ``patch_all`` alone, and
+    VSCode would keep the palette of whatever theme was installed before. Patching is also the
+    right phase for it: it writes a file, it does not reload anything.
     """
     result = subprocess.call(
         args=[

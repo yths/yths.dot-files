@@ -158,9 +158,9 @@ def test_the_installed_theme_is_migrated_when_none_is_named(
 # --------------------------------------------------------------- switching bundles, not just
 #
 # `--migrate --theme other` is how a personal bundle gets applied without resetting the state a
-# full install would. It shipped broken: `migrate_configuration` read the palette from
-# `~/.config/palette.json`, which points at whichever bundle was installed *last*, so the result
-# was a configuration named for the new theme wearing the old one's colours. Silently, because
+# full install would. The palette has to come from the bundle asked for: read from
+# `~/.config/palette.json`, which points at whichever bundle was installed *last*, the result
+# is a configuration named for the new theme wearing the old one's colours. Silently, because
 # both are valid palettes and nothing downstream can tell which was asked for.
 
 
@@ -222,9 +222,8 @@ def test_switching_relinks_the_palette_and_the_wallpapers(
 
 
 # A migration runs against a desktop that is already up, which is the whole difference from an
-# install. Writing the files and reloading nothing left dunst on the old colours, tmux on the old
-# status line and qtile on the old bar -- reported as "the migration did not refresh kitty",
-# which was the visible half of a switch that refreshed nothing you could see.
+# install. Writing the files and reloading nothing leaves dunst on the old colours, tmux on
+# the old status line, qtile on the old bar and kitty on the old palette.
 def test_migrating_reloads_the_running_programs(
     two_bundles: pathlib.Path, installed: dict, tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,

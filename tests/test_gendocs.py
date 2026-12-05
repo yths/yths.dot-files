@@ -179,9 +179,9 @@ def test_the_gate_passes_while_the_real_documentation_is_stale() -> None:
 # pre-commit hook with it. A contributor's first commit failed on a repository they had only
 # cloned to edit.
 #
-# Asserted by doing it rather than by reading the source. A first attempt scanned for
-# `"configuration/..."` literals and passed while the bug was still present, because
-# `list_keybindings` builds its paths one path component at a time and the pattern matched
+# Asserted by doing it rather than by reading the source. A scan for
+# `"configuration/..."` literals passes with the bug present, because
+# `list_keybindings` builds its paths one path component at a time and the pattern matches
 # none of them. Copying the tracked files out and running the real script cannot be fooled
 # that way.
 

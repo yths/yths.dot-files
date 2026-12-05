@@ -7,8 +7,8 @@ Two behaviours here are not symmetric and are easy to break by making them so. `
 needs monitor geometry for a DPI it cannot invent, so with none it writes nothing at all;
 `patch_dunst` needs it only for its offset, so with none it still writes what it can.
 `patch_rofi` needs none at all: the qtile key bindings give each launch the focused screen's
-geometry. It used to write an averaged width behind a monitor guard, which once left a
-machine with no displays with no rofi configuration at all.
+geometry. Behind a monitor guard, a machine with no displays would get no rofi
+configuration at all.
 And `patch_xorg` resolves its DPI *before* opening `~/.Xresources`, because
 opening first truncated the file and a failure while computing then left it empty -- and the
 raise aborted `patch_all`, leaving every later app on the previous palette.
@@ -284,10 +284,10 @@ def test_dunst_accepts_the_generated_file_without_complaint(
 ) -> None:
     """Ask dunst, because only dunst knows which settings it still has.
 
-    The template had accumulated four it no longer accepts -- `gaps` and
-    `startup_notification`, both removed, and `gap_size` and `msg_urgency` in the urgency
-    sections, where one is global-only and the other is a filter a special section refuses.
-    All four were silently ignored, so nothing broke and nothing said so either.
+    A template gathers settings dunst does not accept -- `gaps` and `startup_notification`,
+    both removed upstream, and `gap_size` and `msg_urgency` in the urgency sections, where
+    one is global-only and the other is a filter a special section refuses. dunst ignores
+    all four silently, so nothing breaks and nothing says so either.
 
     Run against an unreachable display: dunst parses its configuration before it opens X, so
     it reports on the file and then aborts, rather than starting a second notification daemon
@@ -361,8 +361,8 @@ def test_no_patcher_writes_outside_home(configuration: dict, home: pathlib.Path)
 
 
 # config.rasi is generated rather than tracked, and it is the file carrying `@theme "theme"`.
-# Writing it behind the old monitor-geometry guard left a machine with no detected displays
-# with no rofi configuration at all.
+# Written behind a monitor-geometry guard, a machine with no detected displays would have no
+# rofi configuration at all.
 def test_rofi_writes_its_configuration_without_any_monitors(
     configuration: dict, home: pathlib.Path
 ) -> None:
@@ -385,11 +385,11 @@ def test_rofi_takes_its_prompts_from_the_vocabulary(
 
 
 # VSCode is patched by a subprocess rather than a registry entry, because it takes CLI arguments
-# and pulls in the heavyweight `colour` import. That subprocess used to be called from
-# `reload_applications`, which is the one path `install.py` does not take -- installing and
-# migrating both call `patch_all` alone. So a theme switch through the installer left VSCode on
-# the previous palette, visibly and only there, which reads as an application problem rather
-# than a missing step.
+# and pulls in the heavyweight `colour` import. It belongs to `patch_all`:
+# `reload_applications` is the one path `install.py` does not take -- installing and
+# migrating both call `patch_all` alone -- so called from there, a theme switch through the
+# installer would leave VSCode on the previous palette, visibly and only there, which reads
+# as an application problem rather than a missing step.
 def test_patching_everything_includes_vscode(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {}
     monkeypatch.setattr(patch_configurations, "PATCHERS", ())

@@ -310,8 +310,8 @@ def test_plymouth_is_reported_as_always_dark(
 # --------------------------------------------------------------------------- the map itself
 
 
-# TARGETS is the one hand-written table left. A path that names a file its patcher does not
-# write is the failure mode the curated PLYMOUTH_ROLES constant had before this replaced it.
+# TARGETS is the one hand-written table. A path that names a file its patcher does not
+# write is the way a hand-written table fails.
 def test_every_declared_target_appears_in_the_source_it_is_claimed_for() -> None:
     for (stem, function), target in list_palette.TARGETS.items():
         source = (list_palette.REPO_ROOT / "helper" / f"{stem}.py").read_text()
@@ -374,8 +374,7 @@ def test_a_token_no_patcher_names_is_still_one_the_matchers_use() -> None:
 
 # What justifies registering this block with gendocs at all: if any of it varied per machine,
 # the pre-commit hook would refuse a commit on every install but the one that generated it --
-# which is exactly what switching themes used to do, back when the hex values were read from
-# `~/.config/config.json`.
+# which is what hex values read from `~/.config/config.json` would do at every theme switch.
 @pytest.mark.slow
 def test_nothing_in_the_block_reads_the_active_install(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch

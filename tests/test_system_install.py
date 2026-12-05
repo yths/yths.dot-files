@@ -1,7 +1,7 @@
 """`install.py --system`: the login screen and boot splash, with root asked for once, first.
 
-A theme switch used to be three commands, the second and third each needing root. These
-hold the order that makes one command safe: root before anything changes, so a refused
+One command does what would otherwise be three, two of them needing root. These hold the
+order that makes that safe: root before anything changes, so a refused
 password leaves the machine as it was; the system patchers only after the desktop switched;
 and one failing patcher not stopping the other.
 """

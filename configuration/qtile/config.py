@@ -72,10 +72,10 @@ HELPER_DIRECTORY = os.path.join(REPOSITORY_ROOT, "helper")
 sys.path.insert(0, HELPER_DIRECTORY)
 
 # A reload re-executes this file and the modules under ~/.config/qtile, and nothing else: a
-# helper/ module stays at whatever version qtile *started* with. Once that meant a new
-# function in symbols.py did not exist as far as this file was concerned, and every reload
-# was refused as a configuration error until a full restart. Reversed, because a module's
-# own imports enter sys.modules after it, so dependencies are refreshed before dependants.
+# helper/ module stays at whatever version qtile *started* with. A function added to one
+# would not exist as far as this file is concerned, and every reload would be refused as a
+# configuration error until a full restart. Reversed, because a module's own imports enter
+# sys.modules after it, so dependencies are refreshed before dependants.
 for _module in reversed(list(sys.modules.values())):
     _origin = getattr(_module, "__file__", None)
     if _origin and os.path.dirname(os.path.realpath(_origin)) == HELPER_DIRECTORY:
@@ -434,9 +434,9 @@ class _ScreenChange:
 def handle_screen_change(event: object) -> None:
     """Re-read the monitors when one is plugged in or unplugged.
 
-    Every size here is derived from monitor geometry, and that geometry was read once by
-    install.py -- so without this a new display got the old display's scaling factor until
-    somebody restarted qtile.
+    Every size here is derived from monitor geometry, which install.py reads once -- so
+    without this a new display gets the old display's scaling factor until somebody restarts
+    qtile.
     """
     if _ScreenChange.pending:
         return
@@ -838,8 +838,8 @@ screens = [
                 # XEmbed, where the application docks its own X window in the bar, and
                 # StatusNotifier is the freedesktop D-Bus specification. inhibit-bridge
                 # publishes org.kde.StatusNotifierItem and needs a host to register with --
-                # with only a Systray in the bar it logged "systray error: failed to
-                # register: The name is not activatable" and showed nothing.
+                # with only a Systray in the bar it logs "systray error: failed to
+                # register: The name is not activatable" and shows nothing.
                 #
                 # On every bar, unlike Systray, which qtile allows only once: the host behind
                 # this widget is a module-level singleton that every instance shares, so the

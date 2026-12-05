@@ -155,7 +155,7 @@ Every default is ASCII, so a machine whose font has no private use area still dr
 
 ### Strings (35)
 
-The boot splash's messages are the ones worth knowing about: they were the only part of the splash a theme could not reach until the vocabulary existed.
+The boot splash's messages are the ones worth knowing about: this is where a theme changes what the splash says.
 
 | Key | ASCII default | `assets/default/` | Read by |
 | --- | --- | --- | --- |

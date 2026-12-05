@@ -6,11 +6,9 @@ the colours this theme has, which is this one closest to? -- and "closest" means
 CAM16-UCS ΔE rather than anything in RGB, because RGB distance says a dark blue and a dark
 green are neighbours and the eye does not.
 
-The algorithm lived in ``patch_vsc`` with a second copy in ``list_palette``, and the two had
-already drifted: one stripped alpha with ``len(v) == 9``, the other with ``value[:7]``, and
-the second reimplemented the search because it needed the label and the distance that the
-first computed and threw away. :func:`nearest` returns all three, so a caller that wants a
-colour and a caller that wants a number ask the same function.
+There is one copy of the algorithm, here. :func:`nearest` returns the token's label, its
+colour and the distance, so a patcher that wants a colour and a report that wants a number
+ask the same function and cannot come to describe different comparisons.
 
 Named colours resolve through ``colour.notation.CSS_COLOR_3`` -- 147 entries, which covers
 every name qutebrowser's stock configuration uses -- rather than a table written out here

@@ -1,7 +1,7 @@
 """Map every third-party Python import in this repo to the Arch package providing it.
 
 Which files import what is derivable from the code, so it is derived here rather than
-maintained by hand -- that column drifted twice before this existed. What is *not* derivable
+maintained by hand, where it drifts. What is *not* derivable
 is the Arch package name: ``import PIL`` comes from ``python-pillow``, and nothing in the
 source says so. That mapping is the one hand-maintained table below.
 

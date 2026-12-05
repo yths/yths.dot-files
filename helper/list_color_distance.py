@@ -3,7 +3,7 @@
 Most patchers are told which palette token to use. Two are not: VSCode and qutebrowser both
 take a stock theme and replace every colour in it with the nearest one the palette has. That
 is only a good idea while "nearest" is actually near -- a token 25 ΔE away in CAM16-UCS is a
-visibly different colour, and until now nothing said so. A palette that has drifted, lost a
+visibly different colour, and nothing else says so. A palette that has drifted, lost a
 token, or was never meant for a dense editor theme looks exactly like one that fits.
 
 So this reports the distribution rather than a verdict. A large distance means the palette

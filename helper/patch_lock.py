@@ -28,7 +28,7 @@ ENVIRONMENT_PATH = os.path.join("~", ".config", "lock", "environment")
 #: Naming a service that has no file in /etc/pam.d makes unlocking *impossible* -- PAM falls
 #: through to /etc/pam.d/other, which on Arch denies everything -- so the variable below is
 #: set only when the file is actually there. A machine without the package keeps Arch's
-#: `system-auth`, which is the behaviour this repository had all along.
+#: `system-auth`, the service xsecurelock is compiled to use.
 PAM_SERVICE = "xsecurelock"
 PAM_SERVICE_PATH = "/etc/pam.d/xsecurelock"
 
@@ -88,7 +88,7 @@ def pam_service() -> dict[str, str]:
 
     Arch compiles xsecurelock with ``--with-pam-service-name=system-auth``, and Arch's
     system-auth answers a wrong password with no message -- pam_unix fails silently and
-    pam_faillock's ``authfail`` dies at once -- so the screen had nothing to draw and showed
+    pam_faillock's ``authfail`` dies at once -- so the screen has nothing to draw and shows
     an empty field. ``configuration/lock/pam/`` packages a stack that says so.
 
     Conditional, and deliberately so. This is the one setting here that can make the screen

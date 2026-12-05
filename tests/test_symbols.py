@@ -65,7 +65,7 @@ def test_an_override_replaces_only_what_it_names() -> None:
 
 
 def test_a_configuration_with_neither_block_still_resolves() -> None:
-    """A ~/.config/config.json written before this existed has to keep working."""
+    """A ~/.config/config.json written by an older install has to keep working."""
     resolved, strings = symbols.resolve({})
     assert resolved == symbols.SYMBOLS
     assert strings == symbols.STRINGS

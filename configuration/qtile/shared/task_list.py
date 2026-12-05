@@ -5,11 +5,10 @@
 it, so where the text lands depends on a padding someone chose by hand. Every other cell is
 a ``TextBox`` underneath, which *does* centre -- on ``(bar.height - layout.height) / 2``.
 
-``config.py`` used to pass ``padding_y = font size / 3``. Measured on the running bar, that
-put the titles at rows 20-36 of a 61-pixel bar, centred on row 28 while the clock, the
-group boxes and every icon centred on row 35: seven pixels high. It had always been, but
-with ASCII group labels nothing tall sat next to the titles to show it, and the first
-bundle with full-height glyphs made it obvious.
+No padding chosen by hand gets that right. ``padding_y = font size / 3``, measured on a
+running bar, puts the titles at rows 20-36 of a 61-pixel bar, centred on row 28 while the
+clock, the group boxes and every icon centre on row 35: seven pixels high, and obvious as
+soon as a full-height glyph sits next to a title.
 
 This derives ``padding_y`` from the height of the font's line once the layout exists, the
 same centring the rest of the bar gets, so it holds for any font, size and scaling factor.

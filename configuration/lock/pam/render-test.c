@@ -77,7 +77,7 @@ static void input_outside_a_prompt_is_dropped(void) {
   close(keys[0]);
 
   assert(write(keys[1], "typed under the message", 23) == 23);
-  // A key no longer dismisses the message early.
+  // A key does not dismiss the message early.
   assert(held_microseconds() >= 1000000);
   assert(!input_waiting());
 

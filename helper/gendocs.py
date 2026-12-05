@@ -77,8 +77,8 @@ def stray_widget_modules() -> list[Path]:
 DEPENDENCIES_DOC = REPO_ROOT / "docs" / "dependencies.md"
 
 #: A backticked token naming a Python file, or a bare identifier that happens to be one of
-#: this repository's module names. Both forms were used in the tables, along with paths
-#: rooted at three different directories; none of them resolved.
+#: this repository's module names. Tables written by hand use both, and neither resolves
+#: to a file unless something checks.
 MODULE_PATH_REFERENCE = re.compile(r"`([\w./-]+\.py)`")
 BARE_NAME_REFERENCE = re.compile(r"`([a-z_][a-z0-9_]*)`")
 
@@ -237,7 +237,7 @@ def invariants() -> list[tuple[str, list[str], str]]:
     """Every structural rule this script refuses to generate documentation around.
 
     Each is (what is wrong, what is wrong with it, what to do). Kept together because they
-    are checked and reported the same way; the alternative was near-identical blocks in
+    are checked and reported the same way; the alternative is near-identical blocks in
     ``main``.
     """
     return [

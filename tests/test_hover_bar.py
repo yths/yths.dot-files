@@ -1,8 +1,8 @@
 """Hover dispatch: the bar must tell a widget the moment the pointer arrives or leaves.
 
-Both sequences here were measured on the running bar before the fix, with the pointer driven
-by xdotool. The bar was 68 pixels tall with `size` 63 and a 5-pixel north border, and the
-claude widget's cell ran x 2597..2661:
+Both sequences here are what a bar does without it, measured on a running one with the
+pointer driven by xdotool. The bar was 68 pixels tall with `size` 63 and a 5-pixel north
+border, and the claude widget's cell ran x 2597..2661:
 
     pointer y=30   expanded=True   has_cursor=WidgetClaudeUsage   hit=WidgetClaudeUsage
     pointer y=65   expanded=True   has_cursor=None                hit=None
@@ -63,7 +63,7 @@ def test_leaving_the_bar_downwards_contracts_the_cell() -> None:
     bar = Bar()
     bar.process_pointer_motion(2620, 30)
     assert bar.claude.events == ["enter"]
-    bar.process_pointer_motion(2620, 65)      # the strip that used to swallow the leave
+    bar.process_pointer_motion(2620, 65)      # the border strip, which must not swallow the leave
     bar.process_pointer_leave(2620, 100)
     assert bar.claude.events == ["enter", "leave"]
     assert bar._has_cursor is None

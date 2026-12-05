@@ -132,8 +132,8 @@ def report_display_calibration() -> None:
 
 #: Everything installed verbatim out of ``configuration/``, as (path under configuration/,
 #: destination, label). A directory is linked whole, a file on its own. Expressed as data
-#: because it was 90 lines of near-identical call pairs, in which a missing entry looked
-#: exactly like the entries around it.
+#: because the alternative is a call pair per entry, in which a missing entry looks exactly
+#: like the entries around it.
 STATIC_INSTALLS = (
     ("bash/.bashrc", "~/.bashrc", "bash"),
     ("bash/.dircolors", "~/.dircolors", "dircolors"),
@@ -254,9 +254,9 @@ def install_static_configuration(configuration_folder_path: str) -> None:
 def install_palette(bundle_path: str) -> None:
     """Link the bundle's ``palette.json`` to ``~/.config/palette.json``.
 
-    Bundles used to carry ``palette.pkl``, and unpickling a file dropped into ``assets/`` by
-    another tool runs whatever code it holds. The palette is plain data, so it is JSON now; a
-    leftover ``~/.config/palette.pkl`` symlink from before is removed so nothing finds it.
+    JSON and not a pickle: unpickling a file dropped into ``assets/`` by another tool runs
+    whatever code it holds, and the palette is plain data. A ``~/.config/palette.pkl``
+    symlink left by an older install is removed so nothing finds it.
     """
     palette_path = os.path.join(bundle_path, "palette.json")
     if not os.path.isfile(palette_path):
@@ -384,7 +384,7 @@ def migrate_configuration(
     # install time, and each goes stale when the repository moves under it.
     migrated["name"] = bundle.get("name", existing.get("name"))
     # From the bundle, not from ``~/.config/palette.json``. That symlink points at whichever
-    # bundle was installed last, so reading it made ``--migrate --theme other`` produce a
+    # bundle was installed last, so reading it makes ``--migrate --theme other`` produce a
     # configuration named for one theme wearing another's colours -- silently, because both are
     # valid palettes and nothing downstream can tell which it asked for.
     migrated["palette"] = read_palette(os.path.join(bundle_path, "palette.json"))
@@ -564,9 +564,8 @@ def main(argv: list[str] | None = None) -> int:
         logger.warning("--system needs root, which was not granted; nothing was changed.")
         return 1
 
-    # This clone, wherever it was made, unless the variable redirects it. The default used to
-    # be ~/repositories/yths.dot-files, so a clone anywhere else -- which bootstrap.sh runs
-    # from without complaint -- installed from a path that did not exist.
+    # This clone, wherever it was made, unless the variable redirects it: bootstrap.sh runs
+    # from any path without complaint, so no path can be assumed.
     repository_folder_path = os.path.expanduser(
         os.environ.get("DOTFILES_REPOSITORY_PATH", _REPOSITORY_ROOT)
     )

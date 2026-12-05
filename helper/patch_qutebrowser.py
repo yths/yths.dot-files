@@ -1,12 +1,10 @@
 """Patch qutebrowser: every colour the browser draws, mapped from its own stock defaults.
 
-The browser used to theme itself. ``configuration/qutebrowser/config.py`` read
-``~/.config/config.json`` at startup and indexed the palette for twenty-eight colours chosen
-by hand -- which left seventy-seven of its hundred-and-five colour settings stock: the
-completion popup yellow on grey, the hints the stock yellow gradient, caret mode purple.
-Naming the remaining seventy-seven by hand is the work this avoids.
+qutebrowser has a hundred and five colour settings. Naming a palette token for each by hand
+is the work this avoids, and naming only some leaves the rest stock: the completion popup
+yellow on grey, the hints the stock yellow gradient, caret mode purple.
 
-Instead the stock defaults are read out of ``template_config.py`` -- the dump
+So the stock defaults are read out of ``template_config.py`` -- the dump
 ``qutebrowser --config-py`` writes, where every setting appears commented out with the value
 qutebrowser would use -- and each one is matched to the palette token nearest it in
 CAM16-UCS. The match runs against the dark palette, because qutebrowser's stock chrome is a
@@ -23,16 +21,16 @@ report line rather than as a colour that quietly stayed stock.
 
 Two surfaces are declared rather than matched. The tabs follow the qtile task list
 (:func:`tab_settings`), because they are the same thing one level down -- a row of cells, one
-of them active -- and matching their stock greys and greens gave a second, unrelated scheme
+of them active -- and matching their stock greys and greens gives a second, unrelated scheme
 right under the first. And the hints are declared outright (:func:`hint_settings`), because
-their stock background is one of the gradients: left alone it stayed qutebrowser's yellow
-while the text over it followed the palette, and in light mode that text was the light
+their stock background is one of the gradients: left alone it stays qutebrowser's yellow
+while the text over it follows the palette, and in light mode that text is the light
 background colour.
 
 One more is declared for a different reason. ``colors.webpage.bg`` is what shows under a page
 that sets no background of its own, and such a page sets no text colour either: its text is
-black. Matched like the rest, stock ``white`` became the active palette's dark end in light
-mode, and those pages were black on near-black (:func:`page_settings`).
+black. Matched like the rest, stock ``white`` becomes the active palette's dark end in light
+mode, and those pages are black on near-black (:func:`page_settings`).
 
 The output is ``~/.config/qutebrowser/theme.py``, which ``config.py`` sources. That directory
 is qutebrowser's own -- ``install.py`` symlinks the single file ``config.py`` into it rather

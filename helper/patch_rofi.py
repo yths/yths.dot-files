@@ -3,9 +3,8 @@
 Writes ``~/.config/rofi/theme_config.rasi``, which the checked-in rofi theme ``@import``s,
 and ``~/.config/rofi/config.rasi``. Geometry is not written here: the qtile key bindings
 pass each launch the focused screen's exact width and offset
-(``configuration/qtile/shared/launcher.py``). This used to write an average across
-monitors as well, which was right for none of them when they differed, and kept rofi
-unthemed on a machine with no monitors recorded.
+(``configuration/qtile/shared/launcher.py``). One width written here would be right for
+none of the monitors when they differ.
 """
 
 import json

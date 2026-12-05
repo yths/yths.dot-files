@@ -1,9 +1,8 @@
 """Which icon the bar draws for a connected bluetooth device.
 
-The widget used to draw only two devices, named by MAC in `config.py`: anything else that
-connected was invisible, and changing an icon meant editing the bar. Now every device is
-drawn -- as `bluetooth.device` unless the theme's `bluetooth_devices` block names it -- and
-the mapping lives in the bundle next to the glyphs it refers to.
+Every connected device is drawn -- as `bluetooth.device` unless the theme's
+`bluetooth_devices` block names it -- so none is invisible for not being listed, and the
+mapping lives in the bundle next to the glyphs it refers to, not in the bar.
 """
 
 import itertools

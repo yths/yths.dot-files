@@ -1,7 +1,7 @@
 """A lone glyph sits on the bar's centre line, whatever font and symbol the theme picks.
 
 qtile centres the font's line box, not the ink. The backend indicator is a single dot, and
-the dot of one face sat visibly lower in the bar than the dot of another. The cell is now
+the dot of one face sits visibly lower in the bar than the dot of another. So the cell is
 placed by where its ink is.
 """
 

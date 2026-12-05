@@ -118,9 +118,8 @@ SYMBOLS: dict[str, str | tuple[str, ...]] = {
 
 STRINGS: dict[str, str] = {
     # --- the boot splash, one title and one subtitle per mode plymouth can be in. These are
-    # the only prose in the tracked configuration, and until now the only part of the splash
-    # a theme could not touch: patch_plymouth rewrote its fonts and colours and left the
-    # words in the checked-in INI.
+    # the only prose in the tracked configuration. Here, a theme can change the splash's
+    # words the way it changes its fonts and colours; in the checked-in INI it could not.
     "plymouth.boot.title": "Starting System ...",
     "plymouth.boot.subtitle": (
         "Keep your face always towards the sunshine, and shadow will fall behind you."
@@ -195,7 +194,7 @@ def _ramps(values: dict[str, Any]) -> dict[str, Any]:
 def resolve(configuration: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
     """The active vocabulary: these defaults with the configuration's overrides on top.
 
-    Defensive on purpose. A ``~/.config/config.json`` written before this existed carries
+    Defensive on purpose. A ``~/.config/config.json`` written by an older install carries
     neither block, and the desktop it configures still has to start -- the same reason
     ``configuration/qtile/shared/state.py`` normalises state it reads rather than trusting it.
     """

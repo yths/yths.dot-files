@@ -13,10 +13,10 @@ def write(path: Path, configuration: dict) -> Path:
     return path
 
 
-# The rename of `mode` to `theme_mode` had to reach an installed file that no longer matches
-# the code. Reading `theme_mode` off a legacy file gives None, which reads as "the user
-# pinned this" -- so without this translation the automatic theme switch would have stopped
-# at the next dusk, silently, on every machine not reinstalled since.
+# An installed file can still say `mode` where the code says `theme_mode`. Reading
+# `theme_mode` off such a file gives None, which reads as "the user pinned this" -- so
+# without this translation the automatic theme switch stops at the next dusk, silently, on
+# every machine not reinstalled since the rename.
 @pytest.mark.parametrize(
     ("stored", "expected"),
     [

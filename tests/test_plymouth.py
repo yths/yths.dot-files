@@ -5,9 +5,9 @@ anyone logs in, so it has no user whose light/dark preference could apply -- it 
 rendered from the dark palette, and `state.theme` describes a session that does not exist yet.
 
 And `ImageDir` is an absolute path into the system theme directory, so it has to name the
-directory `install_theme` is about to create. It did not once: after a bundle was renamed, the
-theme installed under the new name while its INI still pointed at the old one, which plymouth
-answers by drawing no images at all.
+directory `install_theme` is about to create. Carried over from the source instead, a theme
+installed under a new name has an INI that points at the old one, which plymouth answers by
+drawing no images at all.
 
 The splash installs under the active theme's name, and installing also names it in
 `/etc/plymouth/plymouthd.conf`. The two have to move together: once the installed name changed
@@ -309,9 +309,9 @@ def test_the_theme_names_itself_after_what_it_installs_as(
     assert _ini(staged)["script"]["ImageDir"].endswith("/somename")
 
 
-# The splash is one theme for every bundle. It was found by looking for a directory named after
-# the active preset, so a bundle exported under any other name silently got none -- and "a preset
-# need not ship one" made that indistinguishable from a deliberate omission.
+# The splash is one theme for every bundle. Found by looking for a directory named after the
+# active preset, a bundle exported under any other name would silently get none -- and "a
+# preset need not ship one" would make that indistinguishable from a deliberate omission.
 def test_the_splash_does_not_depend_on_which_bundle_is_installed() -> None:
     for name in ("default", "autumn-dawn", "something-nobody-has-exported-yet", None):
         assert patch_plymouth.theme_source({"name": name}) == patch_plymouth.THEME_SOURCE
@@ -353,8 +353,8 @@ def test_installing_makes_it_the_default_and_removes_earlier_ones(
 ) -> None:
     """plymouthd.conf has to name what was installed, in the same step.
 
-    Once it did not: the installed name changed while plymouthd.conf kept naming the old one,
-    and the splash stayed thirteen months old.
+    When the installed name changes while plymouthd.conf keeps naming the old one, the
+    splash stays at whatever was last written under that name.
     """
     root = tmp_path / "themes"
     for name, ours in (("earlier", True), ("from-a-package", False)):

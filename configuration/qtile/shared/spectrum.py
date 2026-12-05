@@ -16,7 +16,7 @@ import symbols as vocabulary
 #: ``chr(BLOCK_BASE + height)`` for ``height`` in 1..8 walks U+2581 LOWER ONE EIGHTH BLOCK
 #: through U+2588 FULL BLOCK. Kept because ``tests/test_spectrum.py`` pins the block ladder
 #: to those codepoints, and because it is what the shipped bundle overrides ``meter.ramp``
-#: with -- but ``render`` no longer computes from it: a ladder a theme cannot replace is
+#: with -- but ``render`` does not compute from it: a ladder a theme cannot replace is
 #: exactly what the symbol vocabulary exists to undo.
 BLOCK_BASE = 0x2580
 

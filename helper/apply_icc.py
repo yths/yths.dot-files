@@ -191,7 +191,7 @@ def apply_profiles(verbose: bool) -> int:
         # every colour-managed program assumes sRGB and skips the transform, so two panels with
         # different gamuts keep looking different -- calibrated, and still mismatched.
         #
-        # This ran without `-I` and the atoms were simply absent. Argyll handles more than one
+        # Without `-I` the atoms are simply absent. Argyll handles more than one
         # display properly: `_ICC_PROFILE` for the first, `_ICC_PROFILE_<n>` for the rest, so a
         # single X screen spanning two monitors gets a profile each.
         #

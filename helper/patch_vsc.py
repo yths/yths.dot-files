@@ -249,9 +249,9 @@ def with_legible_rows(colors: dict, candidates: list) -> dict:
 
     A label in the explorer is paired with no background by name: a file git ignores is
     drawn in ``gitDecoration.ignoredResourceForeground`` on the side bar, and on
-    ``list.hoverBackground`` once the pointer is over it. Each was matched on its own, so the
-    grey meant for the label and the grey meant for the wash could be one token -- the file's
-    name then vanished exactly while it was pointed at. A wash that leaves any label under
+    ``list.hoverBackground`` once the pointer is over it. Each is matched on its own, so the
+    grey meant for the label and the grey meant for the wash can be one token -- the file's
+    name then vanishes exactly while it is pointed at. A wash that leaves any label under
     ``MIN_ROW_CONTRAST`` is replaced by whichever surface grey leaves the worst-off label best
     off, if that is an improvement. Translucent washes are left alone, as in
     :func:`with_legible_text`.
@@ -279,10 +279,10 @@ def apply_to_user_settings(theme: dict, base_theme_id: str | None = None) -> boo
     """Write the recoloured theme into VSCode's settings. Returns whether it was written.
 
     Reads ``settings.json.template`` and writes the result beside it, the way every other
-    patcher that has hand-written settings alongside palette-derived ones works. It used to
-    read and rewrite its own output, which made one file both the source of six scalars and
-    the home of 487 generated colours -- on a tracked path, so every theme switch dirtied
-    76 KB of it, and a colour fixed by hand there was a fix the generator never learned.
+    patcher that has hand-written settings alongside palette-derived ones works. Reading and
+    rewriting its own output would make one file both the source of six scalars and the
+    home of 487 generated colours -- on a tracked path, where every theme switch dirties
+    76 KB of it and a colour fixed by hand is a fix the generator never learns.
 
     ``install.py`` symlinks the output to ``~/.config/Code/User/settings.json``, so writing
     here is what VSCode reads. A machine without VSCode simply has a file nothing opens.

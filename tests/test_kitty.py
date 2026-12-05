@@ -1,10 +1,10 @@
 """kitty's configuration: one generated file that applies itself.
 
-Two defects are pinned here. The patcher used to write a kitty.conf with no theme in it and
-no `include` either, leaving kitty unthemed until `kitty +kitten themes` ran and put the
-`include` back -- so any path that patched without a full theme switch (a monitor hotplug,
-running the patcher on its own) left the terminal on kitty's own defaults. And the kitten,
-when it did run, backed kitty.conf up to kitty.conf.bak inside the repository.
+Two things are pinned here. A kitty.conf with no theme in it and no `include` either leaves
+kitty unthemed until `kitty +kitten themes` runs and puts the `include` back -- so any path
+that patches without a full theme switch (a monitor hotplug, running the patcher on its own)
+would leave the terminal on kitty's own defaults. And the kitten, when it does run, backs
+kitty.conf up to kitty.conf.bak inside the repository.
 """
 
 import ast

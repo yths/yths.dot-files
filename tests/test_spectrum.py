@@ -8,8 +8,8 @@ import pytest
 import symbols
 from shared import spectrum
 
-#: What the shipped bundle overrides ``meter.ramp`` with -- the block elements the meter was
-#: built around, now supplied by the theme rather than computed.
+#: What the shipped bundle overrides ``meter.ramp`` with: the block elements, supplied by
+#: the theme rather than computed.
 BUNDLE_RAMP = tuple(
     json.loads(
         (pathlib.Path(__file__).resolve().parent.parent / "assets/default/config.json")
@@ -22,11 +22,11 @@ def stereo(rows: int, amplitude: float = 1.0, seed: int = 0) -> numpy.ndarray:
     return numpy.random.default_rng(seed).normal(0, amplitude, size=(rows, 2))
 
 
-# The ladder used to be computed as `chr(BLOCK_BASE + height)`, offset from U+2580 so that
-# height 1 landed on the one-eighth block: offsetting from U+2581 -- which looks like the
-# obvious choice -- skips it and lands a full bar on U+2589, a *horizontal* seven-eighths
-# block that fills the wrong way. The ladder is now the theme's, so the property is asserted
-# of what the shipped bundle installs rather than of the arithmetic that replaced it.
+# The block ladder is `chr(BLOCK_BASE + height)`, offset from U+2580 so that height 1 lands
+# on the one-eighth block: offsetting from U+2581 -- which looks like the obvious choice --
+# skips it and lands a full bar on U+2589, a *horizontal* seven-eighths block that fills the
+# wrong way. The ladder is the theme's, so the property is asserted of what the shipped
+# bundle installs rather than of that arithmetic.
 def test_the_shipped_ladder_covers_every_block_from_one_eighth_to_full() -> None:
     ramp = BUNDLE_RAMP
     heights = numpy.arange(1, len(ramp) + 1) / len(ramp)

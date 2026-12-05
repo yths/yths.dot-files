@@ -64,13 +64,13 @@ except ImportError:
 def _load_active_config() -> dict | None:
     """The palette this document describes: the configured bundle's, not the active install's.
 
-    It used to read ``~/.config/config.json``, which made every hex value and every ΔE a fact
-    about whichever theme this machine happened to be running -- so switching themes left the
-    generated block stale and the pre-commit hook refusing the next commit until somebody
-    regenerated it with their own theme's colours. Reading the bundle ``setup.toml`` configures
-    makes the block the same on every clone, the way ``list_color_distance`` already does.
+    Read from ``~/.config/config.json``, every hex value and every ΔE would be a fact about
+    whichever theme this machine happens to be running: switching themes would leave the
+    generated block stale, and the pre-commit hook refusing the next commit. Reading the
+    bundle ``setup.toml`` configures makes the block the same on every clone, the way
+    ``list_color_distance`` does.
 
-    The shape is still a configuration dict, because everything below indexes it that way.
+    The shape is a configuration dict, because everything below indexes it that way.
     """
     try:
         setup = read_setup()
@@ -682,8 +682,7 @@ def _vsc_matches(config: dict | None) -> dict[str, list[tuple[str, str, float]]]
         for key, value in sorted(defaults[mode].get("colors", {}).items()):
             if not isinstance(value, str) or not value.startswith("#"):
                 continue
-            # The engine strips the alpha itself, so this no longer keeps its own copy of
-            # that rule -- which is where the two implementations had drifted.
+            # The engine strips the alpha itself: one copy of that rule, which cannot drift.
             found = color_match.nearest(
                 value, color_match.filter_candidates(key, palette_map[mode])
             )

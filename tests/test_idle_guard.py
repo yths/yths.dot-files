@@ -3,8 +3,8 @@
 xss-lock locks from the X screen saver, whose counter measures input. A playing film
 produces none, so applications say so over D-Bus instead and `inhibit-bridge` turns that
 into a logind idle inhibitor — but logind's idle logic and X's counter are separate clocks,
-and nothing joined them. Measured on the running desktop with two inhibitors held, the
-counter ran straight through them: 237156 ms, then 240156 ms three seconds later.
+and nothing else joins them. Measured on a running desktop with two inhibitors held, the
+counter runs straight through them: 237156 ms, then 240156 ms three seconds later.
 
 Verified end to end against the real X server and a real `systemd-inhibit`: with an
 inhibitor held, one pass took the counter from 6010 ms to 1 ms; with none, it does nothing.
@@ -124,8 +124,8 @@ def test_nothing_is_reset_when_nothing_is_inhibiting(commands: FakeCommands) -> 
 
 
 def test_a_disabled_timeout_is_put_back(commands: FakeCommands) -> None:
-    """The measured case: this machine was found at timeout 0 with Steam running, having
-    silently stopped locking itself."""
+    """The measured case: Steam, running, leaves a machine at timeout 0 that has silently
+    stopped locking itself."""
     commands.timeout = 0
     restored, _ = idle_guard.guard(512)
     assert restored

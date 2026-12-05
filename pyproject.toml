@@ -91,7 +91,7 @@ max-returns = 12
 # ordered; what precedes them is the path they need to resolve against.
 "configuration/qtile/config.py" = ["E402"]
 # Widgets are constructed from config.py with one keyword per themeable thing -- the colours,
-# the font size, the update interval and now the symbol vocabulary. That is the widget
+# the font size, the update interval and the symbol vocabulary. That is the widget
 # contract rather than a signature that grew: every one of them is passed by name.
 "configuration/qtile/widgets/*.py" = ["PLR0913", "PLR0917"]
 

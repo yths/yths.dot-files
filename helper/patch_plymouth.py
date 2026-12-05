@@ -65,22 +65,17 @@ PALETTE_VARIANT = "dark"
 #: This file's repository, resolved through any symlink used to invoke it.
 _REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
-#: The one boot splash this repository ships. Not one per preset, which is what it used to be:
-#: nothing in the directory is bundle-specific. The patcher rewrites the INI's colours and fonts
-#: and re-renders its images from the palette, and ``background-tile.png`` is a symlink to
-#: whichever wallpaper the installed bundle put in place -- so a second copy differed from the
-#: first only by the name of its directory.
-#:
-#: That name was the problem rather than a detail. The splash was found by looking for a
-#: directory named after the active preset, so exporting a bundle under any other name silently
-#: got no splash at all: "a preset need not ship one" made a missing directory indistinguishable
-#: from a deliberate omission.
+#: The one boot splash this repository ships. Not one per preset: nothing in the directory is
+#: bundle-specific. The patcher rewrites the INI's colours and fonts and re-renders its images
+#: from the palette, and ``background-tile.png`` is a symlink to whichever wallpaper the
+#: installed bundle put in place -- so a second copy would differ from the first only by the
+#: name of its directory, and a bundle exported under a name that has no directory would
+#: silently get no splash at all.
 THEME_SOURCE = os.path.join(_REPOSITORY_ROOT, "configuration", "plymouth", "theme")
 
 #: The splash installs under the active theme's name (``utils.installed_theme_name``), and every
 #: install also names it in ``/etc/plymouth/plymouthd.conf``. The two have to move together:
-#: once, the installed name followed a preset while nothing updated plymouthd.conf, and the
-#: splash stayed frozen for thirteen months at a theme nothing wrote any more.
+#: while plymouthd.conf names a theme that nothing writes, the splash stays frozen at it.
 
 
 def plymouth_theme_name(configuration: dict[str, Any]) -> str:
@@ -92,7 +87,7 @@ def plymouth_theme_name(configuration: dict[str, Any]) -> str:
 def theme_source(_configuration: dict[str, Any] | None = None) -> str | None:
     """The boot splash's source directory, or ``None`` if the tree has none.
 
-    Takes a configuration it no longer reads, because every caller has one to hand and the
+    Takes a configuration it does not read, because every caller has one to hand and the
     signature is what the tests and ``main`` reach for. The splash is the same for every bundle;
     only its colours come from the palette.
     """
@@ -199,8 +194,7 @@ SOLID_ASSETS = (
 )
 
 #: Glyphs drawn on transparency: (filename, surface size, palette token, font size, origin,
-#: symbol key). These were six near-identical cairo incantations; only these six values ever
-#: differed. The character itself is no longer one of them: it comes from the active
+#: symbol key). The character itself is not one of them: it comes from the active
 #: vocabulary, so a theme can change what the splash draws -- and a machine whose font has no
 #: private use area gets the ASCII stand-in instead. This is the one place a missing glyph is
 #: baked into a file rather than merely displayed, so an empty box here survives the reboot.
@@ -225,10 +219,8 @@ def render_configuration(
 ) -> None:
     """Render the theme's INI and script with the active palette, fonts, name and text.
 
-    The messages are the newest of those. Until the vocabulary existed they were the one part
-    of the splash a theme could not reach: this function rewrote the fonts and the colours
-    around them and left the words in the checked-in INI, so every bundle booted to the same
-    seven titles no matter what else it changed.
+    The text comes from the vocabulary, not from the checked-in INI, so a bundle that changes
+    the splash's fonts and colours can change its seven titles as well.
     """
     # Found rather than assumed: the source's INI need not be named for the theme yet.
     inis = glob.glob(os.path.join(theme_path, "*.plymouth"))
@@ -256,9 +248,8 @@ def render_configuration(
     settings["ConsoleLogBackgroundColor"] = palette["background"].replace("#", "0x")
 
     # Derived, not carried over from the source. ImageDir is an absolute path into the
-    # system theme directory, so it has to name wherever install_theme is about to put this
-    # -- and it silently pointed at a directory belonging to the preset's previous name
-    # after the bundle was renamed, which plymouth answers by drawing no images at all.
+    # system theme directory, so it has to name wherever install_theme is about to put this.
+    # Pointed at any other directory, plymouth draws no images at all and says nothing.
     settings["ImageDir"] = os.path.join(SYSTEM_THEME_ROOT, name)
     settings["ScriptFile"] = os.path.join(SYSTEM_THEME_ROOT, name, "theme.script")
     header = plymouth_configuration["Plymouth Theme"]
@@ -343,7 +334,7 @@ def render_assets(configuration: dict[str, Any], theme_path: str, theme: str) ->
             context.show_text(glyph)
             surface.write_to_png(os.path.join(theme_path, filename))
         if key == "plymouth.throbber":
-            # Align visible ink rather than the old transparent animation canvas.
+            # Align the visible ink, not the transparent canvas around it.
             with PIL.Image.open(os.path.join(theme_path, filename)) as image:
                 bounds = image.getbbox()
                 if bounds is None:
