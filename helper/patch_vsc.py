@@ -73,11 +73,11 @@ USER_SETTINGS_PATH = os.path.join("~", ".config", "Code", "User", "settings.json
 
 
 #: The built-in theme pinned underneath each template, by its file in VSCode's
-#: ``theme-defaults`` extension. The templates themselves are exports of the classic Dark+
-#: and Light+; these are their Modern successors. Pinned rather than left to VSCode's default:
-#: every colour the template does not name falls through to whatever theme is active, and
-#: VSCode 1.140 changed the default from Dark Modern to Dark 2026 -- whose grey workbench
-#: borders appeared around a palette that never asked for them.
+#: ``theme-defaults`` extension, and the theme the templates' colours are taken from: see
+#: ``refresh_vsc_templates``. Pinned rather than left to VSCode's default: every colour the
+#: template does not name falls through to whatever theme is active, and VSCode 1.140
+#: changed the default from Dark Modern to Dark 2026 -- whose grey workbench borders appeared
+#: around a palette that never asked for them.
 BASE_THEME_FILES = {"dark": "dark_modern.json", "light": "light_modern.json"}
 
 #: Where the packaged VSCode builds keep ``theme-defaults``. The first that exists wins.
@@ -88,12 +88,15 @@ THEME_DEFAULTS_DIRECTORIES = (
 )
 
 
-def _read_jsonc(path: str) -> dict:
-    """A VSCode theme file: JSON with ``//`` comments and trailing commas allowed."""
-    with open(path) as handle:
-        raw = handle.read()
+def parse_jsonc(raw: str) -> dict:
+    """A VSCode theme: JSON with ``//`` comment lines and trailing commas allowed."""
     raw = re.sub(r"^\s*//.*$", "", raw, flags=re.M)
     return json.loads(re.sub(r",(\s*[}\]])", r"\1", raw))
+
+
+def _read_jsonc(path: str) -> dict:
+    with open(path) as handle:
+        return parse_jsonc(handle.read())
 
 
 def base_theme(
@@ -129,36 +132,27 @@ def base_theme(
     return None
 
 
-#: Colour keys the base theme decides even where the template names them. Classic Light+
-#: drew the activity bar dark in light mode too -- white icons on #2c2c2c -- so a light
-#: palette mapped it to a near-black bar beside a light side bar. The Modern themes draw it
-#: as part of the surface, in both modes. ``activityBarBadge.*`` is not covered by the prefix.
-BASE_DECIDES = ("activityBar.",)
-
-
 def with_base_colors(defaults: dict[str, dict], bases: dict[str, dict | None]) -> dict[str, dict]:
     """Each template with its base theme's colours underneath, the template winning.
 
     A key the template does not name is one VSCode fills from the active theme, unmapped --
-    so it is mapped here instead, from the theme that would have filled it. The keys under
-    ``BASE_DECIDES`` go the other way: there the base theme wins.
+    so it is mapped here instead, from the theme that would have filled it. The templates
+    hold the base themes' colours as of their last refresh, so this adds what a VSCode
+    update has given the theme since.
     """
-    layered = {}
-    for mode, theme in defaults.items():
-        base = bases.get(mode) or {}
-        decided = {key: value for key, value in base.items() if key.startswith(BASE_DECIDES)}
-        layered[mode] = {
-            **theme, "colors": {**base, **theme.get("colors", {}), **decided}
-        }
-    return layered
+    return {
+        mode: {**theme, "colors": {**(bases.get(mode) or {}), **theme.get("colors", {})}}
+        for mode, theme in defaults.items()
+    }
 
 
 def load_default_themes(input_path: str | None) -> dict[str, dict]:
     """Read the stock VSCode themes this patcher recolours, one per mode.
 
-    These are what *Developer: Generate Color Theme From Current Settings* writes, so
-    refreshing them is a VSCode command rather than an edit here -- which is the point of
-    reading a theme file rather than a hand-maintained list of keys.
+    Their colours are what *Developer: Generate Color Theme From Current Settings* writes
+    for the base themes, so refreshing them is ``refresh_vsc_templates`` rather than an edit
+    here -- which is the point of reading a theme file rather than a hand-maintained list of
+    keys.
     """
     directory = input_path if input_path is not None else os.getcwd()
     themes = {}

@@ -126,6 +126,7 @@ development = [
     "base-devel",
     "bubblewrap",
     # helper/capture_tour.py takes the README's screenshots from the real programs, on a
-    # virtual display inside that same sandbox.
+    # virtual display inside that same sandbox. helper/refresh_vsc_templates.py runs a
+    # VSCode of its own on one.
     "xorg-server-xvfb",
 ]

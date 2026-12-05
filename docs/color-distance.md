@@ -42,43 +42,43 @@ bundle does.
 
 Measured against the `default` bundle's palette, in CAM16-UCS. A ΔE of about 2 is the smallest difference an eye reliably notices; past roughly 20 the replacement is a different colour rather than a near one.
 
-#### vscode — `dark` (246 colours)
+#### vscode — `dark` (305 colours)
 
 | median | p90 | p99 | max |
 | --- | --- | --- | --- |
-| 8.6 | 22.0 | 27.8 | 30.0 |
+| 7.3 | 21.0 | 26.3 | 35.9 |
 
 Furthest 8:
 
 | Field | Stock colour | Replaced by | ΔE |
 | --- | --- | --- | --- |
-| `list.activeSelectionBackground` | `#094771` | `highlight` | 30.0 |
-| `menu.selectionBackground` | `#094771` | `highlight` | 30.0 |
-| `statusBar.noFolderBackground` | `#68217a` | `magenta_variant` | 29.0 |
+| `list.activeSelectionBackground` | `#04395e` | `highlight` | 35.9 |
+| `menubar.selectionBackground` | `#5a5d5e50` | `cyan_variant` | 27.5 |
 | `editor.selectionBackground` | `#264f78` | `highlight` | 26.3 |
-| `editorGutter.deletedBackground` | `#94151b` | `failure` | 26.3 |
-| `minimapGutter.deletedBackground` | `#94151b` | `failure` | 26.3 |
+| `terminal.selectionBackground` | `#264f78` | `highlight` | 26.3 |
 | `editorBracketMatch.background` | `#0064001a` | `success` | 25.2 |
 | `terminal.ansiBrightYellow` | `#f5f543` | `green` | 24.3 |
+| `debugExceptionWidget.border` | `#a31515` | `failure` | 24.2 |
+| `terminal.ansiBrightBlack` | `#666666` | `background` | 23.6 |
 
-#### vscode — `light` (246 colours)
+#### vscode — `light` (318 colours)
 
 | median | p90 | p99 | max |
 | --- | --- | --- | --- |
-| 8.4 | 22.0 | 26.7 | 36.6 |
+| 7.1 | 20.1 | 26.0 | 36.6 |
 
 Furthest 8:
 
 | Field | Stock colour | Replaced by | ΔE |
 | --- | --- | --- | --- |
 | `editor.rangeHighlightBackground` | `#fdff0033` | `surface` | 36.6 |
-| `peekViewEditor.matchHighlightBackground` | `#f5d802de` | `warning` | 28.8 |
+| `list.activeSelectionBackground` | `#e8e8e8` | `neutral` | 33.0 |
 | `selection.background` | `#b0daff` | `highlight` | 27.2 |
 | `editor.selectionBackground` | `#add6ff` | `highlight` | 26.0 |
 | `editor.selectionHighlightBackground` | `#add6ff80` | `highlight` | 26.0 |
+| `terminal.selectionBackground` | `#add6ff` | `highlight` | 26.0 |
+| `editorLineNumber.activeForeground` | `#171184` | `blue` | 24.8 |
 | `editorLink.activeForeground` | `#0000ff` | `blue` | 24.1 |
-| `merge.incomingHeaderBackground` | `#A6CFFF` | `highlight` | 23.9 |
-| `terminal.ansiBrightGreen` | `#14ce14` | `success` | 22.4 |
 
 #### qutebrowser — `dark` (65 colours)
 

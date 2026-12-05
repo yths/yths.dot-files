@@ -39,6 +39,7 @@ The Python modules that back `install.py`, patch per-app configurations from the
 - **patch_web_greeter** — Patch and install the web-greeter themes LightDM renders at the login screen.
 - **patch_xorg** — Patch xorg: the X server's DPI, averaged across the detected monitors.
 - **preview_audio** — Preview the qtile audio meter in a terminal and pick an output device.
+- **refresh_vsc_templates** — Refresh the stock themes the VSCode patcher recolours, from the installed VSCode.
 - **screen_configuration** — Detect connected monitors via ``screeninfo``.
 - **symbols** — The symbols and strings every surface draws, in ASCII, for a theme to override.
 - **utils** — Common helpers shared by ``install.py`` and the patchers.

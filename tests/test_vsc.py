@@ -15,6 +15,7 @@ import color_match
 import palette_tokens
 import patch_vsc
 import pytest
+import refresh_vsc_templates
 import utils
 
 #: Deliberately far apart in CAM16-UCS, so a wrong match is unambiguous.
@@ -176,19 +177,64 @@ def test_the_base_theme_is_pinned_in_the_settings(
     assert written["workbench.colorTheme"] == "Dark Modern"
 
 
-# Both templates are classic Dark+/Light+ exports, and Light+ drew the activity bar dark in
-# light mode too. Mapped faithfully that was a near-black bar of white icons beside a light
-# side bar -- so the base theme, which draws it as part of the surface, decides that group.
-def test_the_base_theme_decides_the_activity_bar() -> None:
-    layered = patch_vsc.with_base_colors(
-        {"light": {"colors": {"activityBar.background": "#2c2c2c", "sideBar.background": "#f3f3f3",
-                              "activityBarBadge.background": "#007acc"}}},
-        {"light": {"activityBar.background": "#f8f8f8", "sideBar.background": "#f8f8f8",
-                   "activityBarBadge.background": "#005fb8"}},
-    )["light"]["colors"]
-    assert layered["activityBar.background"] == "#f8f8f8"
-    assert layered["sideBar.background"] == "#f3f3f3", "elsewhere the template still wins"
-    assert layered["activityBarBadge.background"] == "#007acc", "the badge is not the bar"
+# The templates hold the colours of the Modern themes pinned underneath them, which draw the
+# activity bar as part of the surface in both modes. Classic Light+ draws it dark in light
+# mode too -- white icons on #2c2c2c -- and a light palette maps that to a near-black bar
+# beside a light side bar.
+@pytest.mark.parametrize("mode", patch_vsc.MODES)
+def test_the_templates_draw_the_activity_bar_as_part_of_the_surface(mode: str) -> None:
+    colors = patch_vsc.load_default_themes("configuration/vscode")[mode]["colors"]
+    assert checked.contrast(colors["activityBar.background"], colors["sideBar.background"]) < 1.1
+
+
+# ------------------------------------------------------------- refreshing the templates
+#
+# What VSCode generates for a theme: the colours the theme sets, and, commented out, the
+# default of each colour it leaves alone -- or `null` where VSCode draws nothing.
+EXPORTED = """{
+\t"$schema": "vscode://schemas/color-theme",
+\t"type": "dark",
+\t"colors": {
+\t\t"statusBar.background": "#181818",
+\t\t"tab.border": "#2b2b2b",
+\t\t//"editorError.foreground": "#f14c4c",
+\t\t//"editor.findMatchBorder": null,
+\t},
+\t"tokenColors": [{"scope": "comment", "settings": {"foreground": "#6a9955"}}]
+}"""
+
+
+def test_an_exported_theme_is_read_as_what_it_sets_and_what_it_leaves_to_vscode() -> None:
+    explicit, defaults = refresh_vsc_templates.parse_export(EXPORTED)
+    assert explicit == {"statusBar.background": "#181818", "tab.border": "#2b2b2b"}
+    assert defaults == {"editorError.foreground": "#f14c4c"}, "a colour VSCode has none for is not one"
+
+
+def test_a_template_keeps_its_keys_and_takes_vscodes_values() -> None:
+    template = {
+        "name": "Template (dark)",
+        "tokenColors": [{"scope": "comment", "settings": {"foreground": "#7f848e"}}],
+        "colors": {
+            "editorError.foreground": "#f48771",
+            "statusBar.background": "#007acc",
+            "editor.findMatchBorder": "#74879f",
+        },
+    }
+    result = refresh_vsc_templates.refreshed(template, *refresh_vsc_templates.parse_export(EXPORTED))
+    assert list(result["colors"].items()) == [
+        ("editorError.foreground", "#f14c4c"),      # VSCode's default, the theme sets none
+        ("statusBar.background", "#181818"),        # the theme's
+        ("editor.findMatchBorder", "#74879f"),      # VSCode has no colour for it: kept
+        ("tab.border", "#2b2b2b"),                  # the theme's, and new to the template
+    ]
+    assert result["tokenColors"] == template["tokenColors"], "the syntax rules are not the theme's"
+    assert result["name"] == "Template (dark)"
+
+
+def test_a_refreshed_template_is_not_changed_by_refreshing_it_again() -> None:
+    exported = refresh_vsc_templates.parse_export(EXPORTED)
+    once = refresh_vsc_templates.refreshed({"colors": {"statusBar.background": "#007acc"}}, *exported)
+    assert refresh_vsc_templates.refreshed(once, *exported) == once
 
 
 def test_a_label_that_vanished_into_its_selection_is_made_legible() -> None:
