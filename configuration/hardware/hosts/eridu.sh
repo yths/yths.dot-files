@@ -10,10 +10,13 @@
 # It is too narrow. This machine's graphics top out at two lanes of HBR2 through the dock,
 # which the driver cuts into 62 usable slots. The monitors' own modes want 44 (2560x1440 at
 # 60 Hz) and 27 (1920x1080 at 60 Hz), so the driver quietly drops the U28D590 to 6 bits per
-# channel to make room, and the monitor answers that with "Not Optimum Mode". The two
-# reduced-blanking modes defined below take 42 and 20 slots at 8 bits per channel: the
-# U28D590 keeps 60 Hz, the S27B550 gives up ten. The U28D590's native 3840x2160 does not fit
-# at all. Check the allocation, as root, in /sys/kernel/debug/dri/*/i915_dp_mst_info.
+# channel to make room, and the monitor answers that with "Not Optimum Mode". So the
+# S27B550 is the one that gives: 6 bits per channel, which the driver dithers, in the
+# reduced-blanking mode defined below, takes 18 slots and keeps 60 Hz. The U28D590 keeps
+# its own mode at 8 bits. A reduced-blanking mode for it too would buy the S27B550 its 8
+# bits back at 50 Hz, but the U28D590 went black for a second every few minutes on one, with
+# nothing in the kernel's view of the link changing. Its native 3840x2160 does not fit at
+# all. Check the allocation, as root, in /sys/kernel/debug/dri/*/i915_dp_mst_info.
 #
 # And the hub resets. Some seconds after a monitor's picture appears -- two to ten,
 # measured -- the hub often drops its whole display link and comes back with new kernel
@@ -126,6 +129,8 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
         hold=$(($1 * 4))
         attempt=1
         while :; do
+            # A connector the hub has brought back has forgotten this, so every time.
+            [ -z "$narrow" ] || xrandr --output "$narrow" --set "max bpc" 6
             # shellcheck disable=SC2086  # $layout and $off are lists of arguments
             xrandr $layout
             held=1
@@ -168,14 +173,17 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
         s27b550=$(dock_output 53323742353530)
         u28d590_mode=--auto
         s27b550_mode=--auto
+        narrow=""
         if [ -n "$u28d590" ] && [ -n "$s27b550" ]; then
-            # Only sharing the link calls for these; alone, either monitor's own mode fits.
-            xrandr --newmode 2560x1440R2 234.59 2560 2568 2600 2640 1440 1467 1475 1481 +hsync -vsync
-            xrandr --newmode 1920x1080R2_50 110.60 1920 1928 1960 2000 1080 1092 1100 1106 +hsync -vsync
-            xrandr --addmode "$u28d590" 2560x1440R2
-            xrandr --addmode "$s27b550" 1920x1080R2_50
-            u28d590_mode="--mode 2560x1440R2"
-            s27b550_mode="--mode 1920x1080R2_50"
+            # Only sharing the link calls for this; alone, either monitor's own mode fits.
+            xrandr --newmode 1920x1080R2 133.32 1920 1928 1960 2000 1080 1097 1105 1111 +hsync -vsync
+            xrandr --addmode "$s27b550" 1920x1080R2
+            # By name, not --auto: that is free to pick a mode left on the output by hand.
+            u28d590_mode="--mode 2560x1440"
+            s27b550_mode="--mode 1920x1080R2"
+        elif [ -n "$s27b550" ]; then
+            # Alone on the link it has room for all its bits again.
+            xrandr --output "$s27b550" --set "max bpc" 12
         fi
         if [ -n "$u28d590" ]; then
             primary=$u28d590
@@ -199,6 +207,8 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
         expected=0
         # The U28D590 first: its waking is the one the hub takes worst.
         add "$u28d590" left eDP-1 "$u28d590_mode" || return 1
+        # From here on the layout holds the S27B550, which shares the link at 6 bits.
+        [ "$s27b550_mode" = --auto ] || narrow=$s27b550
         add "$s27b550" left "${u28d590:-eDP-1}" "$s27b550_mode" || return 1
         [ "$expected" -gt 0 ] || return 0
         # The hub has also been seen to drop the link ten seconds after the last monitor
