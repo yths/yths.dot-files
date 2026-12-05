@@ -36,7 +36,7 @@ def test_a_device_the_theme_does_not_name_gets_the_generic_icon(
     vocabulary, _ = symbols.resolve({})
     widget = WidgetBluetooth(r=None, symbols=vocabulary)
     output = _poll(monkeypatch, widget, {UNKNOWN: {"capacity": "Unknown"}})
-    assert output == f"{vocabulary['bluetooth.device']} "
+    assert output == vocabulary["bluetooth.device"]
 
 
 def test_a_device_the_theme_names_gets_its_icon(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -49,7 +49,21 @@ def test_a_device_the_theme_names_gets_its_icon(monkeypatch: pytest.MonkeyPatch)
     output = _poll(monkeypatch, widget, {
         HEADPHONES: {"capacity": "Unknown"}, UNKNOWN: {"capacity": "Unknown"},
     })
-    assert output == f"{vocabulary['bluetooth.headphones']} {vocabulary['bluetooth.device']} "
+    assert output == f"{vocabulary['bluetooth.headphones']} {vocabulary['bluetooth.device']}"
+
+
+# A meter fills its cell and the next icon starts at the edge of its own, so without a
+# separator each device's meter touched the icon of the one after it.
+def test_devices_are_separated_whether_or_not_they_report_a_battery(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vocabulary, _ = symbols.resolve({})
+    widget = WidgetBluetooth(r=None, symbols=vocabulary)
+    icon, full = vocabulary["bluetooth.device"], vocabulary["meter.ramp"][-1]
+    output = _poll(monkeypatch, widget, {
+        HEADPHONES: {"capacity": 100}, UNKNOWN: {"capacity": "Unknown"}, "22:33": {"capacity": 100},
+    })
+    assert output == f"{icon} {full} {icon} {icon} {full}"
 
 
 # A symbol key resolves through the vocabulary, so it keeps the ASCII fallback and follows
@@ -73,7 +87,7 @@ def test_a_lower_case_mac_in_the_theme_still_matches(monkeypatch: pytest.MonkeyP
         r=None, symbols=vocabulary,
         devices=symbols.bluetooth_devices(configuration, vocabulary),
     )
-    assert _poll(monkeypatch, widget, {HEADPHONES: {"capacity": "Unknown"}}) == "X "
+    assert _poll(monkeypatch, widget, {HEADPHONES: {"capacity": "Unknown"}}) == "X"
 
 
 def test_a_configuration_without_the_block_maps_nothing() -> None:
@@ -200,6 +214,17 @@ def test_the_meter_sits_the_same_distance_from_every_icon(size: int) -> None:
     assert max(sized) < max(plain)
 
 
+# Between devices the same sizing is asked for a full cell, not half of one.
+@pytest.mark.parametrize("size", [14, 21, 28])
+def test_the_gap_between_devices_is_twice_the_gap_to_a_meter(size: int) -> None:
+    icon = "\U000f030c"
+    if shared.glyph_gap.overhang(icon, BAR_FONT, size) is None:
+        pytest.skip(f"{BAR_FONT} is not installed")
+    to_meter = _clear_run(f"{icon}{shared.glyph_gap.after(icon, BAR_FONT, size)}█", size)
+    to_device = _clear_run(f"{icon}{shared.glyph_gap.after(icon, BAR_FONT, size, 1.0)}█", size)
+    assert abs(to_device - 2 * to_meter) <= 2
+
+
 # Nothing to measure means the plain space the widget always drew.
 def test_the_gap_falls_back_to_a_space() -> None:
     assert shared.glyph_gap.after("bt", BAR_FONT, 14) == " "
@@ -210,6 +235,13 @@ def test_the_gap_falls_back_to_a_space() -> None:
 def test_the_widget_sizes_the_gap_once_it_has_a_font(monkeypatch: pytest.MonkeyPatch) -> None:
     vocabulary, _ = symbols.resolve({})
     widget = WidgetBluetooth(r=None, symbols=vocabulary, font="Some Face", fontsize=20)
-    monkeypatch.setattr(shared.glyph_gap, "after", lambda icon, font, size: f"<{font}/{size}>")
-    output = _poll(monkeypatch, widget, {UNKNOWN: {"capacity": "Unknown"}})
-    assert output == f"{vocabulary['bluetooth.device']}<Some Face/20>"
+    monkeypatch.setattr(
+        shared.glyph_gap, "after",
+        lambda icon, font, size, gap=shared.glyph_gap.GAP: f"<{font}/{size}/{gap}>",
+    )
+    output = _poll(monkeypatch, widget, {
+        UNKNOWN: {"capacity": "Unknown"}, HEADPHONES: {"capacity": 100},
+    })
+    icon, full = vocabulary["bluetooth.device"], vocabulary["meter.ramp"][-1]
+    # A full cell to the next device, half of one to the icon's own meter.
+    assert output == f"{icon}<Some Face/20/1.0>{icon}<Some Face/20/0.5>{full}"

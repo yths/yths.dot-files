@@ -5,6 +5,11 @@ connected device, followed by its battery level where the device reports one. A 
 theme maps by MAC (``bluetooth_devices`` in ``config.json``) gets that icon; any other gets
 ``bluetooth.device``. A battery on its last two rungs is drawn in ``highlight_color``: it
 wants charging soon, and nothing is broken yet. ``BackgroundPoll`` based.
+
+A meter is a block that fills its cell and an icon starts at the edge of its own, so one
+device run straight into the next has its meter touching the next icon. A cell of space
+separates them: twice what separates an icon from its own meter, so that each meter reads
+as belonging to the icon before it.
 """
 
 from typing import Any
@@ -14,6 +19,9 @@ import redis
 import shared.glyph_gap
 import shared.stream
 import symbols as vocabulary
+
+#: The clear distance between one device and the next, in cells.
+DEVICE_GAP = 1.0
 
 
 class WidgetBluetooth(libqtile.widget.base.BackgroundPoll):
@@ -48,6 +56,19 @@ class WidgetBluetooth(libqtile.widget.base.BackgroundPoll):
         capacity = min(max(capacity, 0), 100)
         return round(self._scale(capacity, 0, 100, 0, len(self.symbols["meter.ramp"]) - 1))
 
+    def _level(self, capacity: Any) -> str | None:
+        """The meter for ``capacity`` as markup, or ``None`` for a device that reports none."""
+        if capacity == "Unknown":
+            return None
+        try:
+            index = self._level_index(float(capacity))
+        except (TypeError, ValueError):
+            return None
+        level = self.symbols["meter.ramp"][index]
+        if index < 2:
+            return f"<span color='{self.highlight_color}'>{level}</span>"
+        return level
+
     def poll(self) -> str:
         measurement = shared.stream.read_measurement(self.r, "bluetooth")
         if measurement is None:
@@ -56,23 +77,18 @@ class WidgetBluetooth(libqtile.widget.base.BackgroundPoll):
         # The backend publishes connected devices only, so every entry is drawn, in the
         # order it reports them.
         output = ""
+        separator = ""
         for device, device_state in measurement.items():
             if not isinstance(device_state, dict):
                 continue
             icon = self.devices.get(str(device).upper(), self.symbols["bluetooth.device"])
-            # Not a plain space: icons overhang their cell by different amounts, so the
-            # same space left the meter a different distance from each one.
-            output += icon + shared.glyph_gap.after(icon, self.font, self.fontsize)
-            capacity = device_state.get("capacity")
-            if capacity == "Unknown":
-                continue
-            try:
-                index = self._level_index(float(capacity))
-            except (TypeError, ValueError):
-                continue
-            level = self.symbols["meter.ramp"][index]
-            if index < 2:
-                output += f"<span color='{self.highlight_color}'>{level}</span>"
+            level = self._level(device_state.get("capacity"))
+            output += separator + icon
+            # Not plain spaces after an icon: icons overhang their cell by different
+            # amounts, so the same space left a different distance after each one.
+            if level is None:
+                separator = shared.glyph_gap.after(icon, self.font, self.fontsize, DEVICE_GAP)
             else:
-                output += level
+                output += shared.glyph_gap.after(icon, self.font, self.fontsize) + level
+                separator = " "
         return output

@@ -60,8 +60,8 @@ def overhang(glyph: str, family: str, size: int) -> float | None:
     return (inked[-1] + 1 - advance) / advance
 
 
-def after(glyph: str, family: str | None, size: int | None) -> str:
-    """Pango markup for the space that follows ``glyph``, sized to leave :data:`GAP` clear.
+def after(glyph: str, family: str | None, size: int | None, gap: float = GAP) -> str:
+    """Pango markup for the space that follows ``glyph``, sized to leave ``gap`` cells clear.
 
     A plain space when there is nothing to measure: no font yet, a multi-character ASCII
     stand-in whose letters fill their cells, or a glyph that could not be drawn.
@@ -71,5 +71,5 @@ def after(glyph: str, family: str | None, size: int | None) -> str:
     past = overhang(glyph, family, int(size))
     if past is None:
         return " "
-    scale = round((GAP + past) * 100)
+    scale = round((gap + past) * 100)
     return f"<span font_size='{scale}%'> </span>" if scale > 0 else ""
