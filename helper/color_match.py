@@ -15,7 +15,7 @@ every name qutebrowser's stock configuration uses -- rather than a table written
 that would have to be kept true.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any, NamedTuple
 
 import colour
@@ -118,9 +118,11 @@ def excludes_background(key: str | None) -> bool:
 def is_selection(key: str | None) -> bool:
     """Whether this key names what is selected, where the selecting is happening.
 
-    That is the focal accent, not a wash: it takes ``highlight`` the way the focused window
-    and the selected launcher entry do. A selection left behind in a list that lost focus is
-    named ``inactiveSelection`` and is a wash again.
+    That is the focal accent, not a wash, so the matcher keeps it a colour. Which colour is
+    not something nearness can say -- a stock theme's selection is as often a pale grey as
+    its accent -- so a patcher that knows which of its keys these are declares them, as
+    ``patch_vsc.selection_settings`` does. A selection left behind in a list that lost focus
+    is named ``inactiveSelection`` and is a wash again.
     """
     lowered = (key or "").lower()
     return "selection" in lowered and "inactive" not in lowered
@@ -266,3 +268,57 @@ def with_legible_text(
 
 def _translucent(value: str) -> bool:
     return value.startswith("#") and len(value) == 9
+
+
+def over(top: str, bottom: str) -> str | None:
+    """``top`` painted over ``bottom``, as the opaque colour that results.
+
+    ``top``'s alpha, where it carries one, is how much of it shows; ``bottom`` is taken as
+    opaque. Mixed channel by channel in sRGB, which is how a browser composites and so what
+    VSCode puts on screen for a translucent colour. ``None`` if either is not a colour.
+    """
+    top_rgb, bottom_rgb = to_rgb(top), to_rgb(bottom)
+    if top_rgb is None or bottom_rgb is None:
+        return None
+    alpha = int(top[7:9], 16) / 255 if _translucent(top) else 1.0
+    mixed = (alpha * above + (1 - alpha) * below for above, below in zip(top_rgb, bottom_rgb, strict=True))
+    return "#" + "".join(f"{round(channel * 255):02x}" for channel in mixed)
+
+
+def wash(
+    colour: str,
+    surface: str,
+    step: float,
+    texts: Iterable[tuple[str, float]] = (),
+    least: float = 1.0,
+) -> str | None:
+    """``colour`` thinned until it stands ``step`` off ``surface``, as ``#rrggbbaa``.
+
+    For a highlight laid under text that keeps its own colours -- a selection in an editor --
+    where the full colour would swallow what it marks. ``step`` is the contrast the wash has
+    against the bare surface: how visible it is. ``texts`` is what is read on it, each colour
+    with the contrast it must keep; the wash stops short of ``step`` at the strength where
+    the first of them would lose that. A text that does not reach its contrast on the bare
+    surface is not held to it: no wash took that from it, and none can give it back.
+
+    ``least`` is the step the wash is never fainter than, whatever the texts ask: a mark
+    nobody can see protects nothing. A ``colour`` that cannot reach it comes back whole.
+    ``None`` if either colour is not one.
+    """
+    rgb = to_rgb(colour)
+    if rgb is None or to_rgb(surface) is None:
+        return None
+    base = "#" + "".join(f"{round(channel * 255):02x}" for channel in rgb)
+    held = [(text, floor) for text, floor in texts if (contrast(text, surface) or 0) >= floor]
+    washes = [over(f"{base}{alpha:02x}", surface) or surface for alpha in range(256)]
+    steps = [contrast(washed, surface) or 1.0 for washed in washes]
+    strongest = 0
+    for alpha in range(1, 256):
+        if steps[alpha] > step:
+            break
+        if any((contrast(text, washes[alpha]) or 0) < floor for text, floor in held):
+            break
+        strongest = alpha
+    visible = next((alpha for alpha in range(256) if steps[alpha] >= least), 255)
+    alpha = max(strongest, visible)
+    return base if alpha == 255 else f"{base}{alpha:02x}"

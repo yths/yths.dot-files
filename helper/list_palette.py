@@ -666,8 +666,11 @@ def _web_greeter_records() -> list[Usage]:
 # settings.json.
 
 
-def _vsc_matches(config: dict | None) -> dict[str, list[tuple[str, str, float]]]:
-    """``mode -> [(vscode key, token, ΔE)]`` for every colour in the stock themes."""
+def _vsc_matches(config: dict | None) -> dict[str, list[tuple[str, str, float | None]]]:
+    """``mode -> [(vscode key, token, ΔE)]`` for every colour in the stock themes.
+
+    A key whose token is declared rather than matched has no distance: ``None``.
+    """
     if not _HAVE_COLOUR or not config or "palette" not in config:
         return {}
     directory = str(REPO_ROOT / "configuration" / "vscode")
@@ -678,9 +681,13 @@ def _vsc_matches(config: dict | None) -> dict[str, list[tuple[str, str, float]]]
     palette_map = color_match.build_palette_map(config["palette"])
     matches = {}
     for mode in patch_vsc.MODES:
-        rows = []
-        for key, value in sorted(defaults[mode].get("colors", {}).items()):
-            if not isinstance(value, str) or not value.startswith("#"):
+        colors = defaults[mode].get("colors", {})
+        declared = patch_vsc.selection_tokens(colors, palette_map[mode])
+        rows: list[tuple[str, str, float | None]] = [
+            (key, token, None) for key, token in declared.items()
+        ]
+        for key, value in colors.items():
+            if key in declared or not isinstance(value, str) or not value.startswith("#"):
                 continue
             # The engine strips the alpha itself: one copy of that rule, which cannot drift.
             found = color_match.nearest(
@@ -688,7 +695,7 @@ def _vsc_matches(config: dict | None) -> dict[str, list[tuple[str, str, float]]]
             )
             if found is not None:
                 rows.append((key, found.label, found.delta))
-        matches[mode] = rows
+        matches[mode] = sorted(rows, key=lambda row: row[0])
     return matches
 
 
@@ -706,8 +713,10 @@ def _vsc_section(config: dict | None) -> str:
         "and replaced by the nearest token, so these are resolved rather than declared. "
         "`background` is excluded as a candidate for selection, highlight, hover, focus, "
         "drop, match and range backgrounds, which would otherwise become invisible. "
-        "`surface` and `surface_variant` are candidates for those washes only -- and not "
-        "for a live selection, which stays a colour."
+        "`surface` and `surface_variant` are candidates for those washes only. What is "
+        "selected where the selecting is happening is the one thing declared: a `highlight` "
+        "block with `background` text where VSCode lets a theme colour the text, `highlight` "
+        "as a wash where it does not. Those rows have no ΔE."
     )
     for mode, rows in matches.items():
         lines += ["", f"#### `{mode}` — {len(rows)} keys "
@@ -715,7 +724,7 @@ def _vsc_section(config: dict | None) -> str:
         lines.append("| VSCode key | Token | ΔE |")
         lines.append("| --- | --- | --- |")
         lines += [
-            f"| `{cell(key)}` | `{cell(token)}` | {delta:.1f} |"
+            f"| `{cell(key)}` | `{cell(token)}` | {'—' if delta is None else f'{delta:.1f}'} |"
             for key, token, delta in rows
         ]
     return "\n".join(lines)

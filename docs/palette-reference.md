@@ -697,9 +697,9 @@ The same records, keyed by the file each value lands in.
 
 ### vscode — perceptual nearest match (`helper/patch_vsc.py`)
 
-Every colour in the stock theme is matched against the active palette in CAM16-UCS and replaced by the nearest token, so these are resolved rather than declared. `background` is excluded as a candidate for selection, highlight, hover, focus, drop, match and range backgrounds, which would otherwise become invisible. `surface` and `surface_variant` are candidates for those washes only -- and not for a live selection, which stays a colour.
+Every colour in the stock theme is matched against the active palette in CAM16-UCS and replaced by the nearest token, so these are resolved rather than declared. `background` is excluded as a candidate for selection, highlight, hover, focus, drop, match and range backgrounds, which would otherwise become invisible. `surface` and `surface_variant` are candidates for those washes only. What is selected where the selecting is happening is the one thing declared: a `highlight` block with `background` text where VSCode lets a theme colour the text, `highlight` as a wash where it does not. Those rows have no ΔE.
 
-#### `dark` — 305 keys (`workbench.colorCustomizations` in `settings.json`)
+#### `dark` — 310 keys (`workbench.colorCustomizations` in `settings.json`)
 
 | VSCode key | Token | ΔE |
 | --- | --- | --- |
@@ -762,7 +762,7 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `editor.lineHighlightBorder` | `background` | 3.7 |
 | `editor.rangeHighlightBackground` | `foreground_variant` | 2.0 |
 | `editor.rangeHighlightBorder` | `foreground_variant` | 2.0 |
-| `editor.selectionBackground` | `highlight` | 26.3 |
+| `editor.selectionBackground` | `highlight` | — |
 | `editor.selectionHighlightBackground` | `blue` | 4.5 |
 | `editor.selectionHighlightBorder` | `highlight` | 21.2 |
 | `editor.wordHighlightBackground` | `surface` | 4.0 |
@@ -808,9 +808,12 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `editorRuler.foreground` | `background` | 18.5 |
 | `editorSuggestWidget.background` | `background` | 6.9 |
 | `editorSuggestWidget.border` | `foreground` | 2.7 |
+| `editorSuggestWidget.focusHighlightForeground` | `background` | — |
 | `editorSuggestWidget.foreground` | `foreground` | 2.7 |
 | `editorSuggestWidget.highlightForeground` | `highlight` | 10.8 |
-| `editorSuggestWidget.selectedBackground` | `background` | 19.6 |
+| `editorSuggestWidget.selectedBackground` | `highlight` | — |
+| `editorSuggestWidget.selectedForeground` | `background` | — |
+| `editorSuggestWidget.selectedIconForeground` | `background` | — |
 | `editorWarning.background` | `warning` | 7.1 |
 | `editorWarning.border` | `foreground_variant` | 2.0 |
 | `editorWarning.foreground` | `warning` | 14.3 |
@@ -839,12 +842,13 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `inputOption.activeBorder` | `highlight` | 6.6 |
 | `inputOption.activeForeground` | `foreground_variant` | 2.0 |
 | `keybindingLabel.foreground` | `foreground` | 2.7 |
-| `list.activeSelectionBackground` | `highlight` | 35.9 |
-| `list.activeSelectionForeground` | `foreground_variant` | 2.0 |
-| `list.activeSelectionIconForeground` | `foreground_variant` | 2.0 |
+| `list.activeSelectionBackground` | `highlight` | — |
+| `list.activeSelectionForeground` | `background` | — |
+| `list.activeSelectionIconForeground` | `background` | — |
 | `list.dropBackground` | `surface` | 9.5 |
 | `list.focusBackground` | `surface` | 22.4 |
 | `list.focusForeground` | `foreground` | 2.7 |
+| `list.focusHighlightForeground` | `background` | — |
 | `list.highlightForeground` | `highlight` | 10.8 |
 | `list.hoverBackground` | `surface` | 15.3 |
 | `list.hoverForeground` | `foreground` | 2.7 |
@@ -856,12 +860,12 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `menu.background` | `background` | 7.3 |
 | `menu.border` | `background` | 9.4 |
 | `menu.foreground` | `foreground` | 2.7 |
-| `menu.selectionBackground` | `highlight` | 11.4 |
+| `menu.selectionBackground` | `highlight` | — |
 | `menu.selectionBorder` | `background` | 22.0 |
-| `menu.selectionForeground` | `foreground_variant` | 2.0 |
+| `menu.selectionForeground` | `background` | — |
 | `menu.separatorBackground` | `background` | 9.4 |
-| `menubar.selectionBackground` | `cyan_variant` | 27.5 |
-| `menubar.selectionForeground` | `foreground` | 2.7 |
+| `menubar.selectionBackground` | `highlight` | — |
+| `menubar.selectionForeground` | `background` | — |
 | `merge.commonContentBackground` | `background` | 21.0 |
 | `merge.commonHeaderBackground` | `background` | 21.0 |
 | `merge.currentContentBackground` | `cyan` | 12.5 |
@@ -871,7 +875,7 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `minimap.background` | `background` | 7.7 |
 | `minimap.errorHighlight` | `failure` | 20.6 |
 | `minimap.findMatchHighlight` | `notification` | 6.7 |
-| `minimap.selectionHighlight` | `background` | 23.4 |
+| `minimap.selectionHighlight` | `highlight` | — |
 | `minimap.warningHighlight` | `warning` | 14.3 |
 | `minimapGutter.addedBackground` | `success` | 8.8 |
 | `minimapGutter.deletedBackground` | `failure` | 12.4 |
@@ -905,8 +909,8 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `peekViewResult.fileForeground` | `foreground_variant` | 2.0 |
 | `peekViewResult.lineForeground` | `foreground_muted` | 2.4 |
 | `peekViewResult.matchHighlightBackground` | `notification` | 6.2 |
-| `peekViewResult.selectionBackground` | `highlight` | 10.0 |
-| `peekViewResult.selectionForeground` | `foreground_variant` | 2.0 |
+| `peekViewResult.selectionBackground` | `highlight` | — |
+| `peekViewResult.selectionForeground` | `background` | — |
 | `peekViewTitle.background` | `background` | 4.9 |
 | `peekViewTitleDescription.foreground` | `foreground` | 2.7 |
 | `peekViewTitleLabel.foreground` | `foreground_variant` | 2.0 |
@@ -920,7 +924,7 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `scrollbarSlider.activeBackground` | `foreground_muted` | 2.0 |
 | `scrollbarSlider.background` | `neutral` | 19.8 |
 | `scrollbarSlider.hoverBackground` | `surface_variant` | 4.4 |
-| `selection.background` | `highlight` | 15.1 |
+| `selection.background` | `highlight` | — |
 | `settings.dropdownBackground` | `surface` | 13.1 |
 | `settings.dropdownBorder` | `background` | 5.6 |
 | `settings.focusedRowBackground` | `surface` | 15.3 |
@@ -985,7 +989,8 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `terminal.border` | `background` | 2.7 |
 | `terminal.foreground` | `foreground` | 2.7 |
 | `terminal.inactiveSelectionBackground` | `surface` | 8.9 |
-| `terminal.selectionBackground` | `highlight` | 26.3 |
+| `terminal.selectionBackground` | `highlight` | — |
+| `terminal.selectionForeground` | `background` | — |
 | `terminal.tab.activeBorder` | `highlight` | 11.4 |
 | `terminalCursor.background` | `highlight` | 11.9 |
 | `terminalCursor.foreground` | `foreground_variant` | 2.0 |
@@ -1009,7 +1014,7 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `widget.border` | `background` | 1.9 |
 | `widget.shadow` | `background` | 22.0 |
 
-#### `light` — 318 keys (`workbench.colorCustomizations` in `settings.json`)
+#### `light` — 323 keys (`workbench.colorCustomizations` in `settings.json`)
 
 | VSCode key | Token | ΔE |
 | --- | --- | --- |
@@ -1072,7 +1077,7 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `editor.lineHighlightBorder` | `background` | 4.5 |
 | `editor.rangeHighlightBackground` | `surface` | 36.6 |
 | `editor.rangeHighlightBorder` | `background` | 2.0 |
-| `editor.selectionBackground` | `highlight` | 26.0 |
+| `editor.selectionBackground` | `highlight` | — |
 | `editor.selectionHighlightBackground` | `highlight` | 26.0 |
 | `editor.selectionHighlightBorder` | `blue` | 9.8 |
 | `editor.wordHighlightBackground` | `foreground` | 4.8 |
@@ -1118,9 +1123,12 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `editorRuler.foreground` | `background` | 12.7 |
 | `editorSuggestWidget.background` | `background` | 2.1 |
 | `editorSuggestWidget.border` | `foreground_variant` | 5.2 |
+| `editorSuggestWidget.focusHighlightForeground` | `foreground_variant` | — |
 | `editorSuggestWidget.foreground` | `foreground_variant` | 5.2 |
 | `editorSuggestWidget.highlightForeground` | `blue` | 10.8 |
-| `editorSuggestWidget.selectedBackground` | `blue` | 9.6 |
+| `editorSuggestWidget.selectedBackground` | `highlight` | — |
+| `editorSuggestWidget.selectedForeground` | `foreground_variant` | — |
+| `editorSuggestWidget.selectedIconForeground` | `foreground_variant` | — |
 | `editorWarning.background` | `warning` | 7.1 |
 | `editorWarning.border` | `background` | 2.0 |
 | `editorWarning.foreground` | `notification` | 8.8 |
@@ -1149,13 +1157,14 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `inputOption.activeBorder` | `blue` | 9.6 |
 | `inputOption.activeForeground` | `foreground_variant` | 22.0 |
 | `keybindingLabel.foreground` | `foreground_variant` | 5.2 |
-| `list.activeSelectionBackground` | `neutral` | 33.0 |
-| `list.activeSelectionForeground` | `foreground_variant` | 22.0 |
-| `list.activeSelectionIconForeground` | `foreground_variant` | 22.0 |
+| `list.activeSelectionBackground` | `highlight` | — |
+| `list.activeSelectionForeground` | `foreground_variant` | — |
+| `list.activeSelectionIconForeground` | `foreground_variant` | — |
 | `list.dropBackground` | `surface` | 11.5 |
-| `list.focusAndSelectionOutline` | `blue` | 9.6 |
+| `list.focusAndSelectionOutline` | `highlight` | — |
 | `list.focusBackground` | `surface` | 11.5 |
 | `list.focusForeground` | `foreground_muted` | 4.7 |
+| `list.focusHighlightForeground` | `foreground_variant` | — |
 | `list.highlightForeground` | `blue` | 10.8 |
 | `list.hoverBackground` | `surface` | 6.1 |
 | `list.hoverForeground` | `foreground_muted` | 4.7 |
@@ -1167,12 +1176,12 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `menu.background` | `background` | 2.0 |
 | `menu.border` | `background` | 14.3 |
 | `menu.foreground` | `foreground_variant` | 5.2 |
-| `menu.selectionBackground` | `blue` | 9.6 |
+| `menu.selectionBackground` | `highlight` | — |
 | `menu.selectionBorder` | `foreground_variant` | 22.0 |
-| `menu.selectionForeground` | `background` | 2.0 |
+| `menu.selectionForeground` | `foreground_variant` | — |
 | `menu.separatorBackground` | `foreground_variant` | 5.2 |
-| `menubar.selectionBackground` | `neutral` | 17.3 |
-| `menubar.selectionForeground` | `foreground_variant` | 7.7 |
+| `menubar.selectionBackground` | `highlight` | — |
+| `menubar.selectionForeground` | `foreground_variant` | — |
 | `merge.commonContentBackground` | `foreground_muted` | 5.1 |
 | `merge.commonHeaderBackground` | `foreground_muted` | 5.1 |
 | `merge.currentContentBackground` | `cyan_variant` | 16.7 |
@@ -1182,7 +1191,7 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `minimap.background` | `background` | 2.0 |
 | `minimap.errorHighlight` | `failure` | 20.6 |
 | `minimap.findMatchHighlight` | `notification` | 6.7 |
-| `minimap.selectionHighlight` | `background` | 22.3 |
+| `minimap.selectionHighlight` | `highlight` | — |
 | `minimap.warningHighlight` | `notification` | 8.8 |
 | `minimapGutter.addedBackground` | `success` | 8.8 |
 | `minimapGutter.deletedBackground` | `failure` | 12.4 |
@@ -1220,8 +1229,8 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `peekViewResult.fileForeground` | `foreground_variant` | 7.7 |
 | `peekViewResult.lineForeground` | `foreground_muted` | 3.7 |
 | `peekViewResult.matchHighlightBackground` | `notification` | 6.2 |
-| `peekViewResult.selectionBackground` | `highlight` | 10.0 |
-| `peekViewResult.selectionForeground` | `foreground_muted` | 2.2 |
+| `peekViewResult.selectionBackground` | `highlight` | — |
+| `peekViewResult.selectionForeground` | `foreground_variant` | — |
 | `peekViewTitle.background` | `background` | 3.1 |
 | `peekViewTitleDescription.foreground` | `foreground_muted` | 4.7 |
 | `peekViewTitleLabel.foreground` | `foreground_variant` | 22.0 |
@@ -1231,16 +1240,16 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `progressBar.background` | `blue` | 9.6 |
 | `quickInput.background` | `background` | 2.1 |
 | `quickInput.foreground` | `foreground_variant` | 5.2 |
-| `quickInputList.focusBackground` | `blue` | 9.6 |
-| `quickInputList.focusForeground` | `background` | 2.0 |
-| `quickInputList.focusHighlightForeground` | `background` | 2.0 |
-| `quickInputList.focusIconForeground` | `background` | 2.0 |
+| `quickInputList.focusBackground` | `highlight` | — |
+| `quickInputList.focusForeground` | `foreground_variant` | — |
+| `quickInputList.focusHighlightForeground` | `foreground_variant` | — |
+| `quickInputList.focusIconForeground` | `foreground_variant` | — |
 | `scrollbar.shadow` | `background` | 9.5 |
 | `scrollbarSlider.activeBackground` | `foreground_variant` | 22.0 |
 | `scrollbarSlider.background` | `foreground_muted` | 3.6 |
 | `scrollbarSlider.hoverBackground` | `foreground_muted` | 3.6 |
 | `searchEditor.textInputBorder` | `background` | 14.3 |
-| `selection.background` | `highlight` | 27.2 |
+| `selection.background` | `highlight` | — |
 | `settings.dropdownBackground` | `surface` | 9.8 |
 | `settings.dropdownBorder` | `background` | 14.3 |
 | `settings.focusedRowBackground` | `surface` | 6.1 |
@@ -1309,7 +1318,8 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `terminal.border` | `background` | 7.1 |
 | `terminal.foreground` | `foreground_variant` | 5.2 |
 | `terminal.inactiveSelectionBackground` | `surface` | 6.0 |
-| `terminal.selectionBackground` | `highlight` | 26.0 |
+| `terminal.selectionBackground` | `highlight` | — |
+| `terminal.selectionForeground` | `foreground_variant` | — |
 | `terminal.tab.activeBorder` | `blue` | 9.6 |
 | `terminalCursor.background` | `highlight` | 11.9 |
 | `terminalCursor.foreground` | `blue` | 9.6 |

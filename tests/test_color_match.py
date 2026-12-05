@@ -269,3 +269,59 @@ def test_a_selection_that_lost_focus_is_a_wash_again() -> None:
 def test_muted_text_is_a_grey_text_may_be_re_picked_from() -> None:
     assert "foreground_muted" in color_match.TEXT_LABELS
     assert color_match.legible("#616161", "#e3e3e3", GREYS) == "#404040"
+
+
+# ---------------------------------------------------------------------------- washes
+#
+# A highlight under text that keeps its own colours cannot be the full colour: selected code
+# stays in its syntax colours, and a block of the accent under them swallows half of them.
+
+
+def test_a_translucent_colour_is_seen_mixed_with_what_is_under_it() -> None:
+    assert color_match.over("#000000", "#ffffff") == "#000000", "an opaque colour hides it"
+    assert color_match.over("#00000080", "#ffffff") == "#7f7f7f"
+    assert color_match.over("#00000000", "#ffffff") == "#ffffff"
+    assert color_match.over("not a colour", "#ffffff") is None
+    assert color_match.over("#000000", "") is None
+
+
+def _step(washed: str | None, surface: str) -> float:
+    assert washed is not None
+    seen = color_match.over(washed, surface)
+    assert seen is not None
+    return checked.contrast(seen, surface)
+
+
+def test_a_wash_stands_the_step_it_is_asked_for_off_its_surface() -> None:
+    washed = color_match.wash("#0000ff", "#ffffff", 1.5)
+    assert washed is not None
+    assert washed.startswith("#0000ff") and len(washed) == 9, "the colour, thinned"
+    assert 1.45 < _step(washed, "#ffffff") <= 1.5
+
+
+def test_a_wash_stops_where_text_on_it_would_stop_reading() -> None:
+    """Grey text at 5.3:1 on white has little to give before it is under body text's 4.5."""
+    free = _step(color_match.wash("#0000ff", "#ffffff", 1.5), "#ffffff")
+    washed = color_match.wash("#0000ff", "#ffffff", 1.5, [("#6a6a6a", 4.5)])
+    assert washed is not None
+    seen = color_match.over(washed, "#ffffff")
+    assert seen is not None
+    assert checked.contrast("#6a6a6a", seen) >= 4.5
+    assert 1.0 < _step(washed, "#ffffff") < free
+
+
+def test_text_that_never_read_on_the_surface_does_not_hold_the_wash_back() -> None:
+    """No wash took its contrast, and holding out for it would leave no wash at all."""
+    free = color_match.wash("#0000ff", "#ffffff", 1.5)
+    assert color_match.wash("#0000ff", "#ffffff", 1.5, [("#eeeeee", 3.0)]) == free
+
+
+def test_a_wash_is_never_fainter_than_the_least_it_may_be() -> None:
+    """Text a hair over its floor would otherwise thin the wash to nothing."""
+    washed = color_match.wash("#0000ff", "#ffffff", 1.5, [("#949494", 3.0)], least=1.3)
+    assert 1.3 <= _step(washed, "#ffffff") < 1.35
+
+
+def test_a_colour_too_near_its_surface_to_stand_off_it_comes_back_whole() -> None:
+    assert color_match.wash("#eeeeee", "#ffffff", 1.5, least=1.3) == "#eeeeee"
+    assert color_match.wash("not a colour", "#ffffff", 1.5) is None

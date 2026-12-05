@@ -61,8 +61,12 @@ def vscode_replacements(palette: dict, mode: str) -> list[Replacement]:
     except OSError:
         return []
     candidates = color_match.build_palette_map(palette)[mode]
+    # What is selected is declared as the palette's focus pair, not matched: it moved by design.
+    declared = patch_vsc.selection_tokens(theme.get("colors", {}), candidates)
     found = []
     for key, value in sorted(theme.get("colors", {}).items()):
+        if key in declared:
+            continue
         match = color_match.nearest(value, color_match.filter_candidates(key, candidates))
         if match is not None:
             found.append(Replacement(key, value, match.label, match.delta))

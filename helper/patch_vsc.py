@@ -3,6 +3,11 @@
 Maps the active palette's semantic tokens to VSCode editor colors and token colors using
 perceptual nearest-color matching (``colour`` library, sRGB → XYZ → ΔE). Handles both
 light and dark variants from the active theme bundle.
+
+One thing is declared rather than matched: what is selected, where the selecting is
+happening (:func:`selection_settings`). The palette draws focus one way on every surface,
+and a stock theme's selection is as often a pale grey as its accent, so its nearest token
+says nothing about which it should be.
 """
 
 import argparse
@@ -185,6 +190,8 @@ def build_themes(
             ),
             candidates,
         )
+        # Last, so that nothing above takes a declared pair for a match to be repaired.
+        themes[mode]["colors"].update(selection_settings(themes[mode], theme, candidates))
     return themes
 
 
@@ -198,7 +205,7 @@ def _background_for(key: str) -> str | None:
 
 #: The washes a list or tree draws under a row whose label keeps its own colour. A row that
 #: is selected in the list holding focus is absent: there VSCode drops the label's colour for
-#: ``list.activeSelectionForeground``, which ``color_match.with_legible_text`` already pairs up.
+#: ``list.activeSelectionForeground``, and :func:`selection_settings` declares the pair.
 ROW_WASHES = (
     "list.hoverBackground",
     "list.focusBackground",
@@ -224,7 +231,8 @@ ROW_LABELS = (
 
 #: What a label must keep against the wash under it. WCAG's floor for large text and
 #: interface components rather than body text's: an ignored file is drawn dim on purpose,
-#: and no wash can give it more than the bare side bar already does.
+#: and no wash can give it more than the bare side bar already does. A comment under a
+#: selection is held to the same, for the same reason.
 MIN_ROW_CONTRAST = 3.0
 
 
@@ -267,6 +275,149 @@ def with_legible_rows(colors: dict, candidates: list) -> dict:
         if worst(best) > worst(wash):
             legible[key] = best
     return legible
+
+
+# ------------------------------------------------------------------ what is selected
+#
+# docs/palette-semantics.md: what has focus is a filled ``highlight`` block with ``background``
+# text. The focused window is drawn so, and the chosen launcher entry, and a selected row in
+# GTK. VSCode's keys do not say which of them are that -- ``tab.selectedBackground`` is one
+# tab of several picked together, ``notebook.selectedCellBackground`` a wash,
+# ``checkbox.selectBackground`` not a selection at all -- so they are named here, each with
+# the one fact that decides how it can be drawn: whether VSCode lets a theme set the colour
+# of what is on it.
+
+#: Selections VSCode draws in a colour a theme sets: each background, with everything drawn
+#: on it. These are the palette's block. The text keys are written whether or not the stock
+#: theme names them, so that none is left to a default derived from some other pair.
+SELECTED_BLOCKS: dict[str, tuple[str, ...]] = {
+    "list.activeSelectionBackground": (
+        "list.activeSelectionForeground",
+        "list.activeSelectionIconForeground",
+        "list.focusHighlightForeground",
+    ),
+    "quickInputList.focusBackground": (
+        "quickInputList.focusForeground",
+        "quickInputList.focusIconForeground",
+        "quickInputList.focusHighlightForeground",
+    ),
+    "editorSuggestWidget.selectedBackground": (
+        "editorSuggestWidget.selectedForeground",
+        "editorSuggestWidget.selectedIconForeground",
+        "editorSuggestWidget.focusHighlightForeground",
+    ),
+    "menu.selectionBackground": ("menu.selectionForeground",),
+    "menubar.selectionBackground": ("menubar.selectionForeground",),
+    "peekViewResult.selectionBackground": ("peekViewResult.selectionForeground",),
+    "terminal.selectionBackground": ("terminal.selectionForeground",),
+}
+
+#: Selections whose text keeps the colours it had, so a block under it would swallow it: code
+#: keeps its syntax colours, and ``editor.selectionForeground`` is applied by the
+#: high-contrast themes alone. These are ``highlight`` as a wash. The first is the one the
+#: wash is measured on; the others take the same, so a selection looks one way.
+SELECTED_WASHES = ("editor.selectionBackground", "selection.background")
+
+#: The surface under that wash, the body text read on it, and the selection the editor
+#: leaves behind when it loses focus: a wash too, and the one a live selection must outdo.
+WASHED_SURFACE = "editor.background"
+WASHED_TEXT = ("editor.foreground", "foreground", "input.foreground")
+FADED_SELECTION = "editor.inactiveSelectionBackground"
+
+#: What marks a live selection and has nothing drawn on it: the outline of a selected row,
+#: which then is the block's own edge, and the selection's place in the minimap.
+SELECTION_MARKS = ("list.focusAndSelectionOutline", "minimap.selectionHighlight")
+
+
+def syntax_colors(theme: dict) -> set[str]:
+    """Every opaque colour ``theme`` draws code in, by its syntax and its semantic rules."""
+    found = [
+        (rule.get("settings") or {}).get("foreground")
+        for rule in theme.get("tokenColors", [])
+        if isinstance(rule, dict)
+    ]
+    for rule in theme.get("semanticTokenColors", {}).values():
+        found.append(rule.get("foreground") if isinstance(rule, dict) else rule)
+    return {value for value in found if _opaque(value)}
+
+
+def selection_tokens(colors: dict, candidates: list) -> dict[str, str]:
+    """The token each selection key of a theme takes, for the keys that are declared.
+
+    ``colors`` is the theme's, stock or recoloured: only which keys it names is read. A block
+    is ``highlight`` with ``background`` text, the pair every other surface uses. If the
+    palette's ``background`` does not read on its ``highlight``, the text is the grey that
+    does, or failing one the grey that reads best: :func:`color_match.legible`.
+
+    Only a selection the theme names is declared, and what is drawn on a block is declared
+    with it. Nothing is, for a palette without the two tokens: every key keeps its match.
+    """
+    greys = {
+        candidate["hex"]: candidate["label"]
+        for candidate in reversed(candidates)
+        if candidate["label"] in color_match.TEXT_LABELS
+    }
+    by_label = {candidate["label"]: candidate["hex"] for candidate in candidates}
+    if not {"highlight", "background"} <= set(by_label):
+        return {}
+    text = greys[color_match.legible(by_label["background"], by_label["highlight"], candidates)]
+    tokens: dict[str, str] = {}
+    for block, drawn in SELECTED_BLOCKS.items():
+        if block in colors:
+            tokens[block] = "highlight"
+            tokens.update(dict.fromkeys(drawn, text))
+    marks = [key for key in SELECTION_MARKS if key in colors]
+    if _opaque(colors.get(WASHED_SURFACE)) and SELECTED_WASHES[0] in colors:
+        marks += [key for key in SELECTED_WASHES if key in colors]
+    tokens.update(dict.fromkeys(marks, "highlight"))
+    return tokens
+
+
+def selection_wash(theme: dict, stock: dict, accent: str) -> str | None:
+    """``accent`` as the wash under selected text in ``theme``, or ``None`` if it has no editor.
+
+    As visible as the stock selection is: it stands as far off the editor as ``stock``'s own
+    does off its own, so the theme's design decides the strength and the palette the colour.
+    Less where that would cost text its legibility -- body text keeps
+    ``color_match.MIN_TEXT_CONTRAST`` and every syntax colour ``MIN_ROW_CONTRAST`` -- and
+    never fainter than the theme's ``FADED_SELECTION``: what is being selected does not show
+    less than what was, and costs the text on it no more than that already does.
+    """
+    colors, stock_colors = theme.get("colors", {}), stock.get("colors", {})
+    surface = colors.get(WASHED_SURFACE)
+    stock_surface = stock_colors.get(WASHED_SURFACE, "")
+    stock_selection = color_match.over(stock_colors.get(SELECTED_WASHES[0], ""), stock_surface)
+    if not _opaque(surface) or stock_selection is None:
+        return None
+    body = [colors[key] for key in WASHED_TEXT if _opaque(colors.get(key))]
+    texts = [
+        *((text, color_match.MIN_TEXT_CONTRAST) for text in body),
+        *((text, MIN_ROW_CONTRAST) for text in [*body, *sorted(syntax_colors(theme))]),
+    ]
+    faded = color_match.over(colors.get(FADED_SELECTION, ""), surface)
+    return color_match.wash(
+        accent, surface,
+        step=color_match.contrast(stock_selection, stock_surface) or 1.0,
+        texts=texts,
+        least=(color_match.contrast(faded, surface) or 1.0) if faded else 1.0,
+    )
+
+
+def selection_settings(theme: dict, stock: dict, candidates: list) -> dict[str, str]:
+    """What is selected in ``theme``, where the selecting is happening, as the palette draws it.
+
+    ``theme`` is the recoloured theme and ``stock`` the one it was recoloured from. Each key
+    :func:`selection_tokens` declares gets its token's colour, whole -- except where the
+    text on a selection is not the theme's to set, which gets it as :func:`selection_wash`.
+    """
+    by_label = {candidate["label"]: candidate["hex"] for candidate in candidates}
+    tokens = selection_tokens(theme.get("colors", {}), candidates)
+    settings = {key: by_label[label] for key, label in tokens.items()}
+    washed = selection_wash(theme, stock, by_label.get("highlight", ""))
+    for key in SELECTED_WASHES:
+        if key in settings and washed is not None:
+            settings[key] = washed
+    return settings
 
 
 def apply_to_user_settings(theme: dict, base_theme_id: str | None = None) -> bool:

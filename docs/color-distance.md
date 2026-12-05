@@ -42,43 +42,43 @@ bundle does.
 
 Measured against the `default` bundle's palette, in CAM16-UCS. A ΔE of about 2 is the smallest difference an eye reliably notices; past roughly 20 the replacement is a different colour rather than a near one.
 
-#### vscode — `dark` (305 colours)
+#### vscode — `dark` (291 colours)
 
 | median | p90 | p99 | max |
 | --- | --- | --- | --- |
-| 7.3 | 21.0 | 26.3 | 35.9 |
+| 7.3 | 20.7 | 23.6 | 25.2 |
 
 Furthest 8:
 
 | Field | Stock colour | Replaced by | ΔE |
 | --- | --- | --- | --- |
-| `list.activeSelectionBackground` | `#04395e` | `highlight` | 35.9 |
-| `menubar.selectionBackground` | `#5a5d5e50` | `cyan_variant` | 27.5 |
-| `editor.selectionBackground` | `#264f78` | `highlight` | 26.3 |
-| `terminal.selectionBackground` | `#264f78` | `highlight` | 26.3 |
 | `editorBracketMatch.background` | `#0064001a` | `success` | 25.2 |
 | `terminal.ansiBrightYellow` | `#f5f543` | `green` | 24.3 |
 | `debugExceptionWidget.border` | `#a31515` | `failure` | 24.2 |
 | `terminal.ansiBrightBlack` | `#666666` | `background` | 23.6 |
+| `terminal.ansiYellow` | `#e5e510` | `green` | 23.5 |
+| `editorIndentGuide.activeBackground` | `#707070` | `neutral` | 23.5 |
+| `editorIndentGuide.activeBackground1` | `#707070` | `neutral` | 23.5 |
+| `editor.foldBackground` | `#264f784d` | `background` | 23.4 |
 
-#### vscode — `light` (318 colours)
+#### vscode — `light` (299 colours)
 
 | median | p90 | p99 | max |
 | --- | --- | --- | --- |
-| 7.1 | 20.1 | 26.0 | 36.6 |
+| 7.1 | 17.7 | 24.1 | 36.6 |
 
 Furthest 8:
 
 | Field | Stock colour | Replaced by | ΔE |
 | --- | --- | --- | --- |
 | `editor.rangeHighlightBackground` | `#fdff0033` | `surface` | 36.6 |
-| `list.activeSelectionBackground` | `#e8e8e8` | `neutral` | 33.0 |
-| `selection.background` | `#b0daff` | `highlight` | 27.2 |
-| `editor.selectionBackground` | `#add6ff` | `highlight` | 26.0 |
 | `editor.selectionHighlightBackground` | `#add6ff80` | `highlight` | 26.0 |
-| `terminal.selectionBackground` | `#add6ff` | `highlight` | 26.0 |
 | `editorLineNumber.activeForeground` | `#171184` | `blue` | 24.8 |
 | `editorLink.activeForeground` | `#0000ff` | `blue` | 24.1 |
+| `chat.slashCommandBackground` | `#adceff7a` | `background` | 23.9 |
+| `terminal.ansiBrightGreen` | `#14ce14` | `success` | 22.4 |
+| `editor.foldBackground` | `#add6ff4d` | `background` | 22.3 |
+| `browser.border` | `#00000000` | `foreground_variant` | 22.0 |
 
 #### qutebrowser — `dark` (65 colours)
 

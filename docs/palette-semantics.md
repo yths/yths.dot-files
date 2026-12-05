@@ -61,7 +61,7 @@ Two rules follow from the table:
 - **`warning` is never a level.** A battery at 10 % and a limit at 90 % are urgent, not broken, so they are `highlight`. A colour that also means "low" stops meaning "failed".
 - **Urgency is not severity.** dunst's `critical` urgency is how soon something wants reading, so it is `highlight`; the notification's own text says whether anything failed.
 
-`highlight` carries both focus and urgency because both answer *where should I look*. The two are told apart by form: what has focus is a filled `highlight` block with `background` text, and what is asking for attention is `highlight` text or a `highlight` outline, never a second filled block.
+`highlight` carries both focus and urgency because both answer *where should I look*. The two are told apart by form: what has focus is a filled `highlight` block with `background` text, and what is asking for attention is `highlight` text or a `highlight` outline, never a second filled block. Where the text on what has focus keeps colours of its own — code selected in an editor — the block is thinned to a wash those colours still read on.
 
 chromalytica chooses these colours by the same order. `highlight` is the most salient colour the palette has; `failure` and `success` come next; `warning` and `notification` follow in equal steps down to plain text. A consumer that uses `notification` for something urgent is using the quietest of them for the loudest thing.
 
