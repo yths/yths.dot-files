@@ -1,4 +1,8 @@
-# eridu: monitor layout, sourced by ~/.xinitrc on this host only.
+# eridu: monitor layout and keyboard, sourced by ~/.xinitrc on this host only.
+#
+# The keyboard is German on the panel's own keys and US international on the Keychron Q1 HE,
+# which is the one being typed on whenever it is connected over bluetooth. The watcher
+# described below switches the layout as that keyboard comes and goes.
 #
 # Docked, eridu drives a Samsung U28D590 and a Samsung S27B550 through a DockCase MST hub.
 # Two things about that link need working around.
@@ -23,13 +27,13 @@
 # -- it brings the monitors up one at a time, watching each for the drop and applying the
 # layout again when it comes; started together they take more rounds of that. Then it
 # loads their colour profiles, which a session start is too early for. Three rounds that
-# fail in a row end it: the hub then wants replugging, not more attempts. Undocked it
-# costs a glance at sysfs every two seconds.
+# fail in a row end that: the hub then wants replugging, not more attempts. The watcher
+# stays for the keyboard. Undocked it costs a glance at sysfs every two seconds.
 #
 # The layout, left to right: S27B550, U28D590, the panel. The U28D590 is the primary
 # monitor while it is docked, and the panel is again ten seconds after the dock has gone.
 #
-# Run it by hand to start the watcher again after that, or after editing this file; it
+# Run it by hand to have the dock tried again after that, or after editing this file; it
 # takes over from a watcher that is still running:
 #     sh configuration/hardware/hosts/eridu.sh
 
@@ -93,6 +97,27 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
 
     asleep() {
         xset q | grep -Eq 'Monitor is (Off|in Standby|in Suspend)'
+    }
+
+    # Set the layout for the keyboards there are: the Keychron's while the kernel lists it
+    # by its bluetooth address, the panel's otherwise.
+    keyboard() {
+        if grep -qi '^U: Uniq=fa:73:88:82:b9:9b$' /proc/bus/input/devices; then
+            wanted="-layout us -variant altgr-intl"
+        else
+            wanted="-layout de"
+        fi
+        if [ "$wanted" != "$keys" ]; then
+            keys=$wanted
+            repeat=2
+        fi
+        # Twice, a tick apart: X gives a keyboard that has just appeared its default layout,
+        # and it appears there a moment after the kernel lists it.
+        if [ "$repeat" -gt 0 ]; then
+            # shellcheck disable=SC2086  # $wanted is a list of arguments
+            setxkbmap $wanted
+            repeat=$((repeat - 1))
+        fi
     }
 
     # Apply $layout until the $expected outputs in it have stayed on for $1 seconds, or four
@@ -185,6 +210,10 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
         return 0
     }
 
+    keys=""
+    repeat=0
+    keyboard
+
     failures=0
     suspect=0
     absent=0
@@ -194,9 +223,11 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
         bring_up || failures=1
     fi
     known=$(connectors connected)
-    while [ "$failures" -lt 3 ]; do
+    while :; do
         sleep 2
         xset q > /dev/null || exit 0  # the session has ended
+        keyboard
+        [ "$failures" -lt 3 ] || continue  # the dock is given up on; the keyboard is not
         ! asleep || continue
 
         connected=$(connectors connected)
@@ -226,11 +257,10 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
             if bring_up; then failures=0; else failures=$((failures + 1)); fi
             suspect=0
             known=$(connectors connected)
+            if [ "$failures" -ge 3 ] && command -v notify-send; then
+                notify-send --urgency=critical "Dock monitors" \
+                    "The dock dropped its display link three times in a row. Replug it, then run configuration/hardware/hosts/eridu.sh."
+            fi
         fi
     done
-
-    if command -v notify-send; then
-        notify-send --urgency=critical "Dock monitors" \
-            "The dock dropped its display link three times in a row. Replug it, then run configuration/hardware/hosts/eridu.sh."
-    fi
 ) > /dev/null 2>&1 &
