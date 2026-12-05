@@ -18,6 +18,7 @@ from typing import Any
 import libqtile.widget.base
 import redis
 import shared.hover
+import shared.measure
 import shared.stream
 import symbols as vocabulary
 
@@ -80,25 +81,12 @@ class WidgetClaudeUsage(shared.hover.HoverExpand, libqtile.widget.base.Backgroun
     def _dict(self, value: Any) -> dict[str, Any]:
         return value if isinstance(value, dict) else {}
 
-    def _number(self, value: Any) -> float | None:
-        if isinstance(value, bool) or value is None:
-            return None
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            return None
-
-    def _scale(
-        self, value: float, in_min: float, in_max: float, out_min: float, out_max: float
-    ) -> float:
-        return (value - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
-
     def _level(self, percent: float) -> str:
-        percent = min(max(percent, 0), 100)
-        return self.symbols['meter.ramp'][round(self._scale(percent, 0, 100, 0, len(self.symbols['meter.ramp']) - 1))]
+        ramp = self.symbols["meter.ramp"]
+        return ramp[shared.measure.rung(percent, len(ramp))]
 
     def _duration(self, seconds: Any) -> str:
-        seconds = self._number(seconds)
+        seconds = shared.measure.number(seconds)
         if seconds is None:
             return ""
         seconds = max(int(seconds), 0)
@@ -133,9 +121,9 @@ class WidgetClaudeUsage(shared.hover.HoverExpand, libqtile.widget.base.Backgroun
         limit = self._dict(self._limit(measurement, kind))
         window = self._dict(measurement.get(window_key))
 
-        percent = self._number(limit.get("percent"))
+        percent = shared.measure.number(limit.get("percent"))
         if percent is None:
-            percent = self._number(window.get("utilization"))
+            percent = shared.measure.number(window.get("utilization"))
         if percent is None:
             return None
 
@@ -168,7 +156,7 @@ class WidgetClaudeUsage(shared.hover.HoverExpand, libqtile.widget.base.Backgroun
 
     def _scoped(self, measurement: dict[str, Any]) -> dict[str, Any] | None:
         scoped = self._dict(self._limit(measurement, "weekly_scoped"))
-        percent = self._number(scoped.get("percent"))
+        percent = shared.measure.number(scoped.get("percent"))
         model = self._dict(self._dict(scoped.get("scope")).get("model")).get("display_name")
         if percent is None or not model:
             return None

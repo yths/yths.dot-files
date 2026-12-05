@@ -38,17 +38,22 @@ Neither directory needs an `__init__.py`.
   a widget is on *both* sides of the move. One crossing of that strip left a cell expanded
   with the pointer elsewhere. `HoverBar` bounds the hit test to where widgets are actually
   drawn and dispatches on every change, including to and from nothing.
+- **`measure.py`** — `number(value)` turns a measurement's figure into a float, or `None`
+  for the strings, nulls and booleans a JSON payload can hold in its place; `rung(percent,
+  rungs)` is the step of a meter ramp a percentage falls on. The cells that draw a level use
+  both.
+- **`glyph_ink.py`** — `box(text, family, size)`: where a piece of text's ink is. It lays
+  the text out off screen with the bar's own Pango and reads the rows and columns the ink
+  covers. The two modules below are its readers.
 - **`glyph_gap.py`** — the space after an icon, sized per icon. Nerd Font icons overhang
   their cell by different amounts, so one space character left whatever followed a
-  different distance from each. This lays the icon out off screen with the bar's own Pango,
-  reads where its ink ends, and scales the space so the clear distance is half a cell for
-  every icon. The bluetooth widget uses it between a device's icon and its battery meter,
+  different distance from each. This scales the space by where the icon's ink ends, so the
+  clear distance is half a cell for every icon. The bluetooth widget uses it between a device's icon and its battery meter,
   and for the wider gap between one device and the next.
 - **`glyph_centre.py`** — the top of a line, placed so its ink is centred in the bar. qtile
   centres the font's line box, and where a glyph sits inside that box differs per face: the
-  backend indicator's dot was 0.7px low in one font and 1.8px low in another. This lays the
-  text out off screen with the bar's own Pango, reads which rows its ink covers, and returns
-  the whole-pixel position that puts their middle on the bar's. The service-state widget
+  backend indicator's dot was 0.7px low in one font and 1.8px low in another. This returns
+  the whole-pixel position that puts the middle of the ink's rows on the bar's. The service-state widget
   uses it, so its dot is centred for any font, size or symbol a theme picks.
 - **`block.py`** — `Block`, a mixin that draws a block of `surface_color` behind a text
   cell, the way the task list draws an inactive window's: the same height, the same rounded
@@ -101,8 +106,8 @@ The line between this directory and `widgets/` is whether the module *is* a bar 
 `libqtile.widget.base` subclass. `helper/gendocs.py` reads that literally, and the commit
 gate refuses a module in `widgets/` that is not one.
 
-Prefer not importing `libqtile` here: `stream`, `state`, `monitors` and `spectrum` are all
-pure, which is why they can be tested, and reused by `helper/`, without a running window
+Prefer not importing `libqtile` here: `stream`, `state`, `monitors`, `measure` and `spectrum`
+are all pure, which is why they can be tested, and reused by `helper/`, without a running window
 manager. `hover_bar` and `task_list` are the exceptions and have to be, since each
 subclasses a qtile class — their tests build the bar geometry by hand rather than starting
 qtile.

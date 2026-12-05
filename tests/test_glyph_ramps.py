@@ -12,6 +12,7 @@ import json
 import pathlib
 
 import pytest
+import shared.measure
 import symbols
 from widgets.bluetooth import WidgetBluetooth
 from widgets.power_supply import WidgetPowerSupply
@@ -41,15 +42,15 @@ def power(vocabulary: dict) -> WidgetPowerSupply:
     return WidgetPowerSupply(r=None, symbols=vocabulary)
 
 
-# The scale used integer division, so round() below it never did anything: the full block
-# appeared only at exactly 100 and everything from 86 up collapsed into one level.
+# With integer division the full block appeared only at exactly 100 and everything from 86
+# up collapsed into one level.
 def test_bluetooth_capacity_uses_the_whole_ladder(bluetooth: WidgetBluetooth) -> None:
-    reached = {bluetooth._level_index(capacity) for capacity in range(101)}
+    reached = {shared.measure.rung(capacity, len(bluetooth.symbols["meter.ramp"])) for capacity in range(101)}
     assert reached == set(range(len(bluetooth.symbols["meter.ramp"])))
 
 
 def test_bluetooth_capacity_is_monotonic(bluetooth: WidgetBluetooth) -> None:
-    indices = [bluetooth._level_index(capacity) for capacity in range(101)]
+    indices = [shared.measure.rung(capacity, len(bluetooth.symbols["meter.ramp"])) for capacity in range(101)]
     assert indices == sorted(indices)
 
 
@@ -57,12 +58,13 @@ def test_bluetooth_capacity_is_monotonic(bluetooth: WidgetBluetooth) -> None:
 def test_bluetooth_capacity_endpoints(
     bluetooth: WidgetBluetooth, capacity: int, index: int
 ) -> None:
-    assert bluetooth._level_index(capacity) == index
+    assert shared.measure.rung(capacity, len(bluetooth.symbols["meter.ramp"])) == index
 
 
 @pytest.mark.parametrize("capacity", [-50, -1, 101, 1000])
 def test_bluetooth_capacity_clamps(bluetooth: WidgetBluetooth, capacity: int) -> None:
-    assert 0 <= bluetooth._level_index(capacity) < len(bluetooth.symbols["meter.ramp"])
+    rungs = len(bluetooth.symbols["meter.ramp"])
+    assert 0 <= shared.measure.rung(capacity, rungs) < rungs
 
 
 # Both ladders once had duplicate *branches*: charging mapped 50 % and 30 % to one symbol and

@@ -19,6 +19,7 @@ import libqtile.widget.base
 import redis
 import shared.block
 import shared.glyph_gap
+import shared.measure
 import shared.stream
 import symbols as vocabulary
 
@@ -49,26 +50,12 @@ class WidgetBluetooth(shared.block.Block, libqtile.widget.base.BackgroundPoll):
         #: Upper-case MAC -> icon, as ``symbols.bluetooth_devices`` resolves it.
         self.devices = {address.upper(): icon for address, icon in (devices or {}).items()}
 
-    def _scale(
-        self, value: float, in_min: float, in_max: float, out_min: float, out_max: float
-    ) -> float:
-        # Real division: with // the result was already an integer, so the round() below
-        # never did anything and the buckets came out skewed — the full block only ever
-        # appeared at exactly 100 and everything from 86 up collapsed into one level.
-        return (value - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
-
-    def _level_index(self, capacity: float) -> int:
-        capacity = min(max(capacity, 0), 100)
-        return round(self._scale(capacity, 0, 100, 0, len(self.symbols["meter.ramp"]) - 1))
-
     def _level(self, capacity: Any) -> str | None:
         """The meter for ``capacity`` as markup, or ``None`` for a device that reports none."""
-        if capacity == "Unknown":
+        percent = shared.measure.number(capacity)
+        if percent is None:
             return None
-        try:
-            index = self._level_index(float(capacity))
-        except (TypeError, ValueError):
-            return None
+        index = shared.measure.rung(percent, len(self.symbols["meter.ramp"]))
         level = self.symbols["meter.ramp"][index]
         if index < 2:
             return f"<span color='{self.highlight_color}'>{level}</span>"

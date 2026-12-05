@@ -17,6 +17,7 @@ import libqtile.widget.base
 import redis
 import shared.block
 import shared.hover
+import shared.measure
 import shared.stream
 import symbols as vocabulary
 
@@ -69,15 +70,6 @@ class WidgetPowerSupply(
         return symbol
 
     @staticmethod
-    def _number(value: Any) -> float | None:
-        if isinstance(value, bool) or value is None:
-            return None
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            return None
-
-    @staticmethod
     def _duration(seconds: float) -> str:
         seconds = max(int(seconds), 0)
         hours, remainder = divmod(seconds, 3600)
@@ -92,13 +84,13 @@ class WidgetPowerSupply(
         for name, state in batteries.items():
             if not isinstance(state, dict):
                 continue
-            capacity = self._number(state.get("capacity"))
+            capacity = shared.measure.number(state.get("capacity"))
             if capacity is not None:
                 readable.append((name, state, capacity))
         return readable
 
     def _draw(self, batteries: list[tuple[str, dict[str, Any], float]]) -> float | None:
-        draws = [self._number(state.get("power_w")) for _, state, _ in batteries]
+        draws = [shared.measure.number(state.get("power_w")) for _, state, _ in batteries]
         draws = [draw for draw in draws if draw is not None]
         return sum(draws) if draws else None
 
@@ -109,7 +101,7 @@ class WidgetPowerSupply(
         other: the one idling now has its turn after the active one finishes.
         """
         counted = [
-            (self._number(state.get("seconds_left")), state.get("status"))
+            (shared.measure.number(state.get("seconds_left")), state.get("status"))
             for _, state, _ in batteries
         ]
         counted = [(seconds, status) for seconds, status in counted if seconds]
@@ -157,18 +149,18 @@ class WidgetPowerSupply(
 
     def _battery_summary(self, name: str, state: dict[str, Any], capacity: float) -> str:
         parts = [f"{name} {capacity:.0f}%"]
-        now = self._number(state.get("energy_now_wh"))
-        full = self._number(state.get("energy_full_wh"))
+        now = shared.measure.number(state.get("energy_now_wh"))
+        full = shared.measure.number(state.get("energy_full_wh"))
         if now is not None and full is not None:
             parts.append(f"{now:.1f}/{full:.1f} Wh")
-        health = self._number(state.get("health"))
+        health = shared.measure.number(state.get("health"))
         if health is not None:
             parts.append(f"{self.strings['battery.health']} {health:.0f}%")
-        cycles = self._number(state.get("cycle_count"))
+        cycles = shared.measure.number(state.get("cycle_count"))
         if cycles is not None:
             parts.append(f"{cycles:.0f} {self.strings['battery.cycles']}")
-        start = self._number(state.get("charge_start_threshold"))
-        end = self._number(state.get("charge_end_threshold"))
+        start = shared.measure.number(state.get("charge_start_threshold"))
+        end = shared.measure.number(state.get("charge_end_threshold"))
         if start is not None and end is not None:
             parts.append(f"{self.strings['battery.thresholds']} {start:.0f}-{end:.0f}%")
         return " · ".join(parts)
