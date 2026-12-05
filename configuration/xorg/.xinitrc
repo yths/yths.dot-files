@@ -58,5 +58,4 @@ if [ -x "$POLKIT_AGENT" ]; then
     "$POLKIT_AGENT" &
 fi
 
-# picom -b
 qtile start

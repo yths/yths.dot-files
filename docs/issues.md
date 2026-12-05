@@ -48,11 +48,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       from the Modern themes — with this repository's colour customisations switched off,
       or they end up in the export — would remove the workaround and the vintage mismatch.
 
-- [ ] picom is installed and linked but never started
-    - (2026-12-05) `setup.toml` lists the package and `install.py` links
-      `configuration/picom/`, while the only line that starts it, in `.xinitrc`, is commented
-      out. Start it or remove the package, the link and the directory.
-
 - [ ] Install the Keychron's own layout on eridu, then drop the polling
     - (2026-12-05) `configuration/hardware/xorg.conf.d/30-keychron-q1-he.conf` gives the
       keyboard its layout through X, and `hosts/eridu.sh` stops switching layouts once the

@@ -142,7 +142,6 @@ What the installer links into place, and where. The screenshots on this page sho
 | vim | `~/.vimrc` | editor |
 | starship | `~/.config/starship.toml` | shell prompt |
 | qtile | `~/.config/qtile` | window manager and bar |
-| picom | `~/.config/picom` | compositor |
 | tmux | `~/.config/tmux` | terminal multiplexer |
 | kitty | `~/.config/kitty` | terminal |
 | btop | `~/.config/btop` | system monitor |

@@ -143,7 +143,6 @@ STATIC_INSTALLS = (
     ("vim/.vimrc", "~/.vimrc", "vim"),
     ("starship/starship.toml", "~/.config/starship.toml", "starship"),
     ("qtile", "~/.config/qtile", "qtile"),
-    ("picom", "~/.config/picom", "picom"),
     ("tmux", "~/.config/tmux", "tmux"),
     ("kitty", "~/.config/kitty", "kitty"),
     ("btop", "~/.config/btop", "btop"),

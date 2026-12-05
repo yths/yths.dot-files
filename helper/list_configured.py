@@ -27,7 +27,6 @@ PURPOSE = {
     "vim": "editor",
     "starship": "shell prompt",
     "qtile": "window manager and bar",
-    "picom": "compositor",
     "tmux": "terminal multiplexer",
     "kitty": "terminal",
     "btop": "system monitor",
