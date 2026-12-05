@@ -48,9 +48,14 @@ NERD_FONT_BUILDS = {
 #: Which Arch package provides a family a bundle may name, after ``NERD_FONT_BUILDS`` has
 #: had its say. Extend this when a theme arrives in a font not listed; until then
 #: ``bootstrap.sh`` installs only the fallback for it.
+#:
+#: The package has to ship the family under the very name on the left, because ``resolve``
+#: looks for that name and falls back without it. ``Atkinson Mono NF`` is the AUR build's
+#: name; the similarly named ``otf-atkinsonhyperlegiblemono-nerd`` in ``extra`` ships the
+#: same face as ``AtkynsonMono NF``, which nothing here would find.
 FONT_PACKAGES = {
     "Iosevka NF": "ttf-iosevka-nerd",
-    "Atkinson Mono NF": "otf-atkinsonhyperlegiblemono-nerd",
+    "Atkinson Mono NF": "otf-atkinson-hyperlegible-nerd",
 }
 
 #: What a bundle that names no size gets. Bundles always carry one; this is for the fallback

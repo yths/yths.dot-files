@@ -48,7 +48,7 @@ def test_every_fontconfig_alias_is_collected(monkeypatch: pytest.MonkeyPatch) ->
 def test_a_plain_family_is_installed_as_its_nerd_font_build() -> None:
     # The bar needs the private-use glyphs; the Nerd Font build is the same face with them.
     plain = {"family": "Atkinson Hyperlegible Mono", "size": 12}
-    assert fonts.package_for(plain) == "otf-atkinsonhyperlegiblemono-nerd"
+    assert fonts.package_for(plain) == "otf-atkinson-hyperlegible-nerd"
     assert fonts.resolve(plain, SETUP, families={"Atkinson Mono NF"}) == {
         "family": "Atkinson Mono NF", "size": 12
     }
@@ -63,7 +63,7 @@ def test_legacy_atkinson_bundle_alias_matches_the_installed_family() -> None:
     assert fonts.resolve(bundle_font, SETUP, families={"Atkinson Mono NF"}) == {
         "family": "Atkinson Mono NF", "size": 14
     }
-    assert fonts.package_for(bundle_font) == "otf-atkinsonhyperlegiblemono-nerd"
+    assert fonts.package_for(bundle_font) == "otf-atkinson-hyperlegible-nerd"
 
 
 def test_every_nerd_font_build_has_a_package() -> None:
