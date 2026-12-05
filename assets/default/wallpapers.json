@@ -1,0 +1,24 @@
+{
+    "renderer": "halftone-map",
+    "width": 3840,
+    "height": 2160,
+    "colors": {
+        "dark": "#141313",
+        "light": "#fffaf9",
+        "dark-highlight": "#b85e8b",
+        "light-highlight": "#c20082"
+    },
+    "inks": {
+        "dark": "#3f3e3e",
+        "light": "#cac6c5",
+        "dark-highlight": "#141313",
+        "light-highlight": "#fffaf9"
+    },
+    "params": {
+        "projection": "cahill-concialdi",
+        "meridian": 0.0,
+        "scale": "cover",
+        "spacing": 24,
+        "sea": true
+    }
+}

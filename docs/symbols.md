@@ -103,7 +103,7 @@ Every default is ASCII, so a machine whose font has no private use area still dr
 | `bar.monitor` | `[]` | U+F0379 | `configuration/qtile/config.py` |
 | `bar.group` | `#` | U+EEA8 | `configuration/qtile/config.py` |
 | `meter.ramp` | `.`, `:`, `-`, `=`, `+`, `*`, `#`, `@` | U+2581, U+2582, U+2583, U+2584, U+2585, U+2586, U+2587, U+2588 | `configuration/qtile/shared/spectrum.py`, `configuration/qtile/widgets/audio.py`, `configuration/qtile/widgets/bluetooth.py`, `configuration/qtile/widgets/claude_usage.py` |
-| `meter.silence` | `&nbsp;` | _the default_ | `configuration/qtile/shared/spectrum.py` |
+| `meter.silence` | `&nbsp;` | `&nbsp;` | `configuration/qtile/shared/spectrum.py` |
 | `battery.discharging` | `_`, `_`, `.`, `:`, `-`, `=`, `+`, `*`, `#`, `%`, `@` | U+F007A, U+F007A, U+F007B, U+F007C, U+F007D, U+F007E, U+F007F, U+F0080, U+F0081, U+F0082, U+F0079 | `configuration/qtile/widgets/power_supply.py` |
 | `battery.charging` | `_`, `_`, `.`, `:`, `-`, `=`, `+`, `*`, `#`, `%`, `@` | U+F089C, U+F089C, U+F0086, U+F0087, U+F0088, U+F089D, U+F0089, U+F089E, U+F008A, U+F008B, U+F0085 | `configuration/qtile/widgets/power_supply.py` |
 | `battery.grid` | `AC` | U+F06A5 | `configuration/qtile/widgets/power_supply.py` |
@@ -118,7 +118,7 @@ Every default is ASCII, so a machine whose font has no private use area still dr
 | `location.sunset` | `v` | U+E34C | `configuration/qtile/widgets/location.py` |
 | `location.manual` | `=` | U+F456 | `configuration/qtile/widgets/location.py` |
 | `service.down` | `zzz` | U+F04B2 | `configuration/qtile/widgets/service_state.py` |
-| `service.tick` | `.` | U+00B7 | `configuration/qtile/widgets/service_state.py` |
+| `service.tick` | `.` | U+F09DF | `configuration/qtile/widgets/service_state.py` |
 | `updates.available` | `upd` | U+F06B0 | `configuration/qtile/widgets/updates.py` |
 | `vpn.on` | `vpn` | U+F06F3 | `configuration/qtile/widgets/vpn.py` |
 | `vpn.off` | `!vpn` | U+F0C9D | `configuration/qtile/widgets/vpn.py` |
@@ -159,39 +159,39 @@ The boot splash's messages are the ones worth knowing about: this is where a the
 
 | Key | ASCII default | `assets/default/` | Read by |
 | --- | --- | --- | --- |
-| `plymouth.boot.title` | `Starting System ...` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.boot.subtitle` | `Keep your face always towards the sunshine, and shadow will fall behind you.` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.shutdown.title` | `Stopping System...` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.shutdown.subtitle` | `Learn as if you will live forever, live like you will die tomorrow.` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.reboot.title` | `Restarting System...` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.reboot.subtitle` | `Nature does not hurry, yet everything is accomplished.` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.updates.title` | `Installing Updates...` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.updates.subtitle` | `Do not turn off your computer!` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.system_upgrade.title` | `Upgrading System...` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.system_upgrade.subtitle` | `Do not turn off your computer!` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.firmware_upgrade.title` | `Upgrading Firmware...` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.firmware_upgrade.subtitle` | `Do not turn off your computer!` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.system_reset.title` | `Restarting System...` | _the default_ | `helper/patch_plymouth.py` |
-| `plymouth.system_reset.subtitle` | `If you are going through hell, keep going.` | _the default_ | `helper/patch_plymouth.py` |
-| `greeter.welcome` | `username` | _the default_ | `helper/patch_web_greeter.py` |
-| `greeter.session` | `session` | _the default_ | `helper/patch_web_greeter.py` |
-| `greeter.auth_failed` | `authentication failed` | _the default_ | `helper/patch_web_greeter.py` |
-| `greeter.shutdown_title` | `shutdown` | _the default_ | `helper/patch_web_greeter.py` |
-| `greeter.restart_title` | `restart` | _the default_ | `helper/patch_web_greeter.py` |
-| `greeter.suspend_title` | `suspend` | _the default_ | `helper/patch_web_greeter.py` |
-| `greeter.hibernate_title` | `hibernate` | _the default_ | `helper/patch_web_greeter.py` |
-| `claude.no_data` | `no data` | _the default_ | `configuration/qtile/widgets/claude_usage.py` |
-| `claude.unavailable` | `unavailable` | _the default_ | `configuration/qtile/widgets/claude_usage.py` |
-| `claude.session` | `session` | _the default_ | `configuration/qtile/widgets/claude_usage.py` |
-| `claude.weekly` | `weekly` | _the default_ | `configuration/qtile/widgets/claude_usage.py` |
-| `claude.stale` | `stale` | _the default_ | `configuration/qtile/widgets/claude_usage.py` |
-| `claude.notification_title` | `Claude usage` | _the default_ | `configuration/qtile/widgets/claude_usage.py` |
-| `battery.notification_title` | `Battery` | _the default_ | `configuration/qtile/widgets/power_supply.py` |
-| `battery.no_data` | `no data` | _the default_ | `configuration/qtile/widgets/power_supply.py` |
-| `battery.health` | `health` | _the default_ | `configuration/qtile/widgets/power_supply.py` |
-| `battery.cycles` | `cycles` | _the default_ | `configuration/qtile/widgets/power_supply.py` |
-| `battery.thresholds` | `charges` | _the default_ | `configuration/qtile/widgets/power_supply.py` |
-| `battery.left` | `left` | _the default_ | `configuration/qtile/widgets/power_supply.py` |
-| `battery.to_threshold` | `to threshold` | _the default_ | `configuration/qtile/widgets/power_supply.py` |
-| `tmux.reload` | `::: tmux config reloaded :::` | _the default_ | `helper/patch_tmux.py` |
+| `plymouth.boot.title` | `Starting System ...` | `Starting System ...` | `helper/patch_plymouth.py` |
+| `plymouth.boot.subtitle` | `Keep your face always towards the sunshine, and shadow will fall behind you.` | `Keep your face always towards the sunshine, and shadow will fall behind you.` | `helper/patch_plymouth.py` |
+| `plymouth.shutdown.title` | `Stopping System...` | `Stopping System...` | `helper/patch_plymouth.py` |
+| `plymouth.shutdown.subtitle` | `Learn as if you will live forever, live like you will die tomorrow.` | `Learn as if you will live forever, live like you will die tomorrow.` | `helper/patch_plymouth.py` |
+| `plymouth.reboot.title` | `Restarting System...` | `Restarting System...` | `helper/patch_plymouth.py` |
+| `plymouth.reboot.subtitle` | `Nature does not hurry, yet everything is accomplished.` | `Nature does not hurry, yet everything is accomplished.` | `helper/patch_plymouth.py` |
+| `plymouth.updates.title` | `Installing Updates...` | `Installing Updates...` | `helper/patch_plymouth.py` |
+| `plymouth.updates.subtitle` | `Do not turn off your computer!` | `Do not turn off your computer!` | `helper/patch_plymouth.py` |
+| `plymouth.system_upgrade.title` | `Upgrading System...` | `Upgrading System...` | `helper/patch_plymouth.py` |
+| `plymouth.system_upgrade.subtitle` | `Do not turn off your computer!` | `Do not turn off your computer!` | `helper/patch_plymouth.py` |
+| `plymouth.firmware_upgrade.title` | `Upgrading Firmware...` | `Upgrading Firmware...` | `helper/patch_plymouth.py` |
+| `plymouth.firmware_upgrade.subtitle` | `Do not turn off your computer!` | `Do not turn off your computer!` | `helper/patch_plymouth.py` |
+| `plymouth.system_reset.title` | `Restarting System...` | `Restarting System...` | `helper/patch_plymouth.py` |
+| `plymouth.system_reset.subtitle` | `If you are going through hell, keep going.` | `If you are going through hell, keep going.` | `helper/patch_plymouth.py` |
+| `greeter.welcome` | `username` | `username` | `helper/patch_web_greeter.py` |
+| `greeter.session` | `session` | `session` | `helper/patch_web_greeter.py` |
+| `greeter.auth_failed` | `authentication failed` | `authentication failed` | `helper/patch_web_greeter.py` |
+| `greeter.shutdown_title` | `shutdown` | `shutdown` | `helper/patch_web_greeter.py` |
+| `greeter.restart_title` | `restart` | `restart` | `helper/patch_web_greeter.py` |
+| `greeter.suspend_title` | `suspend` | `suspend` | `helper/patch_web_greeter.py` |
+| `greeter.hibernate_title` | `hibernate` | `hibernate` | `helper/patch_web_greeter.py` |
+| `claude.no_data` | `no data` | `no data` | `configuration/qtile/widgets/claude_usage.py` |
+| `claude.unavailable` | `unavailable` | `unavailable` | `configuration/qtile/widgets/claude_usage.py` |
+| `claude.session` | `session` | `session` | `configuration/qtile/widgets/claude_usage.py` |
+| `claude.weekly` | `weekly` | `weekly` | `configuration/qtile/widgets/claude_usage.py` |
+| `claude.stale` | `stale` | `stale` | `configuration/qtile/widgets/claude_usage.py` |
+| `claude.notification_title` | `Claude usage` | `Claude usage` | `configuration/qtile/widgets/claude_usage.py` |
+| `battery.notification_title` | `Battery` | `Battery` | `configuration/qtile/widgets/power_supply.py` |
+| `battery.no_data` | `no data` | `no data` | `configuration/qtile/widgets/power_supply.py` |
+| `battery.health` | `health` | `health` | `configuration/qtile/widgets/power_supply.py` |
+| `battery.cycles` | `cycles` | `cycles` | `configuration/qtile/widgets/power_supply.py` |
+| `battery.thresholds` | `charges` | `charges` | `configuration/qtile/widgets/power_supply.py` |
+| `battery.left` | `left` | `left` | `configuration/qtile/widgets/power_supply.py` |
+| `battery.to_threshold` | `to threshold` | `to threshold` | `configuration/qtile/widgets/power_supply.py` |
+| `tmux.reload` | `::: tmux config reloaded :::` | `::: tmux config reloaded :::` | `helper/patch_tmux.py` |
 <!-- END: SYMBOLS -->

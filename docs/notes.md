@@ -28,7 +28,12 @@ assets/<name>/
     wallpaper-dark.png
     wallpaper-dark-highlight.png
   wallpapers.json                   # optional: which renderer drew them, and at what size
+  chromalytica.toml                 # optional: the parameters that made the palette
 ```
+
+`install.py` reads neither of the last two. They are the generator's own record: the style
+to draw the wallpapers in again when the colours change, and the parameters the palette came
+from.
 
 The boot splash and the login screen are not part of a bundle. `helper/patch_plymouth.py`
 renders the splash from the palette at bootstrap, from `configuration/plymouth/theme/`,
@@ -118,11 +123,9 @@ The two modes are mirror images. A token keeps its role and its hue across a the
 and stands as far from the dark background as it did from the light one, which is what keeps
 it recognisable.
 
-The shipped `default` bundle predates that generator. Its colours come from the one before
-it, which related the two modes photonegatively — a token swaps its lightness and several
-keep one colour in both modes — and its three newest greys are mixes of the greys it already
-had. It follows the vocabulary and the meanings above; a bundle generated now also follows
-the distances.
+The shipped `default` bundle is such a palette, made from chromalytica's proposed
+parameters. `assets/default/chromalytica.toml` records them, and `chromalytica generate`
+makes the same `palette.json` from that file.
 
 The visual reference, with swatches and sRGB values for every token in both modes, is at
 [palettes/default/README.md](palettes/default/README.md).

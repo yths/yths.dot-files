@@ -17,8 +17,8 @@ The single configuration file that every downstream consumer (qtile, the patcher
     }
   },
   "font": {
-    "size": 14,
-    "family": "Iosevka NF"
+    "size": 12,
+    "family": "Atkinson Mono NF"
   },
   "palette": {
     "light": { "background": "#fffaf9", "foreground": "#535151", "highlight": "...", "notification": "...", "warning": "...", "surface": "..." },

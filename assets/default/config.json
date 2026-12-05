@@ -1,8 +1,9 @@
 {
     "name": "default",
     "font": {
-        "size": 14,
-        "family": "Iosevka NF"
+        "size": 12,
+        "family": "Atkinson Mono NF",
+        "package": "otf-atkinson-hyperlegible-nerd"
     },
     "wallpapers": {
         "dark": "~/.config/qtile/wallpaper-dark.png",
@@ -13,7 +14,8 @@
     "state": {
         "theme": "light",
         "condition": "normal",
-        "theme_mode": "automatic"
+        "theme_mode": "automatic",
+        "audio_mode": "automatic"
     },
     "symbols": {
         "bar.monitor": "\udb80\udf79",
@@ -28,6 +30,7 @@
             "\u2587",
             "\u2588"
         ],
+        "meter.silence": " ",
         "battery.discharging": [
             "\udb80\udc7a",
             "\udb80\udc7a",
@@ -66,7 +69,7 @@
         "location.sunset": "\ue34c",
         "location.manual": "\uf456",
         "service.down": "\udb81\udcb2",
-        "service.tick": "\u00b7",
+        "service.tick": "\udb82\udddf",
         "updates.available": "\udb81\udeb0",
         "vpn.on": "\udb81\udef3",
         "vpn.off": "\udb83\udc9d",
@@ -100,5 +103,42 @@
         "greeter.session_prefix": "\ueea8",
         "greeter.session_chevron": "\udb80\udd40",
         "greeter.user_list_prefix": "\uf0c0"
+    },
+    "strings": {
+        "plymouth.boot.title": "Starting System ...",
+        "plymouth.boot.subtitle": "Keep your face always towards the sunshine, and shadow will fall behind you.",
+        "plymouth.shutdown.title": "Stopping System...",
+        "plymouth.shutdown.subtitle": "Learn as if you will live forever, live like you will die tomorrow.",
+        "plymouth.reboot.title": "Restarting System...",
+        "plymouth.reboot.subtitle": "Nature does not hurry, yet everything is accomplished.",
+        "plymouth.updates.title": "Installing Updates...",
+        "plymouth.updates.subtitle": "Do not turn off your computer!",
+        "plymouth.system_upgrade.title": "Upgrading System...",
+        "plymouth.system_upgrade.subtitle": "Do not turn off your computer!",
+        "plymouth.firmware_upgrade.title": "Upgrading Firmware...",
+        "plymouth.firmware_upgrade.subtitle": "Do not turn off your computer!",
+        "plymouth.system_reset.title": "Restarting System...",
+        "plymouth.system_reset.subtitle": "If you are going through hell, keep going.",
+        "greeter.welcome": "username",
+        "greeter.session": "session",
+        "greeter.auth_failed": "authentication failed",
+        "greeter.shutdown_title": "shutdown",
+        "greeter.restart_title": "restart",
+        "greeter.suspend_title": "suspend",
+        "greeter.hibernate_title": "hibernate",
+        "claude.no_data": "no data",
+        "claude.unavailable": "unavailable",
+        "claude.session": "session",
+        "claude.weekly": "weekly",
+        "claude.stale": "stale",
+        "claude.notification_title": "Claude usage",
+        "battery.notification_title": "Battery",
+        "battery.no_data": "no data",
+        "battery.health": "health",
+        "battery.cycles": "cycles",
+        "battery.thresholds": "charges",
+        "battery.left": "left",
+        "battery.to_threshold": "to threshold",
+        "tmux.reload": "::: tmux config reloaded :::"
     }
 }

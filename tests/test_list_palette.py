@@ -40,7 +40,7 @@ from patch_configurations import PATCHERS
 from utils import read_setup
 
 #: One distinct colour per token, so finding a hex in a file identifies which token wrote it.
-#: The shipped palettes reuse a hex across tokens (`red_variant` and `failure` are the same
+#: The shipped palettes reuse a hex across tokens (`green_variant` and `success` are the same
 #: colour), which would make every cross-check below ambiguous.
 PALETTE = {
     token: f"#{index:02x}00{index:02x}" for index, token in enumerate(palette_tokens.TOKENS, start=1)

@@ -1,53 +1,53 @@
 {
-    "inputs": "0de031ea48b287d3c3e4994e2b3126a9b7710921a3708b4c4aa46edcf0f1313c",
+    "inputs": "bdf5af1945775dc62401158da0f28729ba98872d5a52914904789ae6b46a4815",
     "files": {
         "boot-passphrase.webp": {
-            "sha256": "5353b0e976ffe09d779a2cd867e860b6600c4c38fb609d3db21bad4e18535fe9",
-            "bytes": 240530
+            "sha256": "7901b5d1b685f926d580036184c64c90ec37313b97fde3143375e11eab68ea56",
+            "bytes": 126410
         },
         "boot-splash.webp": {
-            "sha256": "8de200bc9ee563ac87fca0e042da8b5c7b8e5672b343f93ee184ad3a49fb5191",
-            "bytes": 241592
+            "sha256": "cbf97349988bb3d88f99e9faf99ce2e3845e921482c02d2cccab422813f84e73",
+            "bytes": 129222
         },
         "browser.webp": {
-            "sha256": "2eff891fac1dfa805eda3f714c52d440cb50b63446b4d504d5cf13a71d23dcdb",
-            "bytes": 57380
+            "sha256": "251fa922a5c809fa47d292be56297a4d2a0632476f7b14af2133a9d1a3ba8d0d",
+            "bytes": 57866
         },
         "desktop-dark.webp": {
-            "sha256": "678455726413bd9f61306bd7e78efd98eb3ea63db627f8f39f3355a7784dbd83",
-            "bytes": 130294
+            "sha256": "5ffe699e51235395cc62078b07df27240af8c23b2820d6fb068f915cc39a8a37",
+            "bytes": 111490
         },
         "desktop-dual.webp": {
-            "sha256": "436d252ce661586617f47826efe536a0fc6cc17dbb3cb579c7ab1d9b7e7ed388",
-            "bytes": 92044
+            "sha256": "8aa90a6c793a4c55642ccb119309be945382d5704b0dbc17f2e5b0a74a678613",
+            "bytes": 94344
         },
         "desktop-light.webp": {
-            "sha256": "4016efc3336cf0efe33f9c15c84a4244fcbdc8c9154c8792e1fdab94cb269be9",
-            "bytes": 136786
+            "sha256": "6a12fa1e69d0f762d138f360eab1a5a332b8e63fc488213c66e23e5be82a1aa6",
+            "bytes": 116614
         },
         "editor.webp": {
-            "sha256": "68b15b2d59ecda57adec5a9a69d98dd404f331feda458a2c6df4b80e9c103aa8",
-            "bytes": 68424
+            "sha256": "b9e7ceb78474ed14b42c02c920400edf7c374916eb26a08db711006646e16372",
+            "bytes": 72992
         },
         "launcher.webp": {
-            "sha256": "8d66878bc2a8408a6395d68a26cfb19c3c288a62c0056c1c725ffa110bf00509",
-            "bytes": 71192
+            "sha256": "4ae45edfa81f6388fc0a87640902859578bf989253ebecc1718eef53d816805b",
+            "bytes": 67908
         },
         "lock.webp": {
-            "sha256": "757b7d5341afebb12b447d400317366816c77fcb9e11fd76c59575e654c65625",
-            "bytes": 2900
+            "sha256": "a69f507bec0fa0ac96d999d13ca13667af3f89077ed09a42cf8a6b869c263dfe",
+            "bytes": 2372
         },
         "login.webp": {
-            "sha256": "1c13ac82a8c1fd58613eab605c7e8e65bb7a965c65f8e527973ebd4e60182c3e",
-            "bytes": 84906
+            "sha256": "8d743b231544892e3305186b393bbf9373511b0e91df26656a55a931228a4580",
+            "bytes": 67064
         },
         "notification.webp": {
-            "sha256": "2f5a816d6d485276c86cc3c08faccb28b841408aecad11b4f4cd0b4168acff6b",
-            "bytes": 31982
+            "sha256": "67125d123c7e8d5836654ea1cd3b95d78a414c66145eabb167a595ed4680d772",
+            "bytes": 21978
         },
         "terminal.webp": {
-            "sha256": "6b5f82530796d59363a9c6c94cfdc71c8fb705fdcd20e799d02edf7b2eef98aa",
-            "bytes": 42434
+            "sha256": "9035c0093016e1512a6da6fe3181f2d7dfadbd9f88e5223541a69f573f66873d",
+            "bytes": 35438
         }
     }
 }
