@@ -33,7 +33,7 @@ class WidgetUpdates(libqtile.widget.base.BackgroundPoll):
         self.threshold = threshold
         #: The active vocabulary, passed down from config.py the same way the colours are.
         #: Defaults to ASCII so a widget built without one still draws something.
-        self.symbols = symbols or vocabulary.SYMBOLS
+        self.symbols: dict[str, Any] = symbols or vocabulary.SYMBOLS
 
     def poll(self) -> str:
         measurement = shared.stream.read_measurement(self.r, "updates")

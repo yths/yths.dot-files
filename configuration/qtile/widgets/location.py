@@ -56,7 +56,7 @@ class WidgetLocation(libqtile.widget.base.InLoopPollText):
         self.notification_color = notification_color
         #: The active vocabulary, passed down from config.py the same way the colours are.
         #: Defaults to ASCII so a widget built without one still draws something.
-        self.symbols = symbols or vocabulary.SYMBOLS
+        self.symbols: dict[str, Any] = symbols or vocabulary.SYMBOLS
 
         self.add_callbacks(
             {"Button2": self.toggle_mode, "Button3": self.toggle_theme_manually}

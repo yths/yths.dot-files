@@ -65,7 +65,7 @@ def _render_modifiers(node: ast.AST, names: dict) -> list:
     return parts
 
 
-def _qtile_bindings() -> list[dict]:
+def _qtile_bindings() -> tuple[list[tuple[int, str, str, str]], int]:
     """Return (rows, dynamic_count) for literal qtile Key/KeyChord bindings.
 
     ``rows`` are ``(lineno, combo, action, description)`` for bindings whose trigger key

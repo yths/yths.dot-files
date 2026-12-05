@@ -21,17 +21,21 @@ MILLIMETRES_PER_INCH = 25.4
 
 
 def _monitor(monitor: screeninfo.Monitor) -> dict[str, Any]:
-    """One monitor's geometry, in the shape config.json records."""
+    """One monitor's geometry, in the shape config.json records.
+
+    For a monitor that reports its physical size; ``detect`` passes no other.
+    """
+    width_mm, height_mm = monitor.width_mm or 0, monitor.height_mm or 0
     diagonal = (monitor.width**2 + monitor.height**2) ** 0.5
-    diagonal_mm = (monitor.width_mm**2 + monitor.height_mm**2) ** 0.5
+    diagonal_mm = (width_mm**2 + height_mm**2) ** 0.5
     diagonal_dpi = round(diagonal / diagonal_mm * MILLIMETRES_PER_INCH)
     return {
         "width": monitor.width,
-        "width_mm": monitor.width_mm,
-        "width_dpi": round(monitor.width / monitor.width_mm * MILLIMETRES_PER_INCH),
+        "width_mm": width_mm,
+        "width_dpi": round(monitor.width / width_mm * MILLIMETRES_PER_INCH),
         "height": monitor.height,
-        "height_mm": monitor.height_mm,
-        "height_dpi": round(monitor.height / monitor.height_mm * MILLIMETRES_PER_INCH),
+        "height_mm": height_mm,
+        "height_dpi": round(monitor.height / height_mm * MILLIMETRES_PER_INCH),
         "diagonal": diagonal,
         "diagonal_mm": diagonal_mm,
         "diagonal_dpi": diagonal_dpi,
@@ -50,7 +54,7 @@ def detect() -> dict[str, dict[str, Any]]:
     return {
         monitor.name: _monitor(monitor)
         for monitor in monitors
-        if monitor.width_mm and monitor.height_mm
+        if monitor.name and monitor.width_mm and monitor.height_mm
     }
 
 

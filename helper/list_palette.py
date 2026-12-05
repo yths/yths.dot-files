@@ -84,7 +84,7 @@ def _load_active_config() -> dict | None:
 # ------------------------------------------------------------------ palette table
 
 
-def _palette_section(config: dict) -> str:
+def _palette_section(config: dict | None) -> str:
     lines = ["### Palette (the bundle `setup.toml` configures)", ""]
     if not config or "palette" not in config:
         lines.append(
@@ -426,12 +426,14 @@ def _child_of(node: ast.AST, holder: ast.AST, parents: dict[ast.AST, ast.AST]) -
     return current
 
 
-def _module_constant(tree: ast.AST, name: str) -> Any | None:
+def _module_constant(tree: ast.Module, name: str) -> Any | None:
     """A module-level literal, so a table like ``ANSI_SLOTS`` is read rather than restated."""
     for node in tree.body:
         if isinstance(node, ast.Assign | ast.AnnAssign):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             if any(isinstance(t, ast.Name) and t.id == name for t in targets):
+                if node.value is None:
+                    return None
                 try:
                     return ast.literal_eval(node.value)
                 except ValueError:
@@ -439,7 +441,7 @@ def _module_constant(tree: ast.AST, name: str) -> Any | None:
     return None
 
 
-def _module_numbers(tree: ast.AST) -> dict[str, float]:
+def _module_numbers(tree: ast.Module) -> dict[str, float]:
     """Module-level numeric constants, so a named ratio prints as the number it is."""
     numbers = {}
     for node in tree.body:
@@ -493,7 +495,7 @@ def _patcher_records(stem: str) -> list[Usage]:
 # ``ANSI_SLOTS`` shows up in this report without anything below changing.
 
 
-def _kitty_ansi(tree: ast.AST) -> list[Usage]:
+def _kitty_ansi(tree: ast.Module) -> list[Usage]:
     """kitty's sixteen ANSI slots: slot *i* takes the first token, slot *i + 8* the second."""
     slots = _module_constant(tree, "ANSI_SLOTS") or ()
     records = []
@@ -512,7 +514,7 @@ def _kitty_ansi(tree: ast.AST) -> list[Usage]:
     return records
 
 
-def _gtk_roles(tree: ast.AST) -> list[Usage]:
+def _gtk_roles(tree: ast.Module) -> list[Usage]:
     """gtk names a role per token, then aliases libadwaita's own colours onto the roles."""
     roles = _module_constant(tree, "ROLES") or {}
     adwaita = _module_constant(tree, "ADWAITA_COLOURS") or {}
@@ -540,7 +542,7 @@ def _gtk_roles(tree: ast.AST) -> list[Usage]:
     return records
 
 
-def _plymouth_assets(tree: ast.AST) -> list[Usage]:
+def _plymouth_assets(tree: ast.Module) -> list[Usage]:
     """The boot splash's images are re-rendered per token, always from the dark palette."""
     target = TARGETS[("patch_plymouth", "render_assets")]
     records = []
@@ -560,7 +562,7 @@ EXPANDERS = {
 }
 
 
-def _expanded(stem: str, tree: ast.AST) -> list[Usage]:
+def _expanded(stem: str, tree: ast.Module) -> list[Usage]:
     expander = EXPANDERS.get(stem)
     return expander(tree) if expander else []
 
@@ -664,7 +666,7 @@ def _web_greeter_records() -> list[Usage]:
 # settings.json.
 
 
-def _vsc_matches(config: dict) -> dict[str, list[tuple[str, str, float]]]:
+def _vsc_matches(config: dict | None) -> dict[str, list[tuple[str, str, float]]]:
     """``mode -> [(vscode key, token, ΔE)]`` for every colour in the stock themes."""
     if not _HAVE_COLOUR or not config or "palette" not in config:
         return {}
@@ -691,7 +693,7 @@ def _vsc_matches(config: dict) -> dict[str, list[tuple[str, str, float]]]:
     return matches
 
 
-def _vsc_section(config: dict) -> str:
+def _vsc_section(config: dict | None) -> str:
     lines = ["### vscode — perceptual nearest match (`helper/patch_vsc.py`)", ""]
     matches = _vsc_matches(config)
     if not matches:
@@ -780,7 +782,7 @@ def _pairs(relative: str, pattern: str) -> list[tuple[str, str]]:
         text = path.read_text()
     except OSError:
         return []
-    return [match.groups() for match in re.finditer(pattern, text, re.MULTILINE)]
+    return [(match.group(1), match.group(2)) for match in re.finditer(pattern, text, re.MULTILINE)]
 
 
 def _dunst_pairs() -> list[tuple[str, str]]:
@@ -813,7 +815,7 @@ DRIFT_TOOLS = [
 ]
 
 
-def _drift_section(config: dict) -> str:
+def _drift_section(config: dict | None) -> str:
     lines = ["### Drift report — hardcoded hex vs. nearest palette token", ""]
     if not config or "palette" not in config:
         lines.append("_No active palette available; skipping reverse-mapping._")
@@ -830,8 +832,9 @@ def _drift_section(config: dict) -> str:
     lines.append("")
 
     exact_lookup = {v.lower(): k for k, v in palette_variant.items()}
-    candidates = (color_match.build_palette_map({"one": palette_variant})["one"]
-                  if _HAVE_COLOUR else None)
+    candidates = (
+        color_match.build_palette_map({"one": palette_variant})["one"] if _HAVE_COLOUR else []
+    )
 
     for tool, rel_path, extractor in DRIFT_TOOLS:
         rows = list(dict.fromkeys(extractor()))
@@ -842,10 +845,10 @@ def _drift_section(config: dict) -> str:
         lines += ["| Local name | Hex | Nearest token | ΔE |", "| --- | --- | --- | --- |"]
         for label, hex_value in rows:
             exact = exact_lookup.get(hex_value.lower())
+            found = color_match.nearest(hex_value, candidates) if candidates else None
             if exact is not None:
                 token, delta = exact, "exact"
-            elif _HAVE_COLOUR:
-                found = color_match.nearest(hex_value, candidates)
+            elif found is not None:
                 token, delta = found.label, f"{found.delta:.1f}"
             else:
                 token, delta = "—", "drift"

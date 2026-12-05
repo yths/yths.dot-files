@@ -54,7 +54,7 @@ working without them; this table says what each group's less obvious members are
 | `nody-greeter` | the web-greeter runtime LightDM renders the login screen with. Not a `[packages]` entry: `./bootstrap.sh` builds it from [../packages/nody-greeter/](../packages/nody-greeter/), since the AUR package no longer builds |
 | `python-colour-science`, `openimageio` | perceptual colour matching, and the image library `colour` imports when it is present. Also built from [../packages/](../packages/README.md): the AUR PKGBUILD leaves `openimageio` out of `depends` and has a test that fails against the current one |
 | `plymouth` | boot splash |
-| `ruff`, `python-pytest`, `base-devel`, `bubblewrap` | the `development` group: the pre-commit gate and the lock screen's PAM test. Not installed by default; see [../CONTRIBUTING.md](../CONTRIBUTING.md#setup) |
+| `ruff`, `ty`, `python-pytest`, `base-devel`, `bubblewrap` | the `development` group: the pre-commit gate and the lock screen's PAM test. Not installed by default; see [../CONTRIBUTING.md](../CONTRIBUTING.md#setup) |
 | `tlp` | **optional** — laptop power management and charge thresholds. The backend runs `tlp-stat -s` once a minute for the active profile, which the battery cell shows on hover; without it the profile is left out and the rest of the cell is unchanged. Battery health, cycles and thresholds are read from `/sys/class/power_supply` either way, since `tlp-stat -b` needs root |
 | `displaycal` | **optional** — provides `dispwin`, which `~/.xinitrc` uses to load display colour profiles. Without it the desktop runs uncalibrated and nothing fails |
 

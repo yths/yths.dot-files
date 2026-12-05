@@ -34,23 +34,25 @@ class WidgetServiceState(libqtile.widget.base.BackgroundPoll):
         self.tick_visible = False
         #: The active vocabulary, passed down from config.py the same way the colours are.
         #: Defaults to ASCII so a widget built without one still draws something.
-        self.symbols = symbols or vocabulary.SYMBOLS
+        self.symbols: dict[str, Any] = symbols or vocabulary.SYMBOLS
 
     def _configure(self, qtile: Any, bar: Any) -> None:
         libqtile.widget.base.BackgroundPoll._configure(self, qtile, bar)
         # ``_TextBox.draw`` picks the line's top from the font's line box and hands it to
         # the layout. Wrapping that one call replaces the position and leaves the rest of
         # the drawing -- clearing, padding, the copy to the bar -- to qtile.
-        draw = self.layout.draw
+        layout: Any = self.layout
+        draw = layout.draw
 
         def centred(x: float, y: float) -> None:
             draw(x, self._top(y))
 
-        self.layout.draw = centred
+        layout.draw = centred
 
     def _top(self, y: float) -> float:
         """Where the line's top goes: its ink centred in the bar, else qtile's own ``y``."""
-        top = shared.glyph_centre.top(self.layout.text, self.font, self.fontsize, self.bar.size)
+        layout: Any = self.layout
+        top = shared.glyph_centre.top(layout.text, self.font, self.fontsize, self.bar.size)
         return y if top is None else top
 
     def poll(self) -> str:

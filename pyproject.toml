@@ -94,3 +94,28 @@ max-returns = 12
 # the font size, the update interval and now the symbol vocabulary. That is the widget
 # contract rather than a signature that grew: every one of them is passed by name.
 "configuration/qtile/widgets/*.py" = ["PLR0913", "PLR0917"]
+
+[tool.ty.environment]
+# Nothing here is a package: qtile puts configuration/qtile on sys.path, and the helpers run
+# as scripts from helper/. The checker resolves imports the way they resolve when run.
+extra-paths = ["helper", "configuration/qtile"]
+# The system interpreter, whose site-packages hold libqtile, redis and the rest: there is no
+# virtual environment to find them in.
+python = "/usr"
+
+[tool.ty.src]
+exclude = [
+    # Upstream's stock dump; see the note on ruff's exclude above.
+    "configuration/qutebrowser/template_config.py",
+    # The tests stand a Mock or a SimpleNamespace in for a bar, a window or a client, and
+    # reach into private helpers: nearly everything the checker says about them is that.
+    "tests",
+]
+
+# qutebrowser hands `c` and `config` to its config file as globals, which nothing can see
+# from the file alone.
+[[tool.ty.overrides]]
+include = ["configuration/qutebrowser/config.py"]
+
+[tool.ty.overrides.rules]
+unresolved-reference = "ignore"

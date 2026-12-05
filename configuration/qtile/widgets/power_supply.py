@@ -47,7 +47,7 @@ class WidgetPowerSupply(
         #: The active vocabulary, from ~/.config/config.json via config.py -- the same route
         #: the colours take. Falls back to the ASCII defaults so a widget built without one
         #: still draws something.
-        self.symbols = symbols or vocabulary.SYMBOLS
+        self.symbols: dict[str, Any] = symbols or vocabulary.SYMBOLS
         self.strings = strings or vocabulary.STRINGS
 
         self.measurement: dict[str, Any] | None = None
@@ -124,7 +124,7 @@ class WidgetPowerSupply(
         if self.measurement is None:
             return ""
 
-        output = []
+        output: list[str] = []
         if self.measurement.get("grid"):
             output.append(self.symbols["battery.grid"])
         batteries = self._batteries()

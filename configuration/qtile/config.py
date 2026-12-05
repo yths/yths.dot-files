@@ -34,9 +34,10 @@ import json
 import os
 import subprocess
 import sys
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
-from libqtile import bar, hook, layout, qtile, widget
+from libqtile import bar, hook, layout, widget
+from libqtile import qtile as started_qtile
 from libqtile.config import (
     Click,
     Drag,
@@ -50,6 +51,13 @@ from libqtile.config import (
 )
 from libqtile.lazy import lazy
 from libqtile.log_utils import logger
+
+if TYPE_CHECKING:
+    from libqtile.core.manager import Qtile
+
+# libqtile types this as a window manager that may not have started. A configuration is only
+# ever loaded by one that has.
+qtile: Qtile = cast("Qtile", started_qtile)
 
 #: This file's repository, resolved through the ~/.config/qtile symlink qtile loads it
 #: through, so the hooks below can reach helper/ without depending on where it was cloned.
@@ -110,6 +118,7 @@ import widgets.service_state
 import widgets.updates
 import widgets.vpn
 
+configuration: dict[str, Any]
 try:
     with open(os.path.expanduser("~/.config/config.json"), encoding="utf-8") as handle:
         configuration = json.load(handle)
@@ -533,11 +542,11 @@ def send_to_screens() -> None:
         qtile.groups_map[str(1 + m * len(subscript_characters))].toscreen(m)
 
 
-group_chords = []
-group_chords_move = []
+group_chords: list[Key | KeyChord] = []
+group_chords_move: list[Key | KeyChord] = []
 for m, monitor in enumerate(configuration["monitors"]):
-    tmp = []
-    tmp_move = []
+    tmp: list[Key | KeyChord] = []
+    tmp_move: list[Key | KeyChord] = []
     for i in range(
         1 + m * len(subscript_characters),
         len(subscript_characters) + 1 + m * len(subscript_characters),
@@ -570,7 +579,7 @@ for m, monitor in enumerate(configuration["monitors"]):
         )
     )
 
-tmp_focus = []
+tmp_focus: list[Key | KeyChord] = []
 for m, monitor in enumerate(configuration["monitors"]):
     tmp_focus.append(
         Key(
@@ -722,13 +731,14 @@ def highlight_focused_screen() -> None:
             FOCUS_BORDER_ACTIVE if screen is qtile.current_screen else FOCUS_BORDER_INACTIVE
         )
         # The top edge is the main bar's own border; the other three are dedicated bars.
-        if screen.top is not None:
+        if isinstance(screen.top, bar.Bar):
             screen.top.border_color = [colour] * 4
             screen.top.draw()
-        if screen.bottom is not None:
+        if isinstance(screen.bottom, shared.task_list.SecondaryTaskBar):
             screen.bottom.set_outline_color(colour)
             screen.bottom.draw()
-        for edge in (screen.left, screen.right):
+        edges: list[Any] = [screen.left, screen.right]
+        for edge in edges:
             if edge is not None:
                 edge.background = colour
                 edge.draw()

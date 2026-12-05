@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+from typing import TypeGuard
 
 import color_match
 import palette_tokens
@@ -233,7 +234,7 @@ ROW_LABELS = (
 MIN_ROW_CONTRAST = 3.0
 
 
-def _opaque(value: object) -> bool:
+def _opaque(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and value.startswith("#") and len(value) == 7
 
 

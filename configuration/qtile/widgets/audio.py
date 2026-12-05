@@ -48,7 +48,7 @@ class WidgetAudio(libqtile.widget.base.InLoopPollText):
         self.last_frame_at = time.monotonic()
         #: The active vocabulary, passed down from config.py the same way the colours are.
         #: Defaults to ASCII so a widget built without one still draws a meter.
-        self.symbols = symbols or vocabulary.SYMBOLS
+        self.symbols: dict[str, Any] = symbols or vocabulary.SYMBOLS
         self.mode = self._load_mode()
         self.last_active_sink = None
         self.capture = shared.audio_capture.AudioCapture(

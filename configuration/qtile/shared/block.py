@@ -45,14 +45,16 @@ class Block:
 
     def _configure(self, qtile: Any, bar: Any) -> None:
         this: Any = self
-        super()._configure(qtile, bar)  # type: ignore[misc]
+        following: Any = super()
+        following._configure(qtile, bar)
         if self.surface_color:
             this.padding = round(this.fontsize * PADDING)
 
     def draw(self) -> None:
         this: Any = self
         if not this.can_draw() or not self._has_block():
-            super().draw()  # type: ignore[misc]
+            following: Any = super()
+            following.draw()
             return
 
         this.drawer.clear(this.background or this.bar.background)

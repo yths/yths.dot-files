@@ -49,7 +49,13 @@ def installed_applications() -> list[tuple[str, str]]:
             continue
         if getattr(node.targets[0], "id", "") != "STATIC_INSTALLS":
             continue
-        entries = [tuple(element.value for element in row.elts) for row in node.value.elts]
+        if not isinstance(node.value, ast.Tuple):
+            continue
+        entries = [
+            tuple(element.value for element in row.elts if isinstance(element, ast.Constant))
+            for row in node.value.elts
+            if isinstance(row, ast.Tuple)
+        ]
         seen, applications = set(), []
         for _source, destination, label in entries:
             if label in seen:

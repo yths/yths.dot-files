@@ -75,13 +75,21 @@ def to_rgb(value: str) -> tuple[float, float, float] | None:
     if len(text) not in (7, 9):
         return None
     try:
-        return tuple(int(text[index : index + 2], 16) / 255 for index in (1, 3, 5))
+        red, green, blue = (int(text[index : index + 2], 16) / 255 for index in (1, 3, 5))
     except ValueError:
         return None
+    return red, green, blue
 
 
 def _cam16(rgb: tuple[float, float, float]) -> Any:
     return colour.XYZ_to_CAM16UCS(colour.sRGB_to_XYZ(rgb))
+
+
+def _token_rgb(label: str, hex_value: str) -> tuple[float, float, float]:
+    rgb = to_rgb(hex_value)
+    if rgb is None:
+        raise ValueError(f"the palette's {label!r} is not a colour: {hex_value!r}")
+    return rgb
 
 
 def build_palette_map(palette: dict[str, dict[str, str]]) -> dict[str, list[dict[str, Any]]]:
@@ -92,7 +100,7 @@ def build_palette_map(palette: dict[str, dict[str, str]]) -> dict[str, list[dict
     """
     return {
         mode: [
-            {"label": label, "hex": hex_value, "cam16": _cam16(to_rgb(hex_value))}
+            {"label": label, "hex": hex_value, "cam16": _cam16(_token_rgb(label, hex_value))}
             for label, hex_value in colours.items()
         ]
         for mode, colours in palette.items()
@@ -198,10 +206,10 @@ def _luminance(rgb: tuple[float, float, float]) -> float:
 
 def contrast(first: str, second: str) -> float | None:
     """The WCAG contrast ratio between two colours, or ``None`` if either is not one."""
-    rgbs = [to_rgb(value) for value in (first, second)]
-    if None in rgbs:
+    first_rgb, second_rgb = to_rgb(first), to_rgb(second)
+    if first_rgb is None or second_rgb is None:
         return None
-    lighter, darker = sorted((_luminance(rgb) for rgb in rgbs), reverse=True)
+    lighter, darker = sorted((_luminance(first_rgb), _luminance(second_rgb)), reverse=True)
     return (lighter + 0.05) / (darker + 0.05)
 
 

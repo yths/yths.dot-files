@@ -112,10 +112,11 @@ optional = [
 # Needed only to change this repository, not to run it. ./bootstrap.sh --dev installs them;
 # CONTRIBUTING.md has the command for a machine that already runs the desktop.
 development = [
-    # The pre-commit gate: ruff lints, pytest runs the tests. yths.backend-service's own
-    # development packages come from its ./install.sh, which ./bootstrap.sh --dev runs with
-    # --dev.
+    # The pre-commit gate: ruff lints, ty checks the types, pytest runs the tests.
+    # yths.backend-service's own development packages come from its ./install.sh, which
+    # ./bootstrap.sh --dev runs with --dev.
     "ruff",
+    "ty",
     "python-pytest",
     # tests/test_lock_pam.py exercises the lock screen's PAM stack by compiling a small client
     # against libpam and running it in a sandbox with a fake /etc/pam.d -- which is how the

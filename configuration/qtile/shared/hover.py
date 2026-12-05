@@ -25,7 +25,8 @@ class HoverExpand:
 
     def _refresh(self) -> None:
         """Re-render from the current state. Always called on the event loop."""
-        super().update(self._render())  # type: ignore[misc]
+        following: Any = super()
+        following.update(self._render())
 
     def _pointer_is_on_me(self) -> bool:
         """Whether the pointer is inside this cell, asked of the pointer itself.

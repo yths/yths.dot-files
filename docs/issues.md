@@ -75,10 +75,11 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       `palette.pkl` unlink in `install.py`, and the stand-in palette tokens completed in
       `config.py` and at install time. All can go once every machine has migrated.
 
-- [ ] Type hints are required and never checked
-    - (2026-12-05) ruff's `ANN` rules demand annotations, and no type checker runs, so the
-      `# type: ignore` comments in the tree answer to nothing. Add one to the gate or drop the
-      comments.
+- [ ] The tests are not type-checked
+    - (2026-12-05) `ty` runs on everything but `tests/`, which `pyproject.toml` excludes:
+      about a hundred findings, nearly all a `Mock` or a `SimpleNamespace` passed where a
+      bar, a window or a redis client is annotated. Checking them means typed fakes, or
+      protocols in the code under test.
 
 - [ ] The bar's widgets repeat three arguments each
     - (2026-12-05) every widget in `config.py` is passed `symbols=SYMBOLS`, `r=r` and

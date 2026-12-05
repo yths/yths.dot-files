@@ -21,7 +21,9 @@ import shutil
 import sys
 import threading
 import time
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 try:
@@ -88,8 +90,8 @@ def safe_join(base: str, *parts: str) -> str | None:
 class PreviewHandler(BaseHTTPRequestHandler):
     server_version = "WebGreeterPreview/1.0"
 
-    def log_message(self, fmt: str, *args: object) -> None:
-        sys.stderr.write(f"[http] {self.address_string()} - {fmt % args}\n")
+    def log_message(self, format: str, *args: Any) -> None:
+        sys.stderr.write(f"[http] {self.address_string()} - {format % args}\n")
 
     def _send_bytes(
         self,
@@ -276,7 +278,7 @@ def snapshot() -> dict:
     return snap
 
 
-def regenerate_now() -> dict:
+def regenerate_now() -> tuple[bool, str | None]:
     try:
         with open(GLOBAL_CONFIG) as fh:
             configuration = json.load(fh)
@@ -293,7 +295,7 @@ THEME_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 CLONE_FILES = ("index.html", "index_blank.html", "style.css", "theme.json", "index.yml")
 
 
-def clone_theme(source: str, name: str) -> dict:
+def clone_theme(source: str, name: str) -> tuple[bool, dict[str, Any]]:
     if not source or source not in list_themes():
         return False, {"ok": False, "error": "source theme not found"}
     if not name or not THEME_NAME_RE.match(name):
@@ -319,7 +321,9 @@ def clone_theme(source: str, name: str) -> dict:
     return True, {"ok": True, "name": name}
 
 
-def watcher_loop(broadcast_threadsafe: object, interval: float = 0.25) -> None:
+def watcher_loop(
+    broadcast_threadsafe: Callable[[dict[str, Any]], None], interval: float = 0.25
+) -> None:
     prev = snapshot()
     while True:
         time.sleep(interval)
@@ -345,10 +349,10 @@ def watcher_loop(broadcast_threadsafe: object, interval: float = 0.25) -> None:
 
 class WSHub:
     def __init__(self) -> None:
-        self.clients = set()
-        self.loop = None
+        self.clients: set[Any] = set()
+        self.loop: asyncio.AbstractEventLoop | None = None
 
-    async def handler(self, ws: object) -> None:
+    async def handler(self, ws: Any) -> None:
         self.clients.add(ws)
         try:
             async for _ in ws:

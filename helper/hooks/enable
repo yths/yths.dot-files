@@ -39,4 +39,4 @@ if [ "$configured" != "helper/hooks" ]; then
     exit 1
 fi
 
-printf 'gates enabled: ruff, the quick tests and gendocs on every commit, every test on a push\n'
+printf 'gates enabled: ruff, ty, the quick tests and gendocs on every commit, every test on a push\n'

@@ -5,8 +5,8 @@ checks.
 
 ## Setup
 
-The development packages are the `development` group in [setup.toml](setup.toml): `ruff`
-and `python-pytest` for the gate, and `base-devel` and `bubblewrap` for the lock screen's PAM
+The development packages are the `development` group in [setup.toml](setup.toml): `ruff`,
+`ty` and `python-pytest` for the gate, and `base-devel` and `bubblewrap` for the lock screen's PAM
 test. A plain `./bootstrap.sh` leaves them out and says so. `--dev` also passes `--dev` to
 the backend service's installer, which installs that repository's own development packages
 and arms its gate.
@@ -32,10 +32,11 @@ this for you; a clone made only to edit needs the command.
 
 ## The Gate
 
-Three checks run on every commit and refuse it if any fails:
+Four checks run on every commit and refuse it if any fails:
 
 ```bash
-ruff check .                              # lint and type-annotation enforcement
+ruff check .                              # lint, and that every function is annotated
+ty check                                  # that the annotations hold
 pytest -m 'not slow and not network'      # the pure logic; see tests/README.md
 python helper/gendocs.py                  # regenerate the marker blocks in the docs
 python helper/gendocs.py --check          # ...or just fail if they are stale
@@ -60,8 +61,13 @@ desktop, so the moment worth catching a broken tree is before the commit, on the
 not minutes later in a hosted runner. It also keeps the checks runnable with nothing but a
 clone and `ruff`.
 
-Lint configuration lives in `pyproject.toml`, which holds tool configuration and nothing
-else. Prefer fixing a finding to suppressing it; where a rule genuinely cannot be satisfied,
+`ty` checks everything but `tests/`, where a `Mock` or a `SimpleNamespace` stands in for a
+bar, a window or a client and nearly every finding would be that. Where qtile types
+something as optional that is set by the time the code runs, say so with a `cast`; an `Any`
+is for the boundaries where the type really is unknown — JSON, and a mixin's next class.
+
+Lint and type-check configuration lives in `pyproject.toml`, which holds tool configuration
+and nothing else. Prefer fixing a finding to suppressing it; where a rule genuinely cannot be satisfied,
 add a per-file entry under `[tool.ruff.lint.per-file-ignores]` with the reason, rather than
 an inline `# noqa`.
 

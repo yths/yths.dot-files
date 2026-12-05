@@ -216,7 +216,8 @@ GLYPH_ASSETS = (
 
 def _rgb(hex_colour: str) -> tuple[float, float, float]:
     """``#rrggbb`` to the 0..1 triple cairo wants."""
-    return tuple(int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    red, green, blue = (int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    return red, green, blue
 
 
 def render_configuration(
@@ -236,7 +237,7 @@ def render_configuration(
     ini_path = inis[0]
 
     plymouth_configuration = configparser.ConfigParser(interpolation=None)
-    plymouth_configuration.optionxform = str
+    plymouth_configuration.optionxform = lambda optionstr: optionstr  # keys keep their case
     plymouth_configuration.read(ini_path)
 
     settings = plymouth_configuration["script"]

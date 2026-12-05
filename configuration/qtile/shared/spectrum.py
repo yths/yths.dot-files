@@ -25,11 +25,11 @@ BLOCK_STEPS = 8
 
 #: Used when no ramp is passed in. Taken from the vocabulary rather than restated, so there
 #: is one ASCII ladder rather than two that can drift apart.
-DEFAULT_RAMP = vocabulary.SYMBOLS["meter.ramp"]
+DEFAULT_RAMP: Sequence[str] = vocabulary.SYMBOLS["meter.ramp"]
 
 #: Drawn for a bar with no signal. A space, not ``▁``, so silence reads as empty -- and in
 #: the vocabulary rather than here, so a theme that wants a visible floor can set one.
-SILENCE = vocabulary.SYMBOLS["meter.silence"]
+SILENCE = str(vocabulary.SYMBOLS["meter.silence"])
 
 #: Only the lowest eighth of the FFT is summed into the bars. Above that is mostly
 #: inaudible content that flattens the visible range of everything below it.

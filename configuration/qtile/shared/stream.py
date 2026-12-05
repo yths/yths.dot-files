@@ -28,7 +28,7 @@ STREAM_ERRORS = (
 def _read_one(r: redis.Redis, stream: str) -> dict[str, Any] | None:
     """The newest ``measurement`` object from exactly ``stream``, or ``None``."""
     try:
-        entries = r.xrevrange(stream, count=1)
+        entries: Any = r.xrevrange(stream, count=1)
         _entry_id, fields = entries[-1]
         measurement = json.loads(fields[b"measurement"].decode("utf-8"))
     except STREAM_ERRORS:
@@ -65,7 +65,7 @@ def read_latest(
     if r is None:
         return None
     try:
-        entries = r.xrevrange(stream, count=scan)
+        entries: Any = r.xrevrange(stream, count=scan)
     except redis.exceptions.RedisError:
         return None
     for _entry_id, fields in entries:

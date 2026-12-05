@@ -694,8 +694,9 @@ def capture_lock() -> None:
         )
         stage.processes.append(dialog)
         time.sleep(2)
-        dialog.stdin.write(b"staged")  # what a person would have typed; it goes nowhere
-        dialog.stdin.flush()
+        if dialog.stdin is not None:
+            dialog.stdin.write(b"staged")  # what a person would have typed; it goes nowhere
+            dialog.stdin.flush()
         time.sleep(1.5)
         stage.shoot("lock", size=(1280, 720))
     finally:

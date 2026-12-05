@@ -22,7 +22,7 @@ with open(REAL, encoding="utf-8") as handle:
 with open(os.path.expanduser("~/.config/config.json"), encoding="utf-8") as handle:
     monitors = json.load(handle)["monitors"]
 
-fake_screens = screens  # noqa: F821 -- defined by the configuration executed above
+fake_screens = globals()["screens"]  # defined by the configuration executed above
 offset = 0
 for screen, name in zip(
     fake_screens, sorted(monitors, key=lambda name: monitors[name]["is_primary"], reverse=True),
