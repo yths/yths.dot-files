@@ -26,6 +26,7 @@ Each module's docstring says what it is for and why it exists; this is the first
 - **launcher** — The rofi command line that opens the launcher on the focused screen, inside its outline.
 - **measure** — Reading the values of a measurement: a number that may not be one, and a level on a ramp.
 - **monitors** — Detect connected monitors, and keep ``~/.config/config.json`` in step with them.
+- **screens** — Which group each monitor shows.
 - **screenshot** — The command line behind the screenshot keys: capture, save, copy, and say where it went.
 - **session** — Start guarded session programs for both LightDM and startx logins.
 - **spectrum** — Shared FFT-to-block-glyph rendering for the audio level meter.

@@ -103,6 +103,7 @@ import shared.hover_bar
 import shared.idle_guard
 import shared.launcher
 import shared.monitors
+import shared.screens
 import shared.screenshot
 import shared.session
 import shared.task_list
@@ -419,6 +420,9 @@ groups += [
 #: difference between a flicker and a stutter.
 SCREEN_SETTLE_SECONDS = 1.0
 
+#: How many times a reload for new monitors is tried before it is left to a restart.
+SCREEN_RELOAD_ATTEMPTS = 5
+
 
 class _ScreenChange:
     """Whether a reload is already scheduled.
@@ -465,7 +469,15 @@ def apply_screen_change() -> None:
         ]
     )
     logger.warning("Monitor layout changed; reloading the configuration.")
-    qtile.reload_config()
+    shared.screens.reload(
+        qtile,
+        # Read once the reload has run this file again, in the same namespace: by then the
+        # names are the new configuration's.
+        lambda: (len(configuration["monitors"]), len(subscript_characters)),
+        [screen.group.name for screen in qtile.screens],
+        attempts=SCREEN_RELOAD_ATTEMPTS,
+        delay=SCREEN_SETTLE_SECONDS,
+    )
 
 
 @hook.subscribe.startup
@@ -533,13 +545,12 @@ def run_idle_guard() -> None:
 
 @hook.subscribe.startup_complete
 def send_to_screens() -> None:
-    for m, _ in enumerate(configuration["monitors"]):
-        for i in range(
-            1 + m * len(subscript_characters),
-            len(subscript_characters) + m * len(subscript_characters) + 1,
-        ):
-            qtile.groups_map[str(i)].toscreen(m)
-        qtile.groups_map[str(1 + m * len(subscript_characters))].toscreen(m)
+    """Start every monitor on the first of its own groups.
+
+    Only the monitors that are lit: the dock's are recorded from the session before and come
+    up seconds after qtile does, and the reload that follows places their groups.
+    """
+    shared.screens.reset_groups(qtile, len(configuration["monitors"]), len(subscript_characters))
 
 
 group_chords: list[Key | KeyChord] = []
