@@ -1,10 +1,8 @@
-# eridu: monitor layout and keyboard, sourced by ~/.xinitrc on this host only.
+# eridu: monitor layout, sourced by ~/.xinitrc on this host only.
 #
-# The keyboard is German on the panel's own keys and US international on the Keychron Q1 HE,
-# which is the one being typed on whenever it is connected over bluetooth. X can give that
-# keyboard its own layout: ../xorg.conf.d/30-keychron-q1-he.conf, once it is installed.
-# Until it is, the watcher described below switches the layout of every keyboard as that one
-# comes and goes.
+# Nothing here sets a keyboard layout. The panel's keys are German by localectl, and the
+# Keychron Q1 HE is US international by ../xorg.conf.d/30-keychron-q1-he.conf, which has to
+# be installed once on a new system.
 #
 # Docked, eridu drives a Samsung U28D590 and a Samsung S27B550 through a DockCase MST hub.
 # Two things about that link need working around.
@@ -32,8 +30,8 @@
 # -- it brings the monitors up one at a time, watching each for the drop and applying the
 # layout again when it comes; started together they take more rounds of that. Then it
 # loads their colour profiles, which a session start is too early for. Three rounds that
-# fail in a row end that: the hub then wants replugging, not more attempts. The watcher
-# stays for the keyboard. Undocked it costs a glance at sysfs every two seconds.
+# fail in a row end that, and the watcher with it: the hub then wants replugging, not more
+# attempts. Undocked it costs a glance at sysfs every two seconds.
 #
 # The layout, left to right: S27B550, U28D590, the panel. The U28D590 is the primary
 # monitor while it is docked, and the panel is again ten seconds after the dock has gone.
@@ -102,29 +100,6 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
 
     asleep() {
         xset q | grep -Eq 'Monitor is (Off|in Standby|in Suspend)'
-    }
-
-    # Set the layout for the keyboards there are: the Keychron's while the kernel lists it
-    # by its bluetooth address, the panel's otherwise. Not where X has been told to give the
-    # Keychron its own layout: setting one here would set it for the panel's keys as well.
-    keyboard() {
-        [ ! -e /etc/X11/xorg.conf.d/30-keychron-q1-he.conf ] || return 0
-        if grep -qi '^U: Uniq=fa:73:88:82:b9:9b$' /proc/bus/input/devices; then
-            wanted="-layout us -variant altgr-intl"
-        else
-            wanted="-layout de"
-        fi
-        if [ "$wanted" != "$keys" ]; then
-            keys=$wanted
-            repeat=2
-        fi
-        # Twice, a tick apart: X gives a keyboard that has just appeared its default layout,
-        # and it appears there a moment after the kernel lists it.
-        if [ "$repeat" -gt 0 ]; then
-            # shellcheck disable=SC2086  # $wanted is a list of arguments
-            setxkbmap $wanted
-            repeat=$((repeat - 1))
-        fi
     }
 
     # Apply $layout until the $expected outputs in it have stayed on for $1 seconds, or four
@@ -224,10 +199,6 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
         return 0
     }
 
-    keys=""
-    repeat=0
-    keyboard
-
     failures=0
     suspect=0
     absent=0
@@ -240,8 +211,7 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
     while :; do
         sleep 2
         xset q > /dev/null || exit 0  # the session has ended
-        keyboard
-        [ "$failures" -lt 3 ] || continue  # the dock is given up on; the keyboard is not
+        [ "$failures" -lt 3 ] || exit 0  # the dock is given up on
         ! asleep || continue
 
         connected=$(connectors connected)

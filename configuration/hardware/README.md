@@ -7,17 +7,15 @@ configuration beside it, which *is* meant to be portable.
 
 ## `hosts/`
 
-One shell fragment per machine, named for its hostname: the monitor layout (`xrandr`) and
-the keyboard (`setxkbmap`). `~/.xinitrc` sources `hosts/$HOSTNAME.sh` before anything else
-starts, and a machine without one keeps X's own defaults. Add a file for your machine, or
-none.
+One shell fragment per machine, named for its hostname: the monitor layout (`xrandr`) and,
+where `localectl` has not been given one, the keyboard (`setxkbmap`). `~/.xinitrc` sources
+`hosts/$HOSTNAME.sh` before anything else starts, and a machine without one keeps X's own
+defaults. Add a file for your machine, or none.
 
 A fragment is usually three lines. `eridu.sh` is not: its dock's link is too narrow for
 the two monitors' own modes and resets when they wake, so it defines modes that fit and
-leaves a watcher running for the session that brings the monitors back. The same watcher
-switches the keyboard layout while that machine's bluetooth keyboard is connected, unless
-`xorg.conf.d/30-keychron-q1-he.conf` is installed and X does that itself. The
-file explains all three, and can be run by hand: `sh configuration/hardware/hosts/eridu.sh`.
+leaves a watcher running for the session that brings the monitors back. The file explains
+both, and can be run by hand: `sh configuration/hardware/hosts/eridu.sh`.
 
 ## `xorg.conf.d/`
 

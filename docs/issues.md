@@ -48,13 +48,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       from the Modern themes — with this repository's colour customisations switched off,
       or they end up in the export — would remove the workaround and the vintage mismatch.
 
-- [ ] Install the Keychron's own layout on eridu, then drop the polling
-    - (2026-12-05) `configuration/hardware/xorg.conf.d/30-keychron-q1-he.conf` gives the
-      keyboard its layout through X, and `hosts/eridu.sh` stops switching layouts once the
-      file is in `/etc/X11/xorg.conf.d/`. Not yet installed or tried: it needs root and a
-      new X session. When it has been seen to work, delete `keyboard()` and its two calls
-      from `eridu.sh`.
-
 - [ ] Three machines still name their colour profiles by output
     - (2026-12-05) `configuration/hardware/icc/displays.json` finds a profile by the
       monitor's own name, and eridu's three displays are recorded that way. assur, nippur and
