@@ -343,14 +343,16 @@ keys = [
         [mod], "Escape", open_launcher("power", POWER_MENU),
         desc="Power menu: lock, suspend, log out, reboot, shut down",
     ),
+    # With mod: a bare F1 is help and a bare F2 is rename in most applications, and a key
+    # the window manager takes never reaches them.
     Key(
-        [],
+        [mod],
         "F1",
         lazy.group["kitty"].dropdown_toggle("vim"),
         desc="Toggle vim scratchpad",
     ),
     Key(
-        [],
+        [mod],
         "F2",
         lazy.group["kitty"].dropdown_toggle("pulsemixer"),
         desc="Toggle pulsemixer scratchpad",
@@ -835,15 +837,8 @@ screens = [
                     urgent_border=configuration["palette"][theme]["highlight"],
                 ),
                 gap(monitor),
-                widget.Prompt(fontsize=font_units(monitor)),
                 task_list_for_monitor(monitor),
                 widget.Chord(
-                    chords_colors={
-                        "launch": (
-                            configuration["palette"][theme]["highlight"],
-                            configuration["palette"][theme]["background"],
-                        ),
-                    },
                     name_transform=lambda name: name.upper(),
                     fontsize=font_units(monitor),
                 ),
@@ -923,7 +918,6 @@ screens = [
                     format="%Y-%m-%d %a %H:%M:%S",
                     fontsize=font_units(monitor),
                 ),
-                widget.Chord(fontsize=font_units(monitor)),
                 widgets.service_state.WidgetServiceState(
                     symbols=SYMBOLS,
                     service="backend.service",

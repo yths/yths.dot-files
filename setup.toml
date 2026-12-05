@@ -107,7 +107,8 @@ optional = [
     "btop",         # the system monitor, themed from the palette
     "starship",
     "rate-mirrors-bin",  # ranks the mirrors for the `yay-update-all` alias in ~/.bashrc
-    "vim",
+    "vim",         # the editor in the scratchpad on mod+F1
+    "pulsemixer",  # the mixer in the scratchpad on mod+F2
     "nordvpn-bin",
     "visual-studio-code-bin",
 ]

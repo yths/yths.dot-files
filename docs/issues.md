@@ -30,17 +30,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       halfway is tried again, so the desktop survives it. The cause is still unknown: outputs
       X kept lit after their monitor had gone fit what was seen, and that is not proof.
 
-- [ ] `F2` opens a mixer nothing installs
-    - (2026-12-05) `config.py` binds `F2` to a scratchpad running `pulsemixer`. No group of
-      `setup.toml` has it, and eridu does not either, so the key opens a terminal that
-      closes. Add it to `optional`, or drop the key and the scratchpad.
-
-- [ ] The bar draws three cells that cannot show anything
-    - (2026-12-05) `widget.Prompt` waits for `lazy.spawncmd()`, which no key calls since the
-      launcher became rofi. `chords_colors` has an entry for a chord named `launch`, and no
-      chord is. A second `widget.Chord` further along the same bar draws an active chord's
-      name twice. `docs/palette-reference.md` lists the colours of the first two as in use.
-
 - [ ] A chord names the wrong monitor
     - (2026-12-05) the descriptions and chord names in `config.py` number the monitors in
       the order `config.json` records them; the screens they act on are in qtile's order,

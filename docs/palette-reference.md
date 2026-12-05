@@ -142,7 +142,6 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | qtile | `configuration/qtile/config.py` | `shared.task_list.AdaptiveTaskBar(background=)` | direct | `configuration/qtile/config.py` |
 | qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(markup_focused=)` | direct | `configuration/qtile/config.py` |
 | qtile | `configuration/qtile/config.py` | `shared.task_list.SecondaryTaskBar(background=)` | direct | `configuration/qtile/config.py` |
-| qtile | `configuration/qtile/config.py` | `widget.Chord(chords_colors=)` | direct | `configuration/qtile/config.py` |
 | rofi | `~/.config/rofi/theme_config.rasi` | `COLOR0` | direct | `helper/patch_rofi.py` |
 | tmux | `~/.config/tmux/tmux.conf` | `color0` | direct | `helper/patch_tmux.py` |
 | web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--background` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
@@ -280,7 +279,6 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | qtile | `configuration/qtile/config.py` | `layout.Floating(border_focus=)` | direct | `configuration/qtile/config.py` |
 | qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(border=)` | direct | `configuration/qtile/config.py` |
 | qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(markup_urgent=)` | direct | `configuration/qtile/config.py` |
-| qtile | `configuration/qtile/config.py` | `widget.Chord(chords_colors=)` | direct | `configuration/qtile/config.py` |
 | qtile | `configuration/qtile/config.py` | `widget.GroupBox(this_current_screen_border=)` | direct | `configuration/qtile/config.py` |
 | qtile | `configuration/qtile/config.py` | `widget.GroupBox(urgent_border=)` | direct | `configuration/qtile/config.py` |
 | qtile | `configuration/qtile/config.py` | `widgets.bluetooth.WidgetBluetooth(highlight_color=)` | direct | `configuration/qtile/config.py` |
@@ -470,8 +468,6 @@ The same records, keyed by the file each value lands in.
 | `shared.task_list.CentredTaskList(unfocused_border=)` | `palette.surface` | direct |
 | `shared.task_list.CentredTaskList(urgent_border=)` | `palette.surface` | direct |
 | `shared.task_list.SecondaryTaskBar(background=)` | `palette.background` | direct |
-| `widget.Chord(chords_colors=)` | `palette.background` | direct |
-| `widget.Chord(chords_colors=)` | `palette.highlight` | direct |
 | `widget.GroupBox(active=)` | `palette.foreground` | direct |
 | `widget.GroupBox(inactive=)` | `palette.neutral` | direct |
 | `widget.GroupBox(this_current_screen_border=)` | `palette.highlight` | direct |

@@ -64,8 +64,8 @@ the parser cannot read from the files are summarised from curated knowledge inst
 | `Super + Shift + p` | `take_screenshot('screen')` | Screenshot the focused screen: saved, copied to the clipboard |
 | `Super + Ctrl + p` | `take_screenshot('window')` | Screenshot the focused window: saved, copied to the clipboard |
 | `Super + Escape` | `open_launcher('power', POWER_MENU)` | Power menu: lock, suspend, log out, reboot, shut down |
-| `F1` | `lazy.group['kitty'].dropdown_toggle('vim')` | Toggle vim scratchpad |
-| `F2` | `lazy.group['kitty'].dropdown_toggle('pulsemixer')` | Toggle pulsemixer scratchpad |
+| `Super + F1` | `lazy.group['kitty'].dropdown_toggle('vim')` | Toggle vim scratchpad |
+| `Super + F2` | `lazy.group['kitty'].dropdown_toggle('pulsemixer')` | Toggle pulsemixer scratchpad |
 | `Super + s` | `chord → Switch focus to screen` | Switch focus to screen using subscript characters |
 | `Super + f` | `chord → Switch to group` | Switch to group using subscript characters |
 | `Super + d` | `chord → Move to group` | Move to group using subscript characters |
