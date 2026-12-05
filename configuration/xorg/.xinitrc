@@ -43,8 +43,8 @@ if [ -f "$DOTFILES_ROOT/configuration/hardware/hosts/$host.sh" ]; then
 fi
 
 # Apply display colour profiles. helper/apply_icc.py reads
-# configuration/hardware/icc/displays.json, matches each connected output against this
-# machine's entry, and hands the profile to dispwin. It exits 0 in every failure case --
+# configuration/hardware/icc/displays.json, finds each connected monitor's profile there,
+# and hands it to dispwin. It exits 0 in every failure case --
 # no displaycal installed, no entry for this host, a missing profile, or
 # ~/.config/icc/disabled present -- so an uncalibrated display never blocks the session.
 if [ -f "$DOTFILES_ROOT/helper/apply_icc.py" ]; then

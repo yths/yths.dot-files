@@ -344,14 +344,17 @@ the generated profile, naming the display it belongs to:
 python helper/apply_icc.py --import-profile ~/.local/share/icc/<profile>.icc --display HDMI-1
 ```
 
-That copies it into `configuration/hardware/icc/` under a canonical name and records the
-mapping for this machine in `configuration/hardware/icc/displays.json`. Commit both: the
+That copies it into `configuration/hardware/icc/` under a canonical name and records in
+`configuration/hardware/icc/displays.json` which monitor it belongs to, by the name the
+monitor gives in its EDID, so the profile follows that monitor to any machine and any
+output. Commit both: the
 profile keeps a stable filename, so recalibrating the same panel later overwrites it and git
 carries the history rather than the directory accumulating `_v2`, `_v3` files.
 
-`--display` takes the xrandr output name (`HDMI-1`, `eDP-1`) — `python helper/apply_icc.py
---list` shows what is connected and which profile each display resolves to. A display index
-works too, if the output name is not stable on that machine.
+`--display` takes the xrandr output name (`HDMI-1`, `eDP-1`) or a display index — `python
+helper/apply_icc.py --list` shows what is connected, what each monitor is called and which
+profile it resolves to. A display that gives no name is recorded for this machine, under
+the output or index named.
 
 Re-run `python install.py` to link the new profile into `~/.config/icc/`. From then on
 `~/.xinitrc` applies it at every session start.

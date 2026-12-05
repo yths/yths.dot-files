@@ -1,19 +1,19 @@
 {
-    "assur": {
-        "HDMI-1": "u28d590",
-        "HDMI-0": "s27b550"
+    "monitors": {
+        "U28D590": "u28d590",
+        "S27B550": "s27b550",
+        "LGD0521": "lenovo"
     },
-    "nippur": {
-        "1": "hp"
-    },
-    "shuruppak": {
-        "1": "lenovo"
-    },
-    "eridu": {
-        "eDP-1": "lenovo",
-        "DP-1-5": "s27b550",
-        "DP-1-6": "u28d590",
-        "DP-2-5": "s27b550",
-        "DP-2-6": "u28d590"
+    "hosts": {
+        "assur": {
+            "HDMI-1": "u28d590",
+            "HDMI-0": "s27b550"
+        },
+        "nippur": {
+            "1": "hp"
+        },
+        "shuruppak": {
+            "1": "lenovo"
+        }
     }
 }

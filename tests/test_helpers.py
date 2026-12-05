@@ -3,7 +3,6 @@
 import json
 import os
 import pathlib
-import platform
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -88,16 +87,57 @@ def test_a_directory_contributing_one_file_is_still_named(tmp_path: Path) -> Non
 
 # Every one of these is an ordinary state, not an error: the desktop installs and runs
 # uncalibrated, and apply_icc exits 0 in all of them so a session never fails to start.
-def test_no_profiles_for_this_host_is_a_reason_to_skip() -> None:
-    assert "no display profiles configured" in apply_icc.skip_reason({}, [("1", "HDMI-1")])
+def test_no_profile_for_any_display_is_a_reason_to_skip() -> None:
+    assert "no display profiles configured" in apply_icc.skip_reason([], [("1", "HDMI-1")])
 
 
 def test_no_displays_is_a_reason_to_skip() -> None:
-    assert apply_icc.skip_reason({"HDMI-1": "u28d590"}, []) == "dispwin reported no displays"
+    assert apply_icc.skip_reason([], []) == "dispwin reported no displays"
 
 
-def test_a_configured_host_with_displays_goes_ahead() -> None:
-    assert apply_icc.skip_reason({"HDMI-1": "u28d590"}, [("1", "HDMI-1")]) == ""
+def test_a_display_with_a_profile_goes_ahead() -> None:
+    assert apply_icc.skip_reason([("1", "u28d590")], [("1", "HDMI-1")]) == ""
+
+
+def _edid(name: bytes | None, maker: int = 0x4C2D, product: bytes = b"\x80\x0b") -> bytes:
+    """A 128-byte EDID from maker ``SAM`` by default, with or without a name descriptor."""
+    edid = bytearray(128)
+    edid[8:10] = maker.to_bytes(2, "big")
+    edid[10:12] = product
+    if name is not None:
+        edid[72:90] = b"\0\0\0\xfc\0" + name.ljust(13, b" ")
+    return bytes(edid)
+
+
+def test_a_monitor_is_known_by_the_name_in_its_edid() -> None:
+    assert apply_icc.edid_identity(_edid(b"U28D590\n")) == "U28D590"
+    # A laptop panel carries no name: its maker's three letters and its product code.
+    assert apply_icc.edid_identity(_edid(None, maker=0x30E4, product=b"\x21\x05")) == "LGD0521"
+    assert apply_icc.edid_identity(b"") == ""
+
+
+# eridu's dock numbers its outputs anew whenever it resets, so two monitors needed four
+# entries, and the next number it picked would have had none.
+def test_a_profile_follows_its_monitor_to_whichever_output_it_is_on() -> None:
+    listing = "\n".join([
+        "Screen 0: minimum 320 x 200, current 6400 x 1440, maximum 16384 x 16384",
+        "DP-3-9 connected primary 2560x1440+1920+0 (normal left inverted) 607mm x 345mm",
+        "\tEDID: ",
+        *(f"\t\t{_edid(b'U28D590\n').hex()[start : start + 32]}" for start in range(0, 256, 32)),
+        "\tmax bpc: 12 ",
+        "HDMI-2 disconnected (normal left inverted right x axis y axis)",
+    ])
+    identities = apply_icc.parse_identities(listing)
+    assert identities == {"DP-3-9": "U28D590"}
+    mapping = {"monitors": {"U28D590": "u28d590"}, "hosts": {}}
+    assert apply_icc.resolve(mapping, "anywhere", [("1", "DP-3-9")], identities) == [("1", "u28d590")]
+
+
+def test_a_display_without_a_recorded_name_falls_back_to_the_hosts_entry() -> None:
+    mapping = {"monitors": {"U28D590": "u28d590"}, "hosts": {"nippur": {"1": "hp", "HDMI-1": "x"}}}
+    displays = [("1", "eDP-1"), ("2", "HDMI-1"), ("3", "DP-1")]
+    assert apply_icc.resolve(mapping, "nippur", displays, {}) == [("1", "hp"), ("2", "x")]
+    assert apply_icc.resolve(mapping, "elsewhere", displays, {}) == []
 
 
 @pytest.mark.parametrize(
@@ -125,7 +165,10 @@ def test_profiles_are_installed_not_only_loaded(
     monkeypatch.setattr(apply_icc.subprocess, "run", record)
     monkeypatch.setattr(apply_icc.shutil, "which", lambda _name: "/usr/bin/dispwin")
     monkeypatch.setattr(apply_icc, "detect_displays", lambda: [("1", "HDMI-1")])
-    monkeypatch.setattr(apply_icc, "read_displays", lambda: {platform.node(): {"HDMI-1": "p"}})
+    monkeypatch.setattr(apply_icc, "detect_identities", lambda: {"HDMI-1": "SOME-MONITOR"})
+    monkeypatch.setattr(
+        apply_icc, "read_displays", lambda: {"monitors": {"SOME-MONITOR": "p"}, "hosts": {}}
+    )
     profile = tmp_path / "p.icc"
     profile.write_bytes(b"")
     monkeypatch.setattr(apply_icc, "profile_path", lambda _name: str(profile))

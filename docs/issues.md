@@ -60,11 +60,12 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       `XkbLayout` and `XkbVariant` gives the device its own layout with nothing running.
       Untested here.
 
-- [ ] Colour profiles are keyed by hostname and output name
-    - (2026-12-05) `configuration/hardware/icc/displays.json` needs four entries for eridu's
-      two monitors because the dock renumbers its outputs. `eridu.sh` finds a monitor by the
-      model name in its EDID; `helper/apply_icc.py` doing the same makes the map model to
-      profile, with no hostnames in it.
+- [ ] Three machines still name their colour profiles by output
+    - (2026-12-05) `configuration/hardware/icc/displays.json` finds a profile by the
+      monitor's own name, and eridu's three displays are recorded that way. assur, nippur and
+      shuruppak remain under `hosts`, by output or index, because their monitors' names can
+      only be read on them: run `python helper/apply_icc.py --list` there, move each entry to
+      `monitors`, and delete `hosts` and the code that reads it once it is empty.
 
 - [ ] A change of monitors does not reach the session's DPI
     - (2026-12-05) `helper/patch_xorg.py` rewrites `~/.Xresources` when a monitor is plugged

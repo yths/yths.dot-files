@@ -28,9 +28,13 @@ Files are named `<panel>.icc` — lowercase, hyphen-separated, no version suffix
 stable so that recalibrating a panel overwrites the same path and git carries the history;
 a directory of `_v2`/`_v3` files cannot say which is current, which is what it used to be.
 
-`displays.json` maps hostname to `{display: profile}`. A key is an xrandr output name
-(preferred, survives a reordering) or a dispwin display index. Nothing here is required:
-a machine with no entry runs uncalibrated.
+`displays.json` says which profile a display gets. `monitors` maps a monitor's own name to
+its profile: the model name in its EDID (`U28D590`), or for a panel that carries none, its
+maker and product code (`LGD0521`). A profile found that way follows the monitor to any
+machine and any output. `hosts` is for a display that cannot be named so, as hostname to
+`{display: profile}`, where the display is an xrandr output name or a dispwin index.
+`--list` prints each connected display's name. Nothing here is required: a display with no
+entry runs uncalibrated.
 
 ```bash
 python helper/apply_icc.py --list          # what is connected, and what would apply
