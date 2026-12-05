@@ -69,6 +69,10 @@ configuration/rofi/theme_config.rasi
 # template, which stays tracked.
 configuration/rofi/config.rasi
 
+# The X server's DPI, written whole by helper/patch_xorg.py through the ~/.Xresources link:
+# the average over the monitors connected, so it differs per machine and per dock.
+configuration/xorg/.Xresources
+
 # The lock screen's colours, written whole by helper/patch_lock.py. lock.sh is the source and
 # stays tracked.
 configuration/lock/environment

@@ -2,17 +2,20 @@
 
 The two files that start and configure the X session: `.xinitrc`, which runs when X starts,
 and `.Xresources`, which holds the display DPI. `install.py` symlinks both into the home
-directory.
+directory; only `.xinitrc` is tracked.
 
 ## `.xinitrc`
 
 Runs at session start, in this order: merge X resources and keymaps, run whatever
-`/etc/X11/xinit/xinitrc.d/` provides, apply this machine's monitor layout and keyboard
-layout, load display colour profiles, set the blanking timeouts, and finally `qtile start`.
+`/etc/X11/xinit/xinitrc.d/` provides, source this machine's monitor and keyboard layout,
+load display colour profiles, start the polkit agent, and finally `qtile start`. The
+blanking timeouts and the screen locker are qtile's to start, so that a session begun from
+the login screen gets them too.
 
-Per-machine blocks are keyed on `$HOSTNAME`, because monitor arrangement and keyboard layout
-are the two things that genuinely differ between the machines this repository is installed
-on. Add a block for a new host; the rest of the file is shared.
+Monitor arrangement and keyboard layout are the two things that differ between the machines
+this repository is installed on. They live in
+[`../hardware/hosts/<hostname>.sh`](../hardware/README.md), which this file sources when
+there is one for the machine; the rest is shared.
 
 Colour profiles are loaded by `helper/apply_icc.py`, which exits 0 in every failure case, so
 an uncalibrated or misconfigured display can never stop a session from starting.
@@ -20,8 +23,9 @@ an uncalibrated or misconfigured display can never stop a session from starting.
 ## `.Xresources`
 
 One line, `Xft.dpi`, and it is generated rather than edited: `helper/patch_xorg.py` writes
-the average DPI across the detected monitors on every theme switch. Editing it by hand lasts
-until the next one.
+the average DPI across the detected monitors on every theme switch and whenever a monitor is
+plugged in or removed. Editing it by hand lasts until the next one. X reads it when the
+session starts.
 
 ## Correcting a Monitor That Lies About Its Size
 

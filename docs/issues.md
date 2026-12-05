@@ -66,13 +66,11 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       model name in its EDID; `helper/apply_icc.py` doing the same makes the map model to
       profile, with no hostnames in it.
 
-- [ ] `configuration/xorg/.Xresources` is generated and tracked
-    - (2026-12-05) `helper/patch_xorg.py` writes the average DPI of the connected monitors
-      into it, so it differs per machine and per dock state and dirties the tree. Every other
-      generated file is in `.gitignore`.
-    - (2026-12-05) X reads it at login only, so docking or undocking leaves the session on
-      the old DPI until `xrdb -merge ~/.Xresources`. The hotplug path in qtile's `config.py`
-      could run that.
+- [ ] A change of monitors does not reach the session's DPI
+    - (2026-12-05) `helper/patch_xorg.py` rewrites `~/.Xresources` when a monitor is plugged
+      in or removed, and X reads the file at login only, so the session stays on the old DPI
+      until `xrdb -merge ~/.Xresources`. The hotplug path in qtile's `config.py` could run
+      that once the patcher has finished.
 
 ## Code
 
@@ -100,11 +98,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
 
 ## Documentation
 
-- [ ] `configuration/xorg/README.md` describes an older `.xinitrc`
-    - (2026-12-05) it speaks of per-host blocks inside the file and of blanking timeouts set
-      there. The first are `configuration/hardware/hosts/<hostname>.sh` and the second are
-      in `shared/session.py`.
-
 - [ ] `configuration/qtile/shared/README.md` restates sixteen module docstrings by hand
     - (2026-12-05) the widget and helper lists are generated from docstrings by
       `helper/gendocs.py`; this one is written twice and maintained twice.
@@ -112,10 +105,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
 - [ ] `docs/palette-reference.md` records line numbers in `config.py`
     - (2026-12-05) any edit above a palette reference in `config.py` regenerates the block,
       so unrelated commits carry a diff of this file.
-
-- [ ] Examples that restate a file's content
-    - (2026-12-05) `configuration/hardware/README.md` shows `intel_backlight: 549` as
-      eridu's entry and `backlight.json` holds 950.
 
 ## Platform
 
