@@ -15,8 +15,19 @@ none.
 A fragment is usually three lines. `eridu.sh` is not: its dock's link is too narrow for
 the two monitors' own modes and resets when they wake, so it defines modes that fit and
 leaves a watcher running for the session that brings the monitors back. The same watcher
-switches the keyboard layout while that machine's bluetooth keyboard is connected. The
+switches the keyboard layout while that machine's bluetooth keyboard is connected, unless
+`xorg.conf.d/30-keychron-q1-he.conf` is installed and X does that itself. The
 file explains all three, and can be run by hand: `sh configuration/hardware/hosts/eridu.sh`.
+
+## `xorg.conf.d/`
+
+Fragments for `/etc/X11/xorg.conf.d/`, which X reads when it starts. Each says in its own
+header what it is for and how to install it; none is installed by `install.py`, since the
+directory is root's.
+
+`30-keychron-q1-he.conf` gives one bluetooth keyboard the US international layout while
+every other keyboard keeps the machine's. A layout that belongs to a keyboard goes here; one
+that belongs to a machine goes in `hosts/`, or better, in `localectl set-x11-keymap`.
 
 ## `icc/`
 

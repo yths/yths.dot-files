@@ -53,12 +53,12 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       `configuration/picom/`, while the only line that starts it, in `.xinitrc`, is commented
       out. Start it or remove the package, the link and the directory.
 
-- [ ] The keyboard layout on eridu follows one bluetooth address, polled
-    - (2026-12-05) `configuration/hardware/hosts/eridu.sh` looks for the Keychron's address
-      in `/proc/bus/input/devices` every two seconds and calls `setxkbmap`. An `InputClass`
-      section in `/etc/X11/xorg.conf.d/` that matches the keyboard by product name and sets
-      `XkbLayout` and `XkbVariant` gives the device its own layout with nothing running.
-      Untested here.
+- [ ] Install the Keychron's own layout on eridu, then drop the polling
+    - (2026-12-05) `configuration/hardware/xorg.conf.d/30-keychron-q1-he.conf` gives the
+      keyboard its layout through X, and `hosts/eridu.sh` stops switching layouts once the
+      file is in `/etc/X11/xorg.conf.d/`. Not yet installed or tried: it needs root and a
+      new X session. When it has been seen to work, delete `keyboard()` and its two calls
+      from `eridu.sh`.
 
 - [ ] Three machines still name their colour profiles by output
     - (2026-12-05) `configuration/hardware/icc/displays.json` finds a profile by the

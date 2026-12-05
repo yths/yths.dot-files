@@ -1,8 +1,10 @@
 # eridu: monitor layout and keyboard, sourced by ~/.xinitrc on this host only.
 #
 # The keyboard is German on the panel's own keys and US international on the Keychron Q1 HE,
-# which is the one being typed on whenever it is connected over bluetooth. The watcher
-# described below switches the layout as that keyboard comes and goes.
+# which is the one being typed on whenever it is connected over bluetooth. X can give that
+# keyboard its own layout: ../xorg.conf.d/30-keychron-q1-he.conf, once it is installed.
+# Until it is, the watcher described below switches the layout of every keyboard as that one
+# comes and goes.
 #
 # Docked, eridu drives a Samsung U28D590 and a Samsung S27B550 through a DockCase MST hub.
 # Two things about that link need working around.
@@ -103,8 +105,10 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
     }
 
     # Set the layout for the keyboards there are: the Keychron's while the kernel lists it
-    # by its bluetooth address, the panel's otherwise.
+    # by its bluetooth address, the panel's otherwise. Not where X has been told to give the
+    # Keychron its own layout: setting one here would set it for the panel's keys as well.
     keyboard() {
+        [ ! -e /etc/X11/xorg.conf.d/30-keychron-q1-he.conf ] || return 0
         if grep -qi '^U: Uniq=fa:73:88:82:b9:9b$' /proc/bus/input/devices; then
             wanted="-layout us -variant altgr-intl"
         else
