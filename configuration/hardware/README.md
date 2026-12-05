@@ -15,7 +15,8 @@ defaults. Add a file for your machine, or none.
 A fragment is usually three lines. `eridu.sh` is not: its dock's link is too narrow for
 the two monitors' own modes and resets when they wake, so it defines modes that fit and
 leaves a watcher running for the session that brings the monitors back. The file explains
-both, and can be run by hand: `sh configuration/hardware/hosts/eridu.sh`.
+both, and can be run by hand: `sh configuration/hardware/hosts/eridu.sh`. What the watcher
+tried, and what `xrandr` answered, is in the journal: `journalctl -t eridu-monitors`.
 
 ## `xorg.conf.d/`
 

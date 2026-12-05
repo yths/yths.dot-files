@@ -34,7 +34,14 @@
 # attempts. Undocked it costs a glance at sysfs every two seconds.
 #
 # The layout, left to right: S27B550, U28D590, the panel. The U28D590 is the primary
-# monitor while it is docked, and the panel is again ten seconds after the dock has gone.
+# monitor while it is docked. Ten seconds after the dock has gone the panel is again, and
+# the dock's outputs are turned off: X goes on showing a picture on an output whose monitor
+# has left, which keeps a third of the desktop where nobody can see it, and one of the
+# machine's three pipes on a connector that no longer exists.
+#
+# What the watcher does, and what xrandr answers when it refuses, goes to the journal --
+# the kernel and X say what happened to the link, and nothing else says what was tried:
+#     journalctl -t eridu-monitors
 #
 # Run it by hand to have the dock tried again after that, or after editing this file; it
 # takes over from a watcher that is still running:
@@ -44,7 +51,6 @@
 # naming the panel here first would have everything that follows the primary change twice.
 if ! xrandr --query | grep -q '^DP-[0-9]*-[0-9]* connected'; then
     xrandr --output eDP-1 --primary --auto
-    eridu_primary=eDP-1
 fi
 
 # ~/.xinitrc has set this by the time it sources the file; run by hand, $0 is the file.
@@ -62,6 +68,49 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
     # $$ is the shell that sourced this file; the subshell's own PID takes a detour.
     watcher=$(exec sh -c 'echo "$PPID"')
     echo "$watcher" >&9
+
+    note() {
+        logger -t eridu-monitors -- "$*"
+    }
+
+    # xrandr, for the calls that change something, with whatever it has to say noted.
+    randr() {
+        answer=$(xrandr "$@" 2>&1)
+        status=$?
+        [ -z "$answer" ] || note "xrandr $*: $answer"
+        return "$status"
+    }
+
+    # The dock outputs X shows a picture on: all of them, or with "disconnected" those
+    # whose monitor has gone. X never turns one of those off by itself.
+    shown_in_x() {
+        xrandr --current | awk -v state="${1:-}" '
+            /^DP-[0-9]+-[0-9]+ / && $2 ~ state && / [0-9]+x[0-9]+\+[0-9]+\+[0-9]+ / { print $1 }'
+    }
+
+    # Turn the given outputs off in X, in one request. One at a time, turning the first off
+    # moves the rest, and X refuses to move an output whose connector no longer exists:
+    # BadMatch, with the layout half applied.
+    turn_off() {
+        request=""
+        for output in "$@"; do
+            request="$request --output $output --off"
+        done
+        [ -n "$request" ] || return 0
+        note "turning off in X: $*"
+        # shellcheck disable=SC2086  # $request is a list of arguments
+        randr $request
+    }
+
+    # Whether the dock's own USB hub is on the fast bus. It shares the cable's four lanes
+    # with the display, so this says how many the display was left: 5000 here is two.
+    dock_usb() {
+        for device in /sys/bus/usb/devices/*; do
+            read -r vendor < "$device/idVendor" || continue
+            [ "$vendor" = 1d5c ] || continue
+            read -r speed < "$device/speed" && printf '%s ' "$speed"
+        done 2> /dev/null
+    }
 
     # The dock output a monitor is on, found by the name in its EDID (as hex) so that
     # swapping the cables at the dock changes nothing here.
@@ -109,9 +158,9 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
         attempt=1
         while :; do
             # A connector the hub has brought back has forgotten this, so every time.
-            [ -z "$narrow" ] || xrandr --output "$narrow" --set "max bpc" 6
+            [ -z "$narrow" ] || randr --output "$narrow" --set "max bpc" 6
             # shellcheck disable=SC2086  # $layout and $off are lists of arguments
-            xrandr $layout
+            randr $layout
             held=1
             ticks=0
             while [ "$ticks" -lt "$hold" ]; do
@@ -122,7 +171,12 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
                 fi
                 ticks=$((ticks + 1))
             done
-            [ "$held" = 0 ] || return 0
+            if [ "$held" = 1 ]; then
+                note "attempt $attempt: $expected lit for $1 s"
+                return 0
+            fi
+            note "attempt $attempt: the kernel has $(connectors enabled) of $expected lit" \
+                "after $((ticks / 4)) s; $(connectors connected) connected"
             [ "$attempt" -lt 4 ] || return 1
             attempt=$((attempt + 1))
 
@@ -134,7 +188,7 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
                 ticks=$((ticks + 1))
             done
             # shellcheck disable=SC2086
-            xrandr $off
+            randr $off
         done
     }
 
@@ -162,24 +216,28 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
             s27b550_mode="--mode 1920x1080R2"
         elif [ -n "$s27b550" ]; then
             # Alone on the link it has room for all its bits again.
-            xrandr --output "$s27b550" --set "max bpc" 12
+            randr --output "$s27b550" --set "max bpc" 12
         fi
         if [ -n "$u28d590" ]; then
-            primary=$u28d590
             u28d590_mode="$u28d590_mode --primary"
             layout="--output eDP-1 --auto"
         else
-            primary=eDP-1
             layout="--output eDP-1 --auto --primary"
         fi
+        note "bringing up U28D590 on ${u28d590:-nothing}, S27B550 on ${s27b550:-nothing};" \
+            "the kernel has $(connectors connected) connected and $(connectors enabled) lit," \
+            "X shows $(lit_in_x) lit; dock USB at $(dock_usb)"
 
         # Where X shows a picture the kernel is not sending, start from off in X as well, so
-        # that the two agree before anything is asked of either. Otherwise leave what is lit
-        # alone: applying the layout over it changes only what differs.
-        if [ "$(lit_in_x)" -gt "$(connectors enabled)" ]; then
-            for output in $u28d590 $s27b550; do
-                xrandr --output "$output" --off
-            done
+        # that the two agree before anything is asked of either: every output it shows, not
+        # only the two found above, because one left lit by a monitor that has not come back
+        # fails the layout for the one that has. Otherwise leave what is lit alone: applying
+        # the layout over it changes only what differs.
+        # shellcheck disable=SC2046  # a list of outputs
+        if [ "$(shown_in_x | wc -l)" -gt "$(connectors enabled)" ]; then
+            turn_off $(shown_in_x)
+        else
+            turn_off $(shown_in_x disconnected)
         fi
 
         off=""
@@ -202,10 +260,11 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
     failures=0
     suspect=0
     absent=0
-    primary=${eridu_primary:-}
+    note "watching; the kernel has $(connectors connected) dock connectors"
     # Whatever is lit at the start is lit in the layout and the modes X chose by itself.
     if [ "$(connectors connected)" -gt 0 ]; then
         bring_up || failures=1
+        note "brought up, $failures failed"
     fi
     known=$(connectors connected)
     while :; do
@@ -217,9 +276,14 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
         connected=$(connectors connected)
         # The dock has gone, not merely reset: its connectors are back within seconds of that.
         if [ "$connected" -gt 0 ]; then absent=0; else absent=$((absent + 1)); fi
-        if [ "$absent" -ge 5 ] && [ "$primary" != eDP-1 ]; then
-            xrandr --output eDP-1 --primary
-            primary=eDP-1
+        if [ "$absent" = 5 ]; then
+            # Asked of X, not remembered: the layout that named a primary may have failed.
+            # shellcheck disable=SC2046  # a list of outputs
+            turn_off $(shown_in_x disconnected)
+            if ! xrandr --current | grep -q '^eDP-1 connected primary'; then
+                note "the dock has gone; the panel is the primary monitor again"
+                randr --output eDP-1 --primary
+            fi
         fi
 
         wanted=0
@@ -239,6 +303,7 @@ eridu_root=${DOTFILES_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
             suspect=1
         else
             if bring_up; then failures=0; else failures=$((failures + 1)); fi
+            note "brought up, $failures failed in a row"
             suspect=0
             known=$(connectors connected)
             if [ "$failures" -ge 3 ] && command -v notify-send; then
