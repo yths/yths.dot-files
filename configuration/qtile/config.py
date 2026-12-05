@@ -681,6 +681,18 @@ wallpaper = configuration["wallpapers"].get(
 )
 
 
+def font_units(monitor: str, units: float = 1) -> int:
+    """``units`` font sizes on ``monitor``, in pixels: what every size in a bar derives from."""
+    return round(
+        configuration["monitors"][monitor]["scaling_factor"] * configuration["font"]["size"] * units
+    )
+
+
+def gap(monitor: str) -> widget.Spacer:
+    """The space between two cells of a bar: one font size."""
+    return widget.Spacer(length=font_units(monitor))
+
+
 def focus_border_size(monitor: str) -> int:
     """Outline thickness for one monitor, scaled like every other measurement here."""
     scaled = round(configuration["monitors"][monitor]["scaling_factor"] * FOCUS_BORDER_WIDTH)
@@ -750,8 +762,8 @@ def task_list_for_monitor(monitor: str) -> shared.task_list.CentredTaskList:
             + "' weight='bold'>{}</span>"
         ),
         foreground=configuration["palette"][theme]["foreground"],
-        fontsize=round(configuration["monitors"][monitor]["scaling_factor"] * configuration["font"]["size"]),
-        padding_x=round(configuration["monitors"][monitor]["scaling_factor"] * configuration["font"]["size"]),
+        fontsize=font_units(monitor),
+        padding_x=font_units(monitor),
     )
 
 
@@ -761,33 +773,17 @@ screens = [
             [
                 widget.TextBox(
                     f"{icons['monitor']}{subscript_characters[m]}",
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.broadcast.WidgetBroadcast(
                     symbols=SYMBOLS,
                     r=r,
                     highlight_color=configuration["palette"][theme]["highlight"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     update_interval=1,
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widget.GroupBox(
                     highlight_method="text",
                     # Outlined, not recoloured: the group on screen is already the one
@@ -795,10 +791,7 @@ screens = [
                     urgent_alert_method="border",
                     hide_unused=False,
                     markup=True,
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     visible_groups=list(
                         map(
                             str,
@@ -817,18 +810,8 @@ screens = [
                     ],
                     urgent_border=configuration["palette"][theme]["highlight"],
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
-                widget.Prompt(
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
+                widget.Prompt(fontsize=font_units(monitor)),
                 task_list_for_monitor(monitor),
                 widget.Chord(
                     chords_colors={
@@ -838,10 +821,7 @@ screens = [
                         ),
                     },
                     name_transform=lambda name: name.upper(),
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                 ),
                 # StatusNotifier, not Systray. The two are different protocols: Systray is
                 # XEmbed, where the application docks its own X window in the bar, and
@@ -854,22 +834,10 @@ screens = [
                 # this widget is a module-level singleton that every instance shares, so the
                 # tray is reachable from whichever monitor is in front of you.
                 widget.StatusNotifier(
-                    icon_size=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
-                    padding=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                        * 0.5
-                    ),
+                    icon_size=font_units(monitor),
+                    padding=font_units(monitor, 0.5),
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.claude_usage.WidgetClaudeUsage(
                     symbols=SYMBOLS,
                     strings=STRINGS,
@@ -877,165 +845,86 @@ screens = [
                     notification_color=configuration["palette"][theme]["notification"],
                     highlight_color=configuration["palette"][theme]["highlight"],
                     warning_color=configuration["palette"][theme]["warning"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     update_interval=5,
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.audio.WidgetAudio(
                     symbols=SYMBOLS,
                     r=r,
                     notification_color=configuration["palette"][theme]["notification"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     update_interval=0.1,
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.bluetooth.WidgetBluetooth(
                     symbols=SYMBOLS,
                     r=r,
                     devices=vocabulary.bluetooth_devices(configuration, SYMBOLS),
                     highlight_color=configuration["palette"][theme]["highlight"],
                     surface_color=configuration["palette"][theme]["surface"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     update_interval=1,
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.updates.WidgetUpdates(
                     symbols=SYMBOLS,
                     r=r,
                     notification_color=configuration["palette"][theme]["notification"],
                     highlight_color=configuration["palette"][theme]["highlight"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     update_interval=1,
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.backlight.WidgetBacklight(
                     symbols=SYMBOLS,
                     r=r,
                     target=BACKLIGHT_TARGET,
                     notification_color=configuration["palette"][theme]["notification"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     update_interval=1,
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.power_supply.WidgetPowerSupply(
                     symbols=SYMBOLS,
                     strings=STRINGS,
                     r=r,
                     highlight_color=configuration["palette"][theme]["highlight"],
                     surface_color=configuration["palette"][theme]["surface"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     update_interval=1,
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.location.WidgetLocation(
                     symbols=SYMBOLS,
                     r=r,
                     notification_color=configuration["palette"][theme]["notification"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     update_interval=1,
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.vpn.WidgetVPN(
                     symbols=SYMBOLS,
                     r=r,
                     notification_color=configuration["palette"][theme]["notification"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     update_interval=1,
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widget.Clock(
                     format="%Y-%m-%d %a %H:%M:%S",
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                 ),
-                widget.Chord(
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                widget.Chord(fontsize=font_units(monitor)),
                 widgets.service_state.WidgetServiceState(
                     symbols=SYMBOLS,
                     service="backend.service",
                     warning_color=configuration["palette"][theme]["warning"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     update_interval=1,
                 ),
             ],
-            size=round(
-                configuration["monitors"][monitor]["scaling_factor"]
-                * configuration["font"]["size"]
-                * 2.75
-            ),
+            size=font_units(monitor, 2.75),
             margin=[0, 0, 0, 0],
             background=configuration["palette"][theme]["background"],
             # North, east and west only: the south edge of the bar is interior to the
@@ -1046,19 +935,11 @@ screens = [
                 else 0
             ),
             border_color=FOCUS_BORDER_INACTIVE,
-            minimum_task_width=round(
-                configuration["monitors"][monitor]["scaling_factor"]
-                * configuration["font"]["size"]
-                * 18
-            ),
+            minimum_task_width=font_units(monitor, 18),
         ),
         bottom=shared.task_list.SecondaryTaskBar(
             [task_list_for_monitor(monitor)],
-            size=round(
-                configuration["monitors"][monitor]["scaling_factor"]
-                * configuration["font"]["size"]
-                * 2.75
-            ),
+            size=font_units(monitor, 2.75),
             background=configuration["palette"][theme]["background"],
             border_width=(
                 [focus_border_size(monitor)] * 4

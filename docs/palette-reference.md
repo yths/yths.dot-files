@@ -139,12 +139,12 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | plymouth | `/usr/share/plymouth/themes/<preset>.plymouth` | `script.ConsoleLogBackgroundColor` | direct, always dark | `helper/patch_plymouth.py:255` |
 | plymouth | `/usr/share/plymouth/themes/<preset>/*.png` | `animation-001.png` | rendered, always dark | `helper/patch_plymouth.py:SOLID_ASSETS` |
 | plymouth | `/usr/share/plymouth/themes/<preset>/*.png` | `entry.png` | rendered, always dark | `helper/patch_plymouth.py:SOLID_ASSETS` |
-| qtile | `configuration/qtile/config.py` | `Screen(background=)` | direct | `configuration/qtile/config.py:1072` |
-| qtile | `configuration/qtile/config.py` | `layout.Floating(border_normal=)` | direct | `configuration/qtile/config.py:1119` |
-| qtile | `configuration/qtile/config.py` | `shared.task_list.AdaptiveTaskBar(background=)` | direct | `configuration/qtile/config.py:1040` |
-| qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(markup_focused=)` | direct | `configuration/qtile/config.py:739` |
-| qtile | `configuration/qtile/config.py` | `shared.task_list.SecondaryTaskBar(background=)` | direct | `configuration/qtile/config.py:1062` |
-| qtile | `configuration/qtile/config.py` | `widget.Chord(chords_colors=)` | direct | `configuration/qtile/config.py:837` |
+| qtile | `configuration/qtile/config.py` | `Screen(background=)` | direct | `configuration/qtile/config.py:953` |
+| qtile | `configuration/qtile/config.py` | `layout.Floating(border_normal=)` | direct | `configuration/qtile/config.py:1000` |
+| qtile | `configuration/qtile/config.py` | `shared.task_list.AdaptiveTaskBar(background=)` | direct | `configuration/qtile/config.py:929` |
+| qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(markup_focused=)` | direct | `configuration/qtile/config.py:751` |
+| qtile | `configuration/qtile/config.py` | `shared.task_list.SecondaryTaskBar(background=)` | direct | `configuration/qtile/config.py:943` |
+| qtile | `configuration/qtile/config.py` | `widget.Chord(chords_colors=)` | direct | `configuration/qtile/config.py:820` |
 | rofi | `~/.config/rofi/theme_config.rasi` | `COLOR0` | direct | `helper/patch_rofi.py:53` |
 | tmux | `~/.config/tmux/tmux.conf` | `color0` | direct | `helper/patch_tmux.py:33` |
 | web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--background` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
@@ -223,8 +223,8 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | qtile | `configuration/qtile/config.py` | `layout.Columns(border_focus_stack=)` | direct | `configuration/qtile/config.py:636` |
 | qtile | `configuration/qtile/config.py` | `layout.Columns(border_normal_stack=)` | direct | `configuration/qtile/config.py:634` |
 | qtile | `configuration/qtile/config.py` | `layout.Max(border_focus=)` | direct | `configuration/qtile/config.py:655` |
-| qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(foreground=)` | direct | `configuration/qtile/config.py:752` |
-| qtile | `configuration/qtile/config.py` | `widget.GroupBox(active=)` | direct | `configuration/qtile/config.py:813` |
+| qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(foreground=)` | direct | `configuration/qtile/config.py:764` |
+| qtile | `configuration/qtile/config.py` | `widget.GroupBox(active=)` | direct | `configuration/qtile/config.py:806` |
 | rofi | `~/.config/rofi/theme_config.rasi` | `COLOR3` | direct | `helper/patch_rofi.py:56` |
 | rofi | `~/.config/rofi/theme_config.rasi` | `MATCH` | embedded | `helper/patch_rofi.py:60` |
 | starship | `~/.config/starship.toml` | `palettes.theme.color0` | direct | `helper/patch_starship.py:24` |
@@ -279,17 +279,17 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `accent_bg_color` | via role `accent` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `accent_color` | via role `accent` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
 | plymouth | `/usr/share/plymouth/themes/<preset>/*.png` | `capslock.png` | rendered, always dark | `helper/patch_plymouth.py:GLYPH_ASSETS` |
-| qtile | `configuration/qtile/config.py` | `layout.Floating(border_focus=)` | direct | `configuration/qtile/config.py:1118` |
-| qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(border=)` | direct | `configuration/qtile/config.py:738` |
-| qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(markup_urgent=)` | direct | `configuration/qtile/config.py:749` |
-| qtile | `configuration/qtile/config.py` | `widget.Chord(chords_colors=)` | direct | `configuration/qtile/config.py:836` |
-| qtile | `configuration/qtile/config.py` | `widget.GroupBox(this_current_screen_border=)` | direct | `configuration/qtile/config.py:815` |
-| qtile | `configuration/qtile/config.py` | `widget.GroupBox(urgent_border=)` | direct | `configuration/qtile/config.py:818` |
-| qtile | `configuration/qtile/config.py` | `widgets.bluetooth.WidgetBluetooth(highlight_color=)` | direct | `configuration/qtile/config.py:912` |
-| qtile | `configuration/qtile/config.py` | `widgets.broadcast.WidgetBroadcast(highlight_color=)` | direct | `configuration/qtile/config.py:778` |
-| qtile | `configuration/qtile/config.py` | `widgets.claude_usage.WidgetClaudeUsage(highlight_color=)` | direct | `configuration/qtile/config.py:878` |
-| qtile | `configuration/qtile/config.py` | `widgets.power_supply.WidgetPowerSupply(highlight_color=)` | direct | `configuration/qtile/config.py:964` |
-| qtile | `configuration/qtile/config.py` | `widgets.updates.WidgetUpdates(highlight_color=)` | direct | `configuration/qtile/config.py:930` |
+| qtile | `configuration/qtile/config.py` | `layout.Floating(border_focus=)` | direct | `configuration/qtile/config.py:999` |
+| qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(border=)` | direct | `configuration/qtile/config.py:750` |
+| qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(markup_urgent=)` | direct | `configuration/qtile/config.py:761` |
+| qtile | `configuration/qtile/config.py` | `widget.Chord(chords_colors=)` | direct | `configuration/qtile/config.py:819` |
+| qtile | `configuration/qtile/config.py` | `widget.GroupBox(this_current_screen_border=)` | direct | `configuration/qtile/config.py:808` |
+| qtile | `configuration/qtile/config.py` | `widget.GroupBox(urgent_border=)` | direct | `configuration/qtile/config.py:811` |
+| qtile | `configuration/qtile/config.py` | `widgets.bluetooth.WidgetBluetooth(highlight_color=)` | direct | `configuration/qtile/config.py:864` |
+| qtile | `configuration/qtile/config.py` | `widgets.broadcast.WidgetBroadcast(highlight_color=)` | direct | `configuration/qtile/config.py:782` |
+| qtile | `configuration/qtile/config.py` | `widgets.claude_usage.WidgetClaudeUsage(highlight_color=)` | direct | `configuration/qtile/config.py:846` |
+| qtile | `configuration/qtile/config.py` | `widgets.power_supply.WidgetPowerSupply(highlight_color=)` | direct | `configuration/qtile/config.py:892` |
+| qtile | `configuration/qtile/config.py` | `widgets.updates.WidgetUpdates(highlight_color=)` | direct | `configuration/qtile/config.py:874` |
 | rofi | `~/.config/rofi/theme_config.rasi` | `COLOR4` | direct | `helper/patch_rofi.py:57` |
 | starship | `~/.config/starship.toml` | `palettes.theme.color4` | direct | `helper/patch_starship.py:28` |
 | tmux | `~/.config/tmux/tmux.conf` | `color2` | direct | `helper/patch_tmux.py:35` |
@@ -327,7 +327,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | qtile | `configuration/qtile/config.py` | `layout.Columns(border_focus=)` | direct | `configuration/qtile/config.py:635` |
 | qtile | `configuration/qtile/config.py` | `layout.Columns(border_normal=)` | direct | `configuration/qtile/config.py:633` |
 | qtile | `configuration/qtile/config.py` | `layout.Max(border_normal=)` | direct | `configuration/qtile/config.py:654` |
-| qtile | `configuration/qtile/config.py` | `widget.GroupBox(inactive=)` | direct | `configuration/qtile/config.py:814` |
+| qtile | `configuration/qtile/config.py` | `widget.GroupBox(inactive=)` | direct | `configuration/qtile/config.py:807` |
 | rofi | `~/.config/rofi/theme_config.rasi` | `COLOR1` | direct | `helper/patch_rofi.py:54` |
 | tmux | `~/.config/tmux/tmux.conf` | `color1` | direct | `helper/patch_tmux.py:34` |
 | web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--neutral` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
@@ -339,12 +339,12 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | btop | `~/.config/btop/themes/palette.theme` | `hi_fg` | direct | `helper/patch_btop.py:47` |
 | btop | `~/.config/btop/themes/palette.theme` | `proc_pause_bg` | direct | `helper/patch_btop.py:88` |
 | dunst | `~/.config/dunst/dunstrc` | `urgency_normal.format` | embedded | `helper/patch_dunst.py:52` |
-| qtile | `configuration/qtile/config.py` | `widgets.audio.WidgetAudio(notification_color=)` | direct | `configuration/qtile/config.py:895` |
-| qtile | `configuration/qtile/config.py` | `widgets.backlight.WidgetBacklight(notification_color=)` | direct | `configuration/qtile/config.py:947` |
-| qtile | `configuration/qtile/config.py` | `widgets.claude_usage.WidgetClaudeUsage(notification_color=)` | direct | `configuration/qtile/config.py:877` |
-| qtile | `configuration/qtile/config.py` | `widgets.location.WidgetLocation(notification_color=)` | direct | `configuration/qtile/config.py:981` |
-| qtile | `configuration/qtile/config.py` | `widgets.updates.WidgetUpdates(notification_color=)` | direct | `configuration/qtile/config.py:929` |
-| qtile | `configuration/qtile/config.py` | `widgets.vpn.WidgetVPN(notification_color=)` | direct | `configuration/qtile/config.py:997` |
+| qtile | `configuration/qtile/config.py` | `widgets.audio.WidgetAudio(notification_color=)` | direct | `configuration/qtile/config.py:855` |
+| qtile | `configuration/qtile/config.py` | `widgets.backlight.WidgetBacklight(notification_color=)` | direct | `configuration/qtile/config.py:883` |
+| qtile | `configuration/qtile/config.py` | `widgets.claude_usage.WidgetClaudeUsage(notification_color=)` | direct | `configuration/qtile/config.py:845` |
+| qtile | `configuration/qtile/config.py` | `widgets.location.WidgetLocation(notification_color=)` | direct | `configuration/qtile/config.py:901` |
+| qtile | `configuration/qtile/config.py` | `widgets.updates.WidgetUpdates(notification_color=)` | direct | `configuration/qtile/config.py:873` |
+| qtile | `configuration/qtile/config.py` | `widgets.vpn.WidgetVPN(notification_color=)` | direct | `configuration/qtile/config.py:909` |
 | web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--notification` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
 
 #### `palette.red`
@@ -379,10 +379,10 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | --- | --- | --- | --- | --- |
 | btop | `~/.config/btop/themes/palette.theme` | `meter_bg` | direct | `helper/patch_btop.py:53` |
 | btop | `~/.config/btop/themes/palette.theme` | `proc_banner_bg` | direct | `helper/patch_btop.py:90` |
-| qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(unfocused_border=)` | direct | `configuration/qtile/config.py:743` |
-| qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(urgent_border=)` | direct | `configuration/qtile/config.py:747` |
-| qtile | `configuration/qtile/config.py` | `widgets.bluetooth.WidgetBluetooth(surface_color=)` | direct | `configuration/qtile/config.py:913` |
-| qtile | `configuration/qtile/config.py` | `widgets.power_supply.WidgetPowerSupply(surface_color=)` | direct | `configuration/qtile/config.py:965` |
+| qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(unfocused_border=)` | direct | `configuration/qtile/config.py:755` |
+| qtile | `configuration/qtile/config.py` | `shared.task_list.CentredTaskList(urgent_border=)` | direct | `configuration/qtile/config.py:759` |
+| qtile | `configuration/qtile/config.py` | `widgets.bluetooth.WidgetBluetooth(surface_color=)` | direct | `configuration/qtile/config.py:865` |
+| qtile | `configuration/qtile/config.py` | `widgets.power_supply.WidgetPowerSupply(surface_color=)` | direct | `configuration/qtile/config.py:893` |
 
 #### `palette.warning`
 
@@ -391,8 +391,8 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `@define-color warning` | direct | `helper/patch_gtk.py:ROLES` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `warning_color` | via role `warning` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
 | lock | `~/.config/lock/environment` | `XSECURELOCK_AUTH_WARNING_COLOR` | direct | `helper/patch_lock.py:79` |
-| qtile | `configuration/qtile/config.py` | `widgets.claude_usage.WidgetClaudeUsage(warning_color=)` | direct | `configuration/qtile/config.py:879` |
-| qtile | `configuration/qtile/config.py` | `widgets.service_state.WidgetServiceState(warning_color=)` | direct | `configuration/qtile/config.py:1026` |
+| qtile | `configuration/qtile/config.py` | `widgets.claude_usage.WidgetClaudeUsage(warning_color=)` | direct | `configuration/qtile/config.py:847` |
+| qtile | `configuration/qtile/config.py` | `widgets.service_state.WidgetServiceState(warning_color=)` | direct | `configuration/qtile/config.py:922` |
 | web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--warning` | direct, always dark | `configuration/web-greeter/themes/standard/theme.json#role_map` |
 
 #### `palette.yellow`
