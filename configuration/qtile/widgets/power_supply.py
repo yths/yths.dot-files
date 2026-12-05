@@ -5,7 +5,8 @@ icon plus one battery glyph per battery. Hovering expands the cell to each batte
 the present draw, the time left -- to empty, or to the charge threshold while charging --
 and TLP's active profile. Right-click sends the full breakdown to dunst: energy, health
 against design capacity, cycle count and charge thresholds per battery, the figures
-``tlp-stat -b`` would show. ``BackgroundPoll`` based.
+``tlp-stat -b`` would show. The cell sits on a block in ``surface_color``, which grows with
+it. ``BackgroundPoll`` based.
 """
 
 import contextlib
@@ -14,12 +15,15 @@ from typing import Any
 
 import libqtile.widget.base
 import redis
+import shared.block
 import shared.hover
 import shared.stream
 import symbols as vocabulary
 
 
-class WidgetPowerSupply(shared.hover.HoverExpand, libqtile.widget.base.BackgroundPoll):
+class WidgetPowerSupply(
+    shared.hover.HoverExpand, shared.block.Block, libqtile.widget.base.BackgroundPoll
+):
     #: Below this the discharging symbol is tinted with ``highlight_color``: the machine
     #: needs its charger soon. Not ``warning``, which is for something that has gone wrong.
     LOW_CAPACITY = 20
@@ -28,6 +32,7 @@ class WidgetPowerSupply(shared.hover.HoverExpand, libqtile.widget.base.Backgroun
         self,
         r: redis.Redis | None,
         highlight_color: str = "#ff0000",
+        surface_color: str | None = None,
         symbols: dict[str, Any] | None = None,
         strings: dict[str, str] | None = None,
         **config: Any,
@@ -36,6 +41,8 @@ class WidgetPowerSupply(shared.hover.HoverExpand, libqtile.widget.base.Backgroun
         self.r = r
 
         self.highlight_color = highlight_color
+        #: The block behind the cell; see ``shared/block.py``. ``None`` draws none.
+        self.surface_color = surface_color
         #: The active vocabulary, from ~/.config/config.json via config.py -- the same route
         #: the colours take. Falls back to the ASCII defaults so a widget built without one
         #: still draws something.
@@ -135,8 +142,10 @@ class WidgetPowerSupply(shared.hover.HoverExpand, libqtile.widget.base.Backgroun
         if not self.expanded:
             # The compact cell ends in a glyph, and a nerd-font glyph's ink overruns its
             # advance; see vpn.py. The trailing space gives it room on the one side that
-            # needs it, where padding would widen the cell on both.
-            return " ".join(output) + " " if output else ""
+            # needs it, where padding would widen the cell on both. On a block the
+            # padding is that room already, and the space would push the glyphs off-centre.
+            trailing = "" if self.surface_color else " "
+            return " ".join(output) + trailing if output else ""
 
         draw = self._draw(batteries)
         if draw is not None:

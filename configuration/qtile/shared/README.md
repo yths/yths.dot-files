@@ -50,6 +50,10 @@ Neither directory needs an `__init__.py`.
   text out off screen with the bar's own Pango, reads which rows its ink covers, and returns
   the whole-pixel position that puts their middle on the bar's. The service-state widget
   uses it, so its dot is centred for any font, size or symbol a theme picks.
+- **`block.py`** — `Block`, a mixin that draws a block of `surface_color` behind a text
+  cell, the way the task list draws an inactive window's: the same height, the same rounded
+  corners, as wide as the cell, and gone when the cell is empty. The bluetooth and battery
+  cells use it.
 - **`task_list.py`** — `CentredTaskList`, the window-title cell. qtile's `TaskList` draws
   its text at a fixed padding from the top of the bar instead of centring it like every
   other cell, which left the titles seven pixels above the icons beside them. This derives

@@ -910,6 +910,7 @@ screens = [
                     r=r,
                     devices=vocabulary.bluetooth_devices(configuration, SYMBOLS),
                     highlight_color=configuration["palette"][theme]["highlight"],
+                    surface_color=configuration["palette"][theme]["surface"],
                     fontsize=round(
                         configuration["monitors"][monitor]["scaling_factor"]
                         * configuration["font"]["size"]
@@ -961,6 +962,7 @@ screens = [
                     strings=STRINGS,
                     r=r,
                     highlight_color=configuration["palette"][theme]["highlight"],
+                    surface_color=configuration["palette"][theme]["surface"],
                     fontsize=round(
                         configuration["monitors"][monitor]["scaling_factor"]
                         * configuration["font"]["size"]

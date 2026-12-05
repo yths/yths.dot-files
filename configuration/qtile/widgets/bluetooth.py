@@ -4,7 +4,8 @@ Reads the latest entry from the ``bluetooth`` Redis stream and renders one icon 
 connected device, followed by its battery level where the device reports one. A device the
 theme maps by MAC (``bluetooth_devices`` in ``config.json``) gets that icon; any other gets
 ``bluetooth.device``. A battery on its last two rungs is drawn in ``highlight_color``: it
-wants charging soon, and nothing is broken yet. ``BackgroundPoll`` based.
+wants charging soon, and nothing is broken yet. The devices sit on a block in
+``surface_color``, which is there only while something is connected. ``BackgroundPoll`` based.
 
 A meter is a block that fills its cell and an icon starts at the edge of its own, so one
 device run straight into the next has its meter touching the next icon. Two cells of space
@@ -16,6 +17,7 @@ from typing import Any
 
 import libqtile.widget.base
 import redis
+import shared.block
 import shared.glyph_gap
 import shared.stream
 import symbols as vocabulary
@@ -24,13 +26,14 @@ import symbols as vocabulary
 DEVICE_GAP = 2.0
 
 
-class WidgetBluetooth(libqtile.widget.base.BackgroundPoll):
+class WidgetBluetooth(shared.block.Block, libqtile.widget.base.BackgroundPoll):
 
     def __init__(
         self,
         r: redis.Redis | None,
         devices: dict[str, str] | None = None,
         highlight_color: str = "#ff0000",
+        surface_color: str | None = None,
         symbols: dict[str, Any] | None = None,
         **config: Any,
     ) -> None:
@@ -38,6 +41,8 @@ class WidgetBluetooth(libqtile.widget.base.BackgroundPoll):
         self.r = r
 
         self.highlight_color = highlight_color
+        #: The block behind the devices; see ``shared/block.py``. ``None`` draws none.
+        self.surface_color = surface_color
         #: The active vocabulary, passed down from config.py the same way the colours are.
         #: Defaults to ASCII so a widget built without one still draws something.
         self.symbols = symbols or vocabulary.SYMBOLS
