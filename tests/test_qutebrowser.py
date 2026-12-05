@@ -12,6 +12,7 @@ stays stock -- which is indistinguishable from one the theme chose to leave alon
 import json
 import pathlib
 
+import checked
 import color_match
 import palette_tokens
 import patch_qutebrowser
@@ -146,13 +147,13 @@ def light_configuration() -> dict:
 def test_the_light_palette_would_collapse_the_even_tabs_without_the_second_look() -> None:
     """The defect this guards against: both halves of the pair map to one token."""
     candidates = color_match.build_palette_map(LIGHT_PALETTE)["light"]
-    assert color_match.nearest("white", candidates).hex == "#e3e3e3"
-    assert color_match.nearest("darkgrey", candidates).hex == "#e3e3e3"
+    assert checked.nearest("white", candidates).hex == "#e3e3e3"
+    assert checked.nearest("darkgrey", candidates).hex == "#e3e3e3"
 
 
 def test_a_tab_title_reads_on_the_tab_under_it(light_configuration: dict) -> None:
     settings = patch_qutebrowser.theme_settings(light_configuration, "light")
-    ratio = color_match.contrast(
+    ratio = checked.contrast(
         settings["c.colors.tabs.even.fg"], settings["c.colors.tabs.even.bg"]
     )
     assert ratio >= color_match.MIN_TEXT_CONTRAST
@@ -189,7 +190,7 @@ TWO_MODE_PALETTE = {
 
 
 def hint_contrast(settings: dict, name: str = "c.colors.hints.fg") -> float:
-    return color_match.contrast(settings[name], settings["c.colors.hints.bg"])
+    return checked.contrast(settings[name], settings["c.colors.hints.bg"])
 
 
 @pytest.mark.parametrize("mode", ["dark", "light"])
@@ -261,12 +262,12 @@ def test_an_inactive_tab_is_never_a_colour(mode: str) -> None:
 def test_the_inactive_tabs_step_away_from_the_bar_and_stay_legible(mode: str) -> None:
     palette, drawn = TWO_MODE_PALETTE[mode], tabs(mode)
     surfaces = [drawn[f"{kind}.bg"] for kind in patch_qutebrowser.INACTIVE_TABS]
-    from_bar = [color_match.contrast(surface, palette["background"]) for surface in surfaces]
+    from_bar = [checked.contrast(surface, palette["background"]) for surface in surfaces]
     assert from_bar == sorted(from_bar)
     assert from_bar[0] > 1
     assert len(set(surfaces)) == len(surfaces)
     for surface in surfaces:
-        assert color_match.contrast(palette["foreground"], surface) >= color_match.MIN_TEXT_CONTRAST
+        assert checked.contrast(palette["foreground"], surface) >= color_match.MIN_TEXT_CONTRAST
 
 
 # The furthest tab sits where the title is about to stop reading; a step past it does not.
@@ -278,12 +279,12 @@ def test_the_reach_is_the_last_weight_at_which_the_title_reads(mode: str) -> Non
     )
     assert 0 < reach < 1
     beyond = palette_tokens.mix(palette["background"], palette["neutral"], reach + 0.01)
-    assert color_match.contrast(palette["foreground"], beyond) < color_match.MIN_TEXT_CONTRAST
+    assert checked.contrast(palette["foreground"], beyond) < color_match.MIN_TEXT_CONTRAST
 
 
 def test_a_selected_title_short_of_body_contrast_is_set_bold() -> None:
     palette = color_match.build_palette_map(TWO_MODE_PALETTE)["dark"]
-    assert color_match.contrast("#0f0f0f", "#007c9a") < color_match.MIN_TEXT_CONTRAST
+    assert checked.contrast("#0f0f0f", "#007c9a") < color_match.MIN_TEXT_CONTRAST
     assert patch_qutebrowser.tab_settings(palette)["c.fonts.tabs.selected"].startswith("bold ")
 
     strong = {**TWO_MODE_PALETTE["dark"], "highlight": "#86bace"}
@@ -352,7 +353,7 @@ def test_a_page_without_a_background_gets_the_light_one(mode: str) -> None:
     settings = patch_qutebrowser.theme_settings(configuration, mode)
     surface = settings["c.colors.webpage.bg"]
     assert surface == TWO_MODE_PALETTE["light"]["background"]
-    assert color_match.contrast("#000000", surface) >= color_match.MIN_TEXT_CONTRAST
+    assert checked.contrast("#000000", surface) >= color_match.MIN_TEXT_CONTRAST
 
 
 # ------------------------------------------------------------------------ the output
@@ -434,6 +435,9 @@ def test_the_darkmode_switch_is_not_also_set_by_the_generated_theme(source: str)
 
 class _Section:
     """Stands in for qutebrowser's `c`, recording what a config assigns."""
+
+    _applied: dict[str, object]
+    _path: str
 
     def __init__(self, applied: dict, path: str = "") -> None:
         object.__setattr__(self, "_applied", applied)
@@ -533,6 +537,9 @@ CONFIG_PY = pathlib.Path(__file__).resolve().parent.parent / "configuration/qute
 
 class Settings:
     """`c`: any attribute path can be read and assigned, and assignments are kept."""
+
+    _path: str
+    assigned: dict[str, object]
 
     def __init__(self, path: str = "") -> None:
         object.__setattr__(self, "_path", path)

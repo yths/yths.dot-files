@@ -18,7 +18,7 @@ class FakeRedis:
         self.raises = raises
         self.asked: list[str] = []
 
-    def xrevrange(self, name: str, count: int = 1) -> list:
+    def xrevrange(self, name: str, count: int | None = None) -> list:
         self.asked.append(name)
         if self.raises is not None:
             raise self.raises

@@ -133,7 +133,7 @@ class FakeGsettings:
         self.missing = missing or set()
         self.written: list[tuple[str, str, str]] = []
 
-    def __call__(self, argv: list[str], **_: object) -> subprocess.CompletedProcess:
+    def __call__(self, argv: list[str], **_options: object) -> subprocess.CompletedProcess:
         _, action, schema, key, *rest = argv
         if schema in self.missing:
             return subprocess.CompletedProcess(argv, 1, "", "No such schema")

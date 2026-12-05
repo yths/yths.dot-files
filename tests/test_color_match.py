@@ -7,6 +7,7 @@ the search because it needed the label and the distance the first computed and d
 come from one comparison rather than two that agree by luck.
 """
 
+import checked
 import color_match
 import pytest
 
@@ -69,24 +70,24 @@ def test_every_css_name_qt_understands_is_known() -> None:
 
 
 def test_a_colour_matches_the_nearest_token(palette_map: dict) -> None:
-    assert color_match.nearest("#fe0101", palette_map["dark"]).label == "red"
-    assert color_match.nearest("#010199", palette_map["dark"]).label == "blue"
+    assert checked.nearest("#fe0101", palette_map["dark"]).label == "red"
+    assert checked.nearest("#010199", palette_map["dark"]).label == "blue"
 
 
 def test_a_named_colour_matches_too(palette_map: dict) -> None:
     """The reason qutebrowser can be themed at all: 62 of its defaults are names."""
-    assert color_match.nearest("red", palette_map["dark"]).label == "red"
-    assert color_match.nearest("black", palette_map["dark"]).label == "background"
+    assert checked.nearest("red", palette_map["dark"]).label == "red"
+    assert checked.nearest("black", palette_map["dark"]).label == "background"
 
 
 def test_the_distance_is_zero_for_an_exact_hit(palette_map: dict) -> None:
-    assert color_match.nearest("#ff0000", palette_map["dark"]).delta == pytest.approx(0, abs=1e-6)
+    assert checked.nearest("#ff0000", palette_map["dark"]).delta == pytest.approx(0, abs=1e-6)
 
 
 def test_a_far_colour_reports_a_large_distance(palette_map: dict) -> None:
     """The number the report is built on: a big ΔE is a visibly different colour."""
-    near = color_match.nearest("#fe0101", palette_map["dark"]).delta
-    far = color_match.nearest("#808080", palette_map["dark"]).delta
+    near = checked.nearest("#fe0101", palette_map["dark"]).delta
+    far = checked.nearest("#808080", palette_map["dark"]).delta
     assert far > near
 
 
@@ -110,7 +111,7 @@ def test_replacing_leaves_a_non_colour_alone(palette_map: dict) -> None:
 # The indirection behind patch_vsc's `reference` method: choose in one palette, write from
 # another, keyed by label.
 def test_a_lookup_writes_the_other_palettes_colour(palette_map: dict) -> None:
-    found = color_match.nearest("#fe0101", palette_map["light"], palette_map["dark"])
+    found = checked.nearest("#fe0101", palette_map["light"], palette_map["dark"])
     assert found.label == "red"
     assert found.hex == "#ff0000", "matched in light, written from dark"
 
@@ -121,13 +122,13 @@ def test_a_lookup_writes_the_other_palettes_colour(palette_map: dict) -> None:
 def test_a_highlight_background_never_matches_the_editor_background(palette_map: dict) -> None:
     """Painting a selection in the colour it is selecting against makes it invisible."""
     candidates = color_match.filter_candidates("editor.selectionBackground", palette_map["dark"])
-    assert color_match.nearest("#010101", candidates).label != "background"
+    assert checked.nearest("#010101", candidates).label != "background"
 
 
 def test_an_ordinary_background_still_matches_the_background(palette_map: dict) -> None:
     """The exclusion is scoped to highlight-ish keys; widening it would flatten the theme."""
     candidates = color_match.filter_candidates("editor.background", palette_map["dark"])
-    assert color_match.nearest("#010101", candidates).label == "background"
+    assert checked.nearest("#010101", candidates).label == "background"
 
 
 @pytest.mark.parametrize(
@@ -185,7 +186,7 @@ def test_contrast_is_the_wcag_ratio() -> None:
 def test_text_on_its_own_colour_is_re_picked_to_the_most_readable_grey() -> None:
     picked = color_match.legible("#616161", "#717171", LIGHT)
     assert picked == "#000000"
-    assert color_match.contrast(picked, "#717171") > 4
+    assert checked.contrast(picked, "#717171") > 4
 
 
 # The nearest readable token to a mid-grey label on the light surface is a dark teal; a grey
@@ -224,7 +225,7 @@ def _labels(key: str) -> set[str]:
 )
 def test_text_is_never_matched_to_a_surface_grey(key: str) -> None:
     assert not _labels(key) & color_match.SURFACE_LABELS
-    found = color_match.nearest("#aaaaaa", color_match.filter_candidates(key, GREYS))
+    found = checked.nearest("#aaaaaa", color_match.filter_candidates(key, GREYS))
     assert found.label not in color_match.SURFACE_LABELS, "#aaaaaa is surface_variant itself"
 
 
@@ -232,7 +233,7 @@ def test_text_is_never_matched_to_a_surface_grey(key: str) -> None:
 @pytest.mark.parametrize("key", ["sideBar.background", "statusBar.background", "editor.background"])
 def test_a_structural_background_is_never_matched_to_a_surface_grey(key: str) -> None:
     assert not _labels(key) & color_match.SURFACE_LABELS
-    assert color_match.nearest("#d0d0d0", color_match.filter_candidates(key, GREYS)).label == "background"
+    assert checked.nearest("#d0d0d0", color_match.filter_candidates(key, GREYS)).label == "background"
 
 
 @pytest.mark.parametrize(
@@ -244,7 +245,7 @@ def test_a_wash_may_be_a_surface_grey_and_not_the_background(key: str) -> None:
     labels = _labels(key)
     assert labels >= color_match.SURFACE_LABELS
     assert "background" not in labels
-    assert color_match.nearest("#e8e8e8", color_match.filter_candidates(key, GREYS)).label == "surface"
+    assert checked.nearest("#e8e8e8", color_match.filter_candidates(key, GREYS)).label == "surface"
 
 
 # What is selected, where the selecting is happening, is the focal accent -- the same block

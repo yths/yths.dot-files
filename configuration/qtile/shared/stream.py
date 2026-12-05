@@ -7,9 +7,16 @@ not each carry their own transcription of it.
 
 import json
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Protocol
 
 import redis.exceptions
+
+
+class Client(Protocol):
+    """What a stream is read through: the one call this module makes of ``redis.Redis``."""
+
+    def xrevrange(self, name: str, /, *, count: int | None = None) -> Any: ...
+
 
 #: Everything a malformed entry, an absent stream or an unreachable server can raise.
 #: ``json.JSONDecodeError`` subclasses ``ValueError`` and is listed for the reader's benefit.
@@ -25,7 +32,7 @@ STREAM_ERRORS = (
 )
 
 
-def _read_one(r: redis.Redis, stream: str) -> dict[str, Any] | None:
+def _read_one(r: Client, stream: str) -> dict[str, Any] | None:
     """The newest ``measurement`` object from exactly ``stream``, or ``None``."""
     try:
         entries: Any = r.xrevrange(stream, count=1)
@@ -36,7 +43,7 @@ def _read_one(r: redis.Redis, stream: str) -> dict[str, Any] | None:
     return measurement if isinstance(measurement, dict) else None
 
 
-def read_measurement(r: redis.Redis | None, stream: str) -> dict[str, Any] | None:
+def read_measurement(r: Client | None, stream: str) -> dict[str, Any] | None:
     """Return the newest ``measurement`` object from ``stream``, or ``None``.
 
     ``None`` covers every failure a cell should survive: no client, an unreachable server,
@@ -50,7 +57,7 @@ def read_measurement(r: redis.Redis | None, stream: str) -> dict[str, Any] | Non
 
 
 def read_latest(
-    r: redis.Redis | None,
+    r: Client | None,
     stream: str,
     accept: Callable[[dict[str, Any]], bool],
     scan: int = 48,

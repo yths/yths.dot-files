@@ -62,18 +62,14 @@ def test_every_dependency_is_installed_by_the_bootstrap() -> None:
     assert list_dependencies.mismatches(list_dependencies.third_party_imports()) == []
 
 
-def test_a_dependency_missing_from_setup_is_reported(tmp_path: Path) -> None:
+def test_a_dependency_missing_from_setup_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     imports = {"toml": ["helper/patch_starship.py"]}
     package, _ = list_dependencies.ARCH_PACKAGES["toml"]
     installed = list_dependencies.installed_packages()
     assert package in installed, "precondition: the real setup.toml installs it"
     # Simulate it being dropped from setup.toml.
-    original = list_dependencies.installed_packages
-    list_dependencies.installed_packages = lambda: installed - {package}
-    try:
-        problems = list_dependencies.mismatches(imports)
-    finally:
-        list_dependencies.installed_packages = original
+    monkeypatch.setattr(list_dependencies, "installed_packages", lambda: installed - {package})
+    problems = list_dependencies.mismatches(imports)
     assert any("never installs it" in problem for problem in problems)
 
 

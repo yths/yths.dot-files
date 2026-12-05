@@ -393,6 +393,7 @@ def test_the_palette_shown_is_the_configured_bundles() -> None:
         (list_palette.REPO_ROOT / "assets" / configured / "palette.json").read_text()
     )
     config = list_palette._load_active_config()
+    assert config is not None
     assert config["palette"] == shipped
 
 

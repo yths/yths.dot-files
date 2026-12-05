@@ -56,7 +56,7 @@ class Match(NamedTuple):
     delta: float
 
 
-def to_rgb(value: str) -> tuple[float, float, float] | None:
+def to_rgb(value: object) -> tuple[float, float, float] | None:
     """A colour as an 0..1 RGB triple, or ``None`` if this is not one.
 
     Accepts ``#rrggbb``, ``#rrggbbaa`` (alpha ignored -- it is not a perceptual dimension and

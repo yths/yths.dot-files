@@ -12,6 +12,7 @@ import ast
 import pathlib
 import subprocess
 import types
+from typing import Any
 
 import pytest
 import shared.stream
@@ -40,7 +41,7 @@ def _streamed(monkeypatch: pytest.MonkeyPatch, measurement: dict | None) -> None
     monkeypatch.setattr(shared.stream, "read_measurement", lambda _r, _stream: measurement)
 
 
-def _roles(widget_class: type) -> dict[str, str]:
+def _roles(widget_class: type) -> dict[str, Any]:
     """The role colours this widget takes, and no others -- a role it does not use is not
     something its constructor should accept."""
     parameters = widget_class.__init__.__code__.co_varnames
@@ -53,13 +54,13 @@ def _roles(widget_class: type) -> dict[str, str]:
 def _role_keywords() -> list[tuple[str, str, int]]:
     """``(keyword, token, line)`` for every ``<role>_color=...palette...[token]`` in config.py."""
     tree = ast.parse((QTILE / "config.py").read_text(encoding="utf-8"))
-    found = []
+    found: list[tuple[str, str, int]] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.keyword) or not (node.arg or "").endswith("_color"):
             continue
         value = node.value
         if isinstance(value, ast.Subscript) and isinstance(value.slice, ast.Constant):
-            found.append((node.arg, value.slice.value, value.lineno))
+            found.append((str(node.arg), str(value.slice.value), value.lineno))
     return found
 
 

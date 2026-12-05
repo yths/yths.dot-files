@@ -61,10 +61,12 @@ desktop, so the moment worth catching a broken tree is before the commit, on the
 not minutes later in a hosted runner. It also keeps the checks runnable with nothing but a
 clone and `ruff`.
 
-`ty` checks everything but `tests/`, where a `Mock` or a `SimpleNamespace` stands in for a
-bar, a window or a client and nearly every finding would be that. Where qtile types
-something as optional that is set by the time the code runs, say so with a `cast`; an `Any`
-is for the boundaries where the type really is unknown — JSON, and a mixin's next class.
+`ty` checks the tests as well. Where qtile types something as optional that is set by the
+time the code runs, say so with a `cast`; an `Any` is for the boundaries where the type
+really is unknown — JSON, and a mixin's next class. Code that a test hands a stand-in says
+what it needs of the real thing as a `Protocol`, as `shared/stream.py` does of a redis
+client, so the stand-in is checked against that; a `Mock` or a `SimpleNamespace` is held in
+a variable typed `Any`.
 
 Lint and type-check configuration lives in `pyproject.toml`, which holds tool configuration
 and nothing else. Prefer fixing a finding to suppressing it; where a rule genuinely cannot be satisfied,

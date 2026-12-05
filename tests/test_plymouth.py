@@ -258,7 +258,7 @@ def staged(tmp_path: pathlib.Path) -> pathlib.Path:
 
 def _ini(path: pathlib.Path) -> configparser.ConfigParser:
     parser = configparser.ConfigParser(interpolation=None)
-    parser.optionxform = str
+    parser.optionxform = lambda optionstr: optionstr
     # Whatever the render named it: the INI is renamed to <name>.plymouth.
     (ini,) = path.glob("*.plymouth")
     parser.read(ini)
@@ -539,7 +539,9 @@ def test_the_rendered_glyphs_come_from_the_vocabulary() -> None:
     declared = {key for *_rest, key in patch_plymouth.GLYPH_ASSETS}
     assert declared <= set(symbols.SYMBOLS), f"undeclared: {declared - set(symbols.SYMBOLS)}"
     for key in declared:
-        assert symbols.SYMBOLS[key].isascii(), f"{key} falls back to a glyph, not ascii"
+        fallback = symbols.SYMBOLS[key]
+        assert isinstance(fallback, str), f"{key} is a ramp, and the splash draws one glyph"
+        assert fallback.isascii(), f"{key} falls back to a glyph, not ascii"
 
 
 def test_the_missing_hook_is_detected_but_never_written(tmp_path: pathlib.Path) -> None:

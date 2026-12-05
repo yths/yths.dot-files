@@ -2,6 +2,7 @@
 
 import json
 import pathlib
+from typing import Any
 
 import pytest
 import shared.stream
@@ -12,7 +13,7 @@ from widgets.backlight import WidgetBacklight, read_target
 ICON = symbols.SYMBOLS["backlight.level"]
 
 
-def _poll(monkeypatch: pytest.MonkeyPatch, measurement: dict | None, **options: object) -> str:
+def _poll(monkeypatch: pytest.MonkeyPatch, measurement: dict | None, **options: Any) -> str:
     monkeypatch.setattr(shared.stream, "read_measurement", lambda _r, _stream: measurement)
     return WidgetBacklight(r=None, notification_color="#222222", **options).poll()
 

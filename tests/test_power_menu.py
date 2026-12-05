@@ -4,6 +4,7 @@ session. Run for real, against stand-ins for the programs it calls, which record
 import os
 import pathlib
 import subprocess
+from collections.abc import Callable
 
 import pytest
 
@@ -11,7 +12,7 @@ SCRIPT = pathlib.Path(__file__).resolve().parent.parent / "configuration/rofi/po
 
 
 @pytest.fixture
-def menu(tmp_path: pathlib.Path) -> tuple[callable, pathlib.Path]:
+def menu(tmp_path: pathlib.Path) -> tuple[Callable[..., list[str]], pathlib.Path]:
     bin_directory, log = tmp_path / "bin", tmp_path / "calls.log"
     bin_directory.mkdir()
     for name in ("loginctl", "systemctl", "qtile"):

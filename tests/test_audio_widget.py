@@ -4,12 +4,13 @@ import json
 import pathlib
 import threading
 from multiprocessing.connection import Connection
-from typing import Any
+from typing import Any, cast
 
 import numpy
 import preview_audio
 import pytest
 import shared.audio_capture
+import shared.spectrum
 import widgets.audio
 from widgets.audio import WidgetAudio
 
@@ -28,7 +29,9 @@ def test_output_selection_uses_only_sink_monitors(device_id: int | None, directi
         {"index": 20, "name": "dock", "monitor_source": "dock.monitor"},
         {"index": 30, "name": "not-a-monitor"},
     ]
-    assert shared.audio_capture.select_output(sinks, "speakers", device_id, direction)["index"] == expected
+    selected = shared.audio_capture.select_output(sinks, "speakers", device_id, direction)
+    assert selected is not None
+    assert selected["index"] == expected
     assert shared.audio_capture.select_output(sinks, "missing", None, 0) is None
 
 
@@ -66,21 +69,27 @@ def _widget(tmp_path: pathlib.Path, mode: str = "automatic", **config: Any) -> W
     return WidgetAudio(r=None, configuration_file_path=str(configuration), **config)
 
 
+def _fake(widget: WidgetAudio) -> FakeCapture:
+    """The capture the widget was built with, which the ``capture`` fixture made a fake."""
+    assert isinstance(widget.capture, FakeCapture)
+    return widget.capture
+
+
 def test_building_the_widget_starts_no_capture(tmp_path: pathlib.Path, capture: None) -> None:
     widget = _widget(tmp_path)
-    assert widget.capture.reads == 0
+    assert _fake(widget).reads == 0
 
 
 def test_automatic_mode_selects_default_in_the_worker(tmp_path: pathlib.Path, capture: None) -> None:
     widget = _widget(tmp_path, device_id=2)
-    assert widget.capture.device_id is None
+    assert _fake(widget).device_id is None
     widget.poll()
-    assert widget.capture.reads == 1
+    assert _fake(widget).reads == 1
 
 
 def test_manual_mode_opens_the_chosen_device(tmp_path: pathlib.Path, capture: None) -> None:
     widget = _widget(tmp_path, mode="manual", device_id=2)
-    assert widget.capture.device_id == 2
+    assert _fake(widget).device_id == 2
 
 
 @pytest.mark.parametrize(("method", "direction"), [("device_up", 1), ("device_down", -1)])
@@ -89,24 +98,24 @@ def test_wheel_only_requests_a_worker_device_change(
 ) -> None:
     widget = _widget(tmp_path, device_id=1)
     getattr(widget, method)()
-    assert widget.capture.selections == [(1, direction)]
-    assert widget.capture.reads == 0
+    assert _fake(widget).selections == [(1, direction)]
+    assert _fake(widget).reads == 0
     assert widget.mode == "manual"
 
 
 def test_automatic_toggle_discards_the_manual_device(tmp_path: pathlib.Path, capture: None) -> None:
     widget = _widget(tmp_path, mode="manual", device_id=2)
     widget.toggle_mode()
-    assert widget.capture.selections == [(None, 0)]
+    assert _fake(widget).selections == [(None, 0)]
 
 
 def test_meter_renders_frames_from_the_worker(tmp_path: pathlib.Path, capture: None) -> None:
     widget = _widget(tmp_path)
-    widget.capture.frame = (2, [0.5] * widget.NUM_BARS)
+    _fake(widget).frame = (2, [0.5] * widget.NUM_BARS)
     widget.poll()
     assert widget.device_id == 2
     assert len(widget.visualization) == widget.NUM_BARS
-    assert widget.visualization == widgets.audio.shared.spectrum.render(
+    assert widget.visualization == shared.spectrum.render(
         [0.5] * widget.NUM_BARS, widget.symbols["meter.ramp"],
     )
 
@@ -128,7 +137,7 @@ def test_finalize_stops_the_worker(
     monkeypatch.setattr(widgets.audio.libqtile.widget.base.InLoopPollText, "finalize", lambda _self: None)
     widget = _widget(tmp_path)
     widget.finalize()
-    assert widget.capture.closed
+    assert _fake(widget).closed
 
 
 def _waiting_worker(connection: Connection, num_bars: int, device_id: int | None, direction: int) -> None:
@@ -142,9 +151,11 @@ def test_native_worker_death_is_contained_and_capture_recovers(monkeypatch: pyte
     capture = shared.audio_capture.AudioCapture(16)
     try:
         capture.read()
+        assert capture._connection is not None
         assert capture._connection.poll(timeout=5)
         assert capture.read() == (1, [0.5] * 16)
         process = capture._process
+        assert process is not None
         process.kill()
         process.join(timeout=5)
         assert not process.is_alive()
@@ -154,6 +165,7 @@ def test_native_worker_death_is_contained_and_capture_recovers(monkeypatch: pyte
         assert capture._process is None, "a crashed device must not cause a restart storm"
         capture._next_start = 0
         capture.read()
+        assert capture._connection is not None
         assert capture._connection.poll(timeout=5)
         assert capture.read() == (1, [0.5] * 16)
     finally:
@@ -190,7 +202,7 @@ def test_worker_captures_only_the_selected_output_monitor(
     monkeypatch.setattr(shared.audio_capture, "default_output", lambda: "speakers")
     monkeypatch.setattr(shared.audio_capture, "output_monitors", lambda: OUTPUTS)
     monkeypatch.setattr(shared.audio_capture, "OutputMonitor", FakeMonitor)
-    shared.audio_capture.capture_worker(FakeConnection(), 16, device_id, direction)
+    shared.audio_capture.capture_worker(cast("Connection", FakeConnection()), 16, device_id, direction)
     assert frames == [(expected, [0.0] * 16)]
     assert sources == [next(output["monitor_source"] for output in OUTPUTS if output["index"] == expected)]
 
@@ -225,7 +237,7 @@ def test_worker_follows_default_output_changes(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(shared.audio_capture, "output_monitors", lambda: OUTPUTS)
     monkeypatch.setattr(shared.audio_capture, "OutputMonitor", FakeMonitor)
     monkeypatch.setattr(shared.audio_capture, "SINK_CHECK_SECONDS", 0)
-    shared.audio_capture.capture_worker(FakeConnection(), 16, None, 0)
+    shared.audio_capture.capture_worker(cast("Connection", FakeConnection()), 16, None, 0)
     assert sources == ["speakers.monitor", "dock.monitor"]
     assert closed == sources
     assert [frame[0] for frame in frames] == [1, 2]
@@ -256,7 +268,7 @@ def test_worker_reports_output_signal(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shared.audio_capture, "default_output", lambda: "speakers")
     monkeypatch.setattr(shared.audio_capture, "output_monitors", lambda: OUTPUTS)
     monkeypatch.setattr(shared.audio_capture, "OutputMonitor", FakeMonitor)
-    shared.audio_capture.capture_worker(FakeConnection(), 16, None, 0)
+    shared.audio_capture.capture_worker(cast("Connection", FakeConnection()), 16, None, 0)
     assert frames[0][0] == 1
     assert max(frames[0][1]) > 0
 

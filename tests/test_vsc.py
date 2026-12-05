@@ -10,6 +10,7 @@ mode's colours for another's matches.
 import json
 import pathlib
 
+import checked
 import color_match
 import palette_tokens
 import patch_vsc
@@ -233,8 +234,8 @@ def test_a_hover_that_swallowed_an_ignored_files_name_is_moved_to_a_surface() ->
     assert fixed["gitDecoration.ignoredResourceForeground"] == "#717171", "only the wash moves"
     # The dim label cannot reach the floor on any wash -- it has 3.8:1 on the bare side bar --
     # so the wash that costs it least is the one taken.
-    ignored = color_match.contrast("#717171", fixed["list.hoverBackground"])
-    assert ignored > color_match.contrast("#717171", "#aaaaaa") > 1
+    ignored = checked.contrast("#717171", fixed["list.hoverBackground"])
+    assert ignored > checked.contrast("#717171", "#aaaaaa") > 1
     assert ignored > 2.5
 
 
@@ -306,7 +307,7 @@ def test_no_bundle_hides_a_label_in_its_own_row(name: str, palette: dict) -> Non
             if not patch_vsc._opaque(colors.get(wash)):
                 continue
             for key, label in patch_vsc.row_labels(colors).items():
-                ratio = color_match.contrast(label, colors[wash])
+                ratio = checked.contrast(label, colors[wash])
                 assert ratio >= 2, f"{name} {mode}: {key} is {ratio:.2f}:1 on {wash}"
 
 

@@ -11,9 +11,10 @@ import subprocess
 import sys
 import types
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock
 
-import color_match
+import checked
 import palette_tokens
 import pytest
 import shared.task_list
@@ -124,7 +125,8 @@ def test_task_list_moves_based_on_actual_available_space() -> None:
     right = widget.Spacer(length=200)
     bottom = shared.task_list.SecondaryTaskBar([], 40, outline_size=3)
     top = shared.task_list.AdaptiveTaskBar([left, task, right], 40, minimum_task_width=200)
-    top.screen = types.SimpleNamespace(bottom=bottom)
+    screen: Any = types.SimpleNamespace(bottom=bottom)
+    top.screen = screen
     top.horizontal = True
 
     top._resize(650, top.widgets)
@@ -167,7 +169,8 @@ def test_secondary_bar_reserves_space_only_when_expanded(outline: int) -> None:
     bottom = shared.task_list.SecondaryTaskBar([], 40, outline_size=outline)
     left = Mock()
     left._configured = True
-    bottom.screen = types.SimpleNamespace(y=100, height=800, group=Mock(), left=left, right=None)
+    screen: Any = types.SimpleNamespace(y=100, height=800, group=Mock(), left=left, right=None)
+    bottom.screen = screen
     bottom.window = Mock()
     bottom.x, bottom.width, bottom.height = 0, 1000 - 2 * outline, 40
     bottom.border_width = [outline] * 4
@@ -183,7 +186,7 @@ def test_secondary_bar_reserves_space_only_when_expanded(outline: int) -> None:
         bottom.window.place.assert_called_with(0, 900 - outline, 1000, outline, 0, None)
     else:
         bottom.window.hide.assert_called_once()
-    assert bottom.screen.group.layout_all.call_count == 2
+    assert screen.group.layout_all.call_count == 2
     assert left._configure.call_count == 2
 
 
@@ -284,9 +287,9 @@ def test_inactive_tasks_are_distinct_from_the_bar_and_legible(
 ) -> None:
     block = palette["surface"]
     assert block != palette["background"], name
-    separation = color_match.contrast(block, palette["background"])
+    separation = checked.contrast(block, palette["background"])
     assert 1.2 <= separation <= 2, f"{name}: the block is {separation:.2f}:1 against the bar"
-    assert color_match.contrast(palette["foreground"], block) >= 4.5, name
+    assert checked.contrast(palette["foreground"], block) >= 4.5, name
 
 
 # An urgent title is `highlight` on that block, in bold: large-text contrast is what it has
@@ -294,4 +297,4 @@ def test_inactive_tasks_are_distinct_from_the_bar_and_legible(
 # that is asking to be read.
 @pytest.mark.parametrize(("name", "palette"), _bundle_palettes(), ids=lambda value: str(value)[:24])
 def test_urgent_titles_read_on_the_inactive_block(name: str, palette: dict[str, str]) -> None:
-    assert color_match.contrast(palette["highlight"], palette["surface"]) >= 2.4, name
+    assert checked.contrast(palette["highlight"], palette["surface"]) >= 2.4, name

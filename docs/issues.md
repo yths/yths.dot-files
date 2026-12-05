@@ -62,12 +62,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       `palette.pkl` unlink in `install.py`, and the stand-in palette tokens completed in
       `config.py` and at install time. All can go once every machine has migrated.
 
-- [ ] The tests are not type-checked
-    - (2026-12-05) `ty` runs on everything but `tests/`, which `pyproject.toml` excludes:
-      about a hundred findings, nearly all a `Mock` or a `SimpleNamespace` passed where a
-      bar, a window or a redis client is annotated. Checking them means typed fakes, or
-      protocols in the code under test.
-
 ## Platform
 
 - [ ] The session is X11 only

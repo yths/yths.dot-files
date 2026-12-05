@@ -103,7 +103,7 @@ class FakeRedis:
             for entry in newest_first
         ]
 
-    def xrevrange(self, _stream: str, count: int) -> list:
+    def xrevrange(self, _stream: str, count: int | None = None) -> list:
         return self.entries[:count]
 
 
@@ -114,13 +114,13 @@ def test_the_newest_reading_without_the_vpn_is_used() -> None:
         {"timezone": "Atlantic/Canary", "vpn": False},
         {"timezone": "Europe/Berlin", "vpn": False},
     ])
-    found = shared.stream.read_latest(r, "location", lambda m: not m.get("vpn"))  # type: ignore[arg-type]
+    found = shared.stream.read_latest(r, "location", lambda m: not m.get("vpn"))
     assert found == {"timezone": "Atlantic/Canary", "vpn": False}
 
 
 def test_only_vpn_readings_is_no_reading() -> None:
     r = FakeRedis([{"timezone": "Europe/Amsterdam", "vpn": True}])
-    assert shared.stream.read_latest(r, "location", lambda m: not m.get("vpn")) is None  # type: ignore[arg-type]
+    assert shared.stream.read_latest(r, "location", lambda m: not m.get("vpn")) is None
 
 
 def test_no_client_is_no_reading() -> None:

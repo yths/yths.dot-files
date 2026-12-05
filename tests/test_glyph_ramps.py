@@ -20,7 +20,7 @@ from widgets.power_supply import WidgetPowerSupply
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def _vocabularies() -> list[pytest.param]:
+def _vocabularies() -> list:
     bundle = json.loads((REPO_ROOT / "assets/default/config.json").read_text())
     ascii_only, _ = symbols.resolve({})
     shipped, _ = symbols.resolve(bundle)

@@ -107,9 +107,6 @@ python = "/usr"
 exclude = [
     # Upstream's stock dump; see the note on ruff's exclude above.
     "configuration/qutebrowser/template_config.py",
-    # The tests stand a Mock or a SimpleNamespace in for a bar, a window or a client, and
-    # reach into private helpers: nearly everything the checker says about them is that.
-    "tests",
 ]
 
 # qutebrowser hands `c` and `config` to its config file as globals, which nothing can see

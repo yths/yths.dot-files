@@ -10,6 +10,7 @@ import json
 import pathlib
 import re
 
+import checked
 import color_match
 import palette_tokens
 import pytest
@@ -105,7 +106,7 @@ def _bundle_modes() -> list[tuple[str, dict[str, str]]]:
 # to clear body-text contrast on the background, or dunst's low-urgency titles do not read.
 @pytest.mark.parametrize(("name", "colours"), _bundle_modes(), ids=lambda value: str(value)[:24])
 def test_muted_text_reads_on_the_background(name: str, colours: dict[str, str]) -> None:
-    ratio = color_match.contrast(colours["foreground_muted"], colours["background"])
+    ratio = checked.contrast(colours["foreground_muted"], colours["background"])
     assert ratio >= color_match.MIN_TEXT_CONTRAST, f"{name}: {ratio:.2f}:1"
 
 
@@ -113,7 +114,7 @@ def test_muted_text_reads_on_the_background(name: str, colours: dict[str, str]) 
 @pytest.mark.parametrize(("name", "colours"), _bundle_modes(), ids=lambda value: str(value)[:24])
 def test_the_surfaces_step_away_from_the_background(name: str, colours: dict[str, str]) -> None:
     steps = [
-        color_match.contrast(colours[token], colours["background"])
+        checked.contrast(colours[token], colours["background"])
         for token in ("surface", "surface_variant", "neutral")
     ]
     assert 1 < steps[0] < steps[1] < steps[2], f"{name}: {steps}"

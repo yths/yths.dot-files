@@ -17,6 +17,7 @@ import subprocess
 import time
 import zoneinfo
 from collections.abc import Callable
+from typing import Protocol
 
 import libqtile.log_utils
 
@@ -40,15 +41,21 @@ def is_known(zone: str) -> bool:
     return True
 
 
+class Process(Protocol):
+    """What is asked of the command once it is started: whether it has finished, and how."""
+
+    def poll(self) -> int | None: ...
+
+
 class TimezoneFollower:
     def __init__(
         self,
-        spawn: Callable[..., subprocess.Popen] = subprocess.Popen,
+        spawn: Callable[..., Process] = subprocess.Popen,
         current: Callable[[], str | None] = system_zone,
     ) -> None:
         self.spawn = spawn
         self.current = current
-        self.pending: subprocess.Popen | None = None
+        self.pending: Process | None = None
         self.pending_zone: str | None = None
         #: Zones timedatectl refused. Retrying every second would only repeat the refusal;
         #: a qtile restart, say after installing the rule, clears it.

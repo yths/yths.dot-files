@@ -119,5 +119,5 @@ def test_the_layout_is_drawn_through_the_cell(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(shared.glyph_centre, "top", lambda *_arguments: 12)
     widget = WidgetServiceState(service="backend.service", symbols=symbols.SYMBOLS, font="Some Face", fontsize=19)
     widget._configure(None, types.SimpleNamespace(size=52))
-    widget.layout.draw(5, 14.5)
+    layout.draw(5, 14.5)
     assert drawn == [(5, 12)]
