@@ -698,6 +698,17 @@ def font_units(monitor: str, units: float = 1) -> int:
     )
 
 
+def cell(monitor: str) -> dict[str, Any]:
+    """What every cell fed by the backend is built with: the vocabulary it draws from, the
+    client it reads its stream through, and the font size on ``monitor``.
+
+    Passed as ``**cell(monitor)`` and not through a function that builds the widget, so
+    each widget stays the call its colours are passed to: ``helper/list_palette.py`` and
+    ``tests/test_widget_roles.py`` both read them there.
+    """
+    return {"symbols": SYMBOLS, "r": r, "fontsize": font_units(monitor)}
+
+
 def gap(monitor: str) -> widget.Spacer:
     """The space between two cells of a bar: one font size."""
     return widget.Spacer(length=font_units(monitor))
@@ -788,11 +799,9 @@ screens = [
                 ),
                 gap(monitor),
                 widgets.broadcast.WidgetBroadcast(
-                    symbols=SYMBOLS,
-                    r=r,
                     highlight_color=configuration["palette"][theme]["highlight"],
-                    fontsize=font_units(monitor),
                     update_interval=1,
+                    **cell(monitor),
                 ),
                 gap(monitor),
                 widget.GroupBox(
@@ -850,76 +859,60 @@ screens = [
                 ),
                 gap(monitor),
                 widgets.claude_usage.WidgetClaudeUsage(
-                    symbols=SYMBOLS,
                     strings=STRINGS,
-                    r=r,
                     notification_color=configuration["palette"][theme]["notification"],
                     highlight_color=configuration["palette"][theme]["highlight"],
                     warning_color=configuration["palette"][theme]["warning"],
-                    fontsize=font_units(monitor),
                     update_interval=5,
+                    **cell(monitor),
                 ),
                 gap(monitor),
                 widgets.audio.WidgetAudio(
-                    symbols=SYMBOLS,
-                    r=r,
                     notification_color=configuration["palette"][theme]["notification"],
-                    fontsize=font_units(monitor),
                     update_interval=0.1,
+                    **cell(monitor),
                 ),
                 gap(monitor),
                 widgets.bluetooth.WidgetBluetooth(
-                    symbols=SYMBOLS,
-                    r=r,
                     devices=vocabulary.bluetooth_devices(configuration, SYMBOLS),
                     highlight_color=configuration["palette"][theme]["highlight"],
                     surface_color=configuration["palette"][theme]["surface"],
-                    fontsize=font_units(monitor),
                     update_interval=1,
+                    **cell(monitor),
                 ),
                 gap(monitor),
                 widgets.updates.WidgetUpdates(
-                    symbols=SYMBOLS,
-                    r=r,
                     notification_color=configuration["palette"][theme]["notification"],
                     highlight_color=configuration["palette"][theme]["highlight"],
-                    fontsize=font_units(monitor),
                     update_interval=1,
+                    **cell(monitor),
                 ),
                 gap(monitor),
                 widgets.backlight.WidgetBacklight(
-                    symbols=SYMBOLS,
-                    r=r,
                     target=BACKLIGHT_TARGET,
                     notification_color=configuration["palette"][theme]["notification"],
-                    fontsize=font_units(monitor),
                     update_interval=1,
+                    **cell(monitor),
                 ),
                 gap(monitor),
                 widgets.power_supply.WidgetPowerSupply(
-                    symbols=SYMBOLS,
                     strings=STRINGS,
-                    r=r,
                     highlight_color=configuration["palette"][theme]["highlight"],
                     surface_color=configuration["palette"][theme]["surface"],
-                    fontsize=font_units(monitor),
                     update_interval=1,
+                    **cell(monitor),
                 ),
                 gap(monitor),
                 widgets.location.WidgetLocation(
-                    symbols=SYMBOLS,
-                    r=r,
                     notification_color=configuration["palette"][theme]["notification"],
-                    fontsize=font_units(monitor),
                     update_interval=1,
+                    **cell(monitor),
                 ),
                 gap(monitor),
                 widgets.vpn.WidgetVPN(
-                    symbols=SYMBOLS,
-                    r=r,
                     notification_color=configuration["palette"][theme]["notification"],
-                    fontsize=font_units(monitor),
                     update_interval=1,
+                    **cell(monitor),
                 ),
                 gap(monitor),
                 widget.Clock(

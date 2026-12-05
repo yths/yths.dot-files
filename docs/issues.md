@@ -68,12 +68,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       bar, a window or a redis client is annotated. Checking them means typed fakes, or
       protocols in the code under test.
 
-- [ ] The bar's widgets repeat three arguments each
-    - (2026-12-05) every widget in `config.py` is passed `symbols=SYMBOLS`, `r=r` and
-      `fontsize=font_units(monitor)`. A wrapper would remove them, but
-      `helper/list_palette.py` and `tests/test_widget_roles.py` read each colour keyword by
-      the name of the call it is passed to, so they would need to follow.
-
 ## Platform
 
 - [ ] The session is X11 only
