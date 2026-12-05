@@ -60,6 +60,13 @@ class CentredTaskList(widget.TaskList):
 
 
 class AdaptiveTaskBar(HoverBar):
+    """The top bar, which hands its task list to the bottom bar when it has no room for it.
+
+    The list moves down when the width left for it falls below ``minimum_task_width``, and
+    back up once there is half as much again, so a width near the threshold does not move it
+    on every change.
+    """
+
     def __init__(self, *args: Any, minimum_task_width: int, **kwargs: Any) -> None:
         self.minimum_task_width = minimum_task_width
         super().__init__(*args, **kwargs)
@@ -76,6 +83,12 @@ class AdaptiveTaskBar(HoverBar):
 
 
 class SecondaryTaskBar(HoverBar):
+    """The bottom bar, which holds the task list while the top bar has no room for it.
+
+    It takes space on the screen only then. Collapsed, it is still one edge of the
+    focused-screen outline, ``outline_size`` thick.
+    """
+
     def __init__(self, *args: Any, outline_size: int, **kwargs: Any) -> None:
         self.outline_size = outline_size
         self.expanded = False

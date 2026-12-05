@@ -96,16 +96,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       `helper/list_palette.py` and `tests/test_widget_roles.py` read each colour keyword by
       the name of the call it is passed to, so they would need to follow.
 
-## Documentation
-
-- [ ] `configuration/qtile/shared/README.md` restates sixteen module docstrings by hand
-    - (2026-12-05) the widget and helper lists are generated from docstrings by
-      `helper/gendocs.py`; this one is written twice and maintained twice.
-
-- [ ] `docs/palette-reference.md` records line numbers in `config.py`
-    - (2026-12-05) any edit above a palette reference in `config.py` regenerates the block,
-      so unrelated commits carry a diff of this file.
-
 ## Platform
 
 - [ ] The session is X11 only

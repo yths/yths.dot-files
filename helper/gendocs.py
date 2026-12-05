@@ -284,24 +284,26 @@ def invariants() -> list[tuple[str, list[str], str]]:
     ]
 
 
+def _module_list(directory: Path, skip: tuple[str, ...] = ()) -> str:
+    """One line per module in ``directory``: its name and the first line of its docstring."""
+    return "\n".join(
+        f"- **{path.stem}** — {module_summary(path) or '(no docstring)'}"
+        for path in sorted(directory.glob("*.py"))
+        if path.name not in skip
+    )
+
+
 def generate_widgets() -> str:
     """Every module under widgets/ is a widget, so every module is listed."""
-    lines = []
-    for path in sorted(WIDGETS_DIR.glob("*.py")):
-        summary = module_summary(path) or "(no docstring)"
-        lines.append(f"- **{path.stem}** — {summary}")
-    return "\n".join(lines)
+    return _module_list(WIDGETS_DIR)
+
+
+def generate_shared() -> str:
+    return _module_list(WIDGETS_DIR.parent / "shared")
 
 
 def generate_helpers() -> str:
-    lines = []
-    helper_dir = REPO_ROOT / "helper"
-    for path in sorted(helper_dir.glob("*.py")):
-        if path.name == "gendocs.py":
-            continue
-        summary = module_summary(path) or "(no docstring)"
-        lines.append(f"- **{path.stem}** — {summary}")
-    return "\n".join(lines)
+    return _module_list(REPO_ROOT / "helper", skip=("gendocs.py",))
 
 
 def generate_presets() -> str:
@@ -340,6 +342,10 @@ GENERATORS = {
     "WIDGETS": (
         "docs/notes.md",
         generate_widgets,
+    ),
+    "SHARED": (
+        "configuration/qtile/shared/README.md",
+        generate_shared,
     ),
     "HELPERS": (
         "helper/README.md",

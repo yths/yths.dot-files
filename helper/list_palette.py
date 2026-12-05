@@ -412,7 +412,7 @@ def _function_records(
                     target=target,
                     key=field,
                     how=", ".join(steps) or HOW_DIRECT,
-                    source=f"helper/{stem}.py:{node.lineno}",
+                    source=f"helper/{stem}.py",
                 )
             )
     return records
@@ -590,8 +590,10 @@ def _qtile_records() -> list[Usage]:
             for lineno, value in _qtile_values(keyword.value):
                 seen.setdefault((f"{consumer}({keyword.arg}=)", value, target), lineno)
     return [
-        Usage(value, "qtile", target, key, HOW_DIRECT, f"configuration/qtile/config.py:{lineno}")
-        for (key, value, target), lineno in sorted(seen.items(), key=lambda item: item[1])
+        # In the order the file reads them, and without the line: a number would change
+        # with every edit above it and take this document with it.
+        Usage(value, "qtile", target, key, HOW_DIRECT, "configuration/qtile/config.py")
+        for (key, value, target), _ in sorted(seen.items(), key=lambda item: item[1])
     ]
 
 
@@ -643,13 +645,13 @@ def _web_greeter_records() -> list[Usage]:
             records.append(
                 Usage(f"font.{field}", "web-greeter", target, name,
                       f"{HOW_PINNED} to {overrides[field]}" if pinned else HOW_DIRECT,
-                      f"{source}#font_overrides" if pinned else "helper/patch_web_greeter.py:68")
+                      f"{source}#font_overrides" if pinned else "helper/patch_web_greeter.py")
             )
         if "wallpaper_key" in manifest:
             records.append(
                 Usage(f"wallpapers.{manifest['wallpaper_key']}", "web-greeter", target,
                       "--wallpaper-url", f"{HOW_RENDERED}, symlinked as wallpaper.png",
-                      "helper/patch_web_greeter.py:96")
+                      "helper/patch_web_greeter.py")
             )
     return records
 
