@@ -49,6 +49,7 @@ import sys
 from typing import Any
 
 import color_match
+import palette_tokens
 from utils import logger, template_path
 
 #: A commented setting in the stock dump. The name allows digits because one setting has one
@@ -110,7 +111,7 @@ def legible_reach(surface: str, toward: str, text: str) -> float:
     """
     reach = -1
     for step in range(101):
-        blended = color_match.mix(surface, toward, step / 100)
+        blended = palette_tokens.mix(surface, toward, step / 100)
         if (color_match.contrast(text, blended) or 0) < color_match.MIN_TEXT_CONTRAST:
             break
         reach = step
@@ -152,7 +153,7 @@ def tab_settings(palette: list) -> dict[str, str]:
 
     settings = {"c.colors.tabs.bar.bg": bar}
     for rung, kind in enumerate(INACTIVE_TABS, start=1):
-        surface = color_match.mix(bar, neutral, reach * rung / len(INACTIVE_TABS))
+        surface = palette_tokens.mix(bar, neutral, reach * rung / len(INACTIVE_TABS))
         settings[f"c.colors.tabs.{kind}.bg"] = surface
         settings[f"c.colors.tabs.{kind}.fg"] = text
     for kind in ACTIVE_TABS:
@@ -255,41 +256,16 @@ def theme_settings(configuration: dict[str, Any], mode: str) -> dict[str, str]:
         replacement = mapped(value, candidates, lookup)
         if replacement is not None:
             settings[name] = replacement
-    settings = with_legible_text(settings, defaults, lookup)
+    settings = color_match.with_legible_text(settings, defaults, lookup, _surface_of)
     settings.update(page_settings(palette_map))
     settings.update(hint_settings(defaults, lookup))
     settings.update(tab_settings(lookup))
     return settings
 
 
-def with_legible_text(
-    settings: dict[str, Any], defaults: dict[str, Any], candidates: list
-) -> dict[str, Any]:
-    """``settings`` with every ``.fg`` that vanished into its own ``.bg`` re-picked.
-
-    Each colour is matched on its own, so a text colour and the surface under it can land on
-    one token: against the light palette, the inactive even tabs' stock ``white`` on
-    ``darkgrey`` both became the background grey, which drew their titles invisible. The same
-    second look as ``patch_vsc.with_legible_text`` -- qutebrowser names its pairs ``.fg`` and
-    ``.bg`` where VSCode says ``Foreground`` and ``Background``: a ``.fg`` that no longer
-    reads on its sibling ``.bg`` is re-picked by ``color_match.legible``, starting from the
-    colour qutebrowser meant. List values (the completion columns) and pairs whose ``.bg``
-    stayed stock (a gradient) are left to the plain match.
-    """
-    legible = dict(settings)
-    for name, value in settings.items():
-        if not name.endswith(".fg") or not isinstance(value, str):
-            continue
-        surface = settings.get(name[: -len(".fg")] + ".bg")
-        if not isinstance(surface, str):
-            continue
-        ratio = color_match.contrast(value, surface)
-        if ratio is None or ratio >= color_match.MIN_TEXT_CONTRAST:
-            continue
-        replacement = color_match.legible(defaults.get(name, value), surface, candidates)
-        if replacement is not None:
-            legible[name] = replacement
-    return legible
+def _surface_of(name: str) -> str | None:
+    """The ``.bg`` a ``.fg`` setting is drawn on, by qutebrowser's naming, or ``None``."""
+    return name[: -len(".fg")] + ".bg" if name.endswith(".fg") else None
 
 
 def unmapped(source: str) -> dict[str, Any]:

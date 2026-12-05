@@ -26,7 +26,7 @@ PALETTE = {
 
 @pytest.fixture(scope="module")
 def palette_map() -> dict:
-    return patch_vsc.build_palette_map(PALETTE)
+    return color_match.build_palette_map(PALETTE)
 
 
 # ------------------------------------------------------------------------- the walk
@@ -190,7 +190,7 @@ def test_the_base_theme_decides_the_activity_bar() -> None:
 
 
 def test_a_label_that_vanished_into_its_selection_is_made_legible() -> None:
-    light = patch_vsc.build_palette_map({"light": {
+    light = color_match.build_palette_map({"light": {
         "background": "#e3e3e3", "neutral": "#717171", "foreground": "#000000",
     }})["light"]
     colors = {
@@ -198,8 +198,8 @@ def test_a_label_that_vanished_into_its_selection_is_made_legible() -> None:
         "list.inactiveSelectionForeground": "#717171",
         "editorOverviewRuler.foreground": "#71717166",
     }
-    fixed = patch_vsc.with_legible_text(
-        colors, {"list.inactiveSelectionForeground": "#616161"}, light
+    fixed = color_match.with_legible_text(
+        colors, {"list.inactiveSelectionForeground": "#616161"}, light, patch_vsc._background_for
     )
     assert fixed["list.inactiveSelectionForeground"] == "#000000"
     assert fixed["list.inactiveSelectionBackground"] == "#717171", "only the text moves"
@@ -213,7 +213,7 @@ def test_a_label_that_vanished_into_its_selection_is_made_legible() -> None:
 # the pointer is washed in `list.hoverBackground`. The two are paired by nothing in their
 # names, each matched `neutral` on its own, and the file's name vanished while pointed at.
 
-ROWS = patch_vsc.build_palette_map({"light": {
+ROWS = color_match.build_palette_map({"light": {
     "background": "#e3e3e3", "surface": "#c6c6c6", "surface_variant": "#aaaaaa",
     "neutral": "#717171", "foreground": "#0f0f0f", "success": "#567e3f",
 }})["light"]
@@ -268,7 +268,7 @@ def test_a_translucent_wash_is_left_alone() -> None:
 
 
 def test_a_palette_without_surface_greys_keeps_its_match() -> None:
-    bare = patch_vsc.build_palette_map({"light": {"background": "#e3e3e3", "neutral": "#717171"}})
+    bare = color_match.build_palette_map({"light": {"background": "#e3e3e3", "neutral": "#717171"}})
     colors = {
         "gitDecoration.ignoredResourceForeground": "#717171",
         "list.hoverBackground": "#717171",
@@ -292,7 +292,7 @@ def test_no_bundle_hides_a_label_in_its_own_row(name: str, palette: dict) -> Non
     directory = pathlib.Path(patch_vsc.__file__).resolve().parent.parent / "configuration" / "vscode"
     themes = patch_vsc.build_themes(
         patch_vsc.load_default_themes(str(directory)),
-        patch_vsc.build_palette_map(palette), "nearest_neighbor",
+        color_match.build_palette_map(palette), "nearest_neighbor",
     )
     for mode, theme in themes.items():
         colors = theme["colors"]

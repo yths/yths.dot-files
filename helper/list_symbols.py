@@ -18,6 +18,7 @@ import re
 from pathlib import Path
 
 import symbols
+from markdown_table import cell
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -29,10 +30,6 @@ SEARCH_ROOTS = ("configuration", "helper", "install.py")
 #: and the bundle overrides them all, so counting either as a consumer would make the
 #: "read by nothing" check unable to fire.
 NOT_CONSUMERS = ("helper/symbols.py", "helper/list_symbols.py")
-
-
-def _escape(text: str) -> str:
-    return str(text).replace("|", "\\|").replace("\n", " ").strip()
 
 
 def _printable(value: str | tuple[str, ...]) -> str:
@@ -133,7 +130,7 @@ def _table(vocabulary: dict, overrides: dict, found: dict[str, list[str]]) -> li
             if override is not None else "_the default_"
         read_by = ", ".join(f"`{path}`" for path in found[key]) or "—"
         lines.append(
-            f"| `{_escape(key)}` | {_printable(default)} | {shipped} | {read_by} |"
+            f"| `{cell(key)}` | {_printable(default)} | {shipped} | {read_by} |"
         )
     return lines
 

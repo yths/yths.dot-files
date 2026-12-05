@@ -17,6 +17,7 @@ every name qutebrowser's stock configuration uses -- rather than a table written
 that would have to be kept true.
 """
 
+from collections.abc import Callable
 from typing import Any, NamedTuple
 
 import colour
@@ -226,10 +227,36 @@ def legible(value: str, background: str, candidates: list) -> str | None:
     return max(candidates, key=lambda candidate: contrast(candidate["hex"], background) or 0)["hex"]
 
 
-def mix(first: str, second: str, weight: float) -> str:
-    """``first`` moved ``weight`` of the way to ``second``, channel by channel, as a hex.
+def with_legible_text(
+    colours: dict[str, Any],
+    originals: dict[str, Any],
+    candidates: list,
+    surface_of: Callable[[str], str | None],
+) -> dict[str, Any]:
+    """``colours`` with every text colour that vanished into its own surface re-picked.
 
-    For a surface between two tokens that no token names: the rungs of qutebrowser's tab
-    ladder. A single step off the background is ``surface``, which a palette carries.
+    Each colour is matched on its own, so a text colour and the surface it sits on can land
+    on one token. ``surface_of`` names the key of the surface a text key is drawn on, by the
+    application's own naming, or ``None`` for a key that is not text. A text colour that no
+    longer reads on that surface is re-picked by :func:`legible`, starting from the colour
+    in ``originals``: the one the application meant. Translucent values are left alone --
+    what they read against depends on what is underneath, which a key pair cannot say.
     """
-    return palette_tokens.mix(first, second, weight)
+    result = dict(colours)
+    for key, value in colours.items():
+        surface = colours.get(surface_of(key) or "")
+        if not (isinstance(value, str) and isinstance(surface, str)):
+            continue
+        if _translucent(value) or _translucent(surface):
+            continue
+        ratio = contrast(value, surface)
+        if ratio is None or ratio >= MIN_TEXT_CONTRAST:
+            continue
+        replacement = legible(originals.get(key, value), surface, candidates)
+        if replacement is not None:
+            result[key] = replacement
+    return result
+
+
+def _translucent(value: str) -> bool:
+    return value.startswith("#") and len(value) == 9

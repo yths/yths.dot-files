@@ -152,12 +152,6 @@ def with_base_colors(defaults: dict[str, dict], bases: dict[str, dict | None]) -
     return layered
 
 
-def build_palette_map(palette: dict) -> dict[str, list]:
-    """The palette's CAM16-UCS coordinates. Kept as a name here because
-    ``helper/list_palette.py`` and the tests reach for it through this module."""
-    return color_match.build_palette_map(palette)
-
-
 def load_default_themes(input_path: str | None) -> dict[str, dict]:
     """Read the stock VSCode themes this patcher recolours, one per mode.
 
@@ -191,7 +185,9 @@ def build_themes(
         themes[mode] = dict_replace_value(theme, palette_map[mode], lookup)
         candidates = lookup if lookup is not None else palette_map[mode]
         themes[mode]["colors"] = with_legible_rows(
-            with_legible_text(themes[mode].get("colors", {}), theme.get("colors", {}), candidates),
+            color_match.with_legible_text(
+                themes[mode].get("colors", {}), theme.get("colors", {}), candidates, _background_for
+            ),
             candidates,
         )
     return themes
@@ -205,35 +201,9 @@ def _background_for(key: str) -> str | None:
     return None
 
 
-def with_legible_text(colors: dict, originals: dict, candidates: list) -> dict:
-    """``colors`` with every text colour that vanished into its own surface replaced.
-
-    Each colour is matched on its own, so a text colour and the surface it sits on can land
-    on one token: with a light palette of three greys, the explorer's grey label and its pale
-    selection both became #717171. A ``...Foreground`` key whose ``...Background`` sibling it
-    no longer reads on is re-picked by ``color_match.legible``, starting from the colour the
-    template meant. Translucent values are left alone -- what they read against depends on
-    what is underneath, which a key pair cannot say.
-    """
-    legible = dict(colors)
-    for key, value in colors.items():
-        surface = colors.get(_background_for(key) or "")
-        if not (isinstance(value, str) and isinstance(surface, str)):
-            continue
-        if len(value) != 7 or len(surface) != 7 or not value.startswith("#"):
-            continue
-        ratio = color_match.contrast(value, surface)
-        if ratio is None or ratio >= color_match.MIN_TEXT_CONTRAST:
-            continue
-        replacement = color_match.legible(originals.get(key, value), surface, candidates)
-        if replacement is not None:
-            legible[key] = replacement
-    return legible
-
-
 #: The washes a list or tree draws under a row whose label keeps its own colour. A row that
 #: is selected in the list holding focus is absent: there VSCode drops the label's colour for
-#: ``list.activeSelectionForeground``, which :func:`with_legible_text` already pairs up.
+#: ``list.activeSelectionForeground``, which ``color_match.with_legible_text`` already pairs up.
 ROW_WASHES = (
     "list.hoverBackground",
     "list.focusBackground",
@@ -463,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
         # install.py wrote: a bundle from before the surface greys has no wash to match onto.
         palette = palette_tokens.complete(json.load(handle))
 
-    palette_map = build_palette_map(palette)
+    palette_map = color_match.build_palette_map(palette)
     bases = {mode: base_theme(mode) for mode in MODES}
     if bases[arguments.mode] is None:
         logger.warning(

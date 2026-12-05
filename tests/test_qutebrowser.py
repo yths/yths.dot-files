@@ -15,6 +15,7 @@ import json
 import pathlib
 
 import color_match
+import palette_tokens
 import patch_qutebrowser
 import pytest
 
@@ -278,7 +279,7 @@ def test_the_reach_is_the_last_weight_at_which_the_title_reads(mode: str) -> Non
         palette["background"], palette["neutral"], palette["foreground"]
     )
     assert 0 < reach < 1
-    beyond = color_match.mix(palette["background"], palette["neutral"], reach + 0.01)
+    beyond = palette_tokens.mix(palette["background"], palette["neutral"], reach + 0.01)
     assert color_match.contrast(palette["foreground"], beyond) < color_match.MIN_TEXT_CONTRAST
 
 

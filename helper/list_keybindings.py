@@ -13,6 +13,8 @@ import ast
 import re
 from pathlib import Path
 
+from markdown_table import cell
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Human-readable labels for X11 modifier tokens. ``mod`` resolves to ``mod4`` via the
@@ -26,13 +28,8 @@ MOD_LABELS = {
 }
 
 
-def _escape(text: str) -> str:
-    """Make a string safe to drop into a markdown table cell."""
-    return text.replace("|", "\\|").replace("\n", " ").strip()
-
-
 def _code(text: str) -> str:
-    return f"`{_escape(text)}`"
+    return f"`{cell(text)}`"
 
 
 # --------------------------------------------------------------------------- qtile
@@ -123,7 +120,7 @@ def _qtile_section() -> str:
     lines.append("| Keys | Action | Description |")
     lines.append("| --- | --- | --- |")
     for _lineno, combo, action, description in rows:
-        lines.append(f"| {_code(combo)} | {_code(action)} | {_escape(description)} |")
+        lines.append(f"| {_code(combo)} | {_code(action)} | {cell(description)} |")
     lines.append("")
     lines.append(
         "Generated families "

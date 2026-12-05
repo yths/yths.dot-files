@@ -45,6 +45,7 @@ import sys
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from markdown_table import cell
 from utils import read_setup
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -58,10 +59,6 @@ try:  # the perceptual sections reuse the shared matcher in helper/color_match.p
     _HAVE_COLOUR = True
 except ImportError:
     _HAVE_COLOUR = False
-
-
-def _escape(text: str) -> str:
-    return str(text).replace("|", "\\|").replace("\n", " ").strip()
 
 
 def _load_active_config() -> dict | None:
@@ -103,8 +100,8 @@ def _palette_section(config: dict) -> str:
     lines.append("| --- | --- | --- |")
     for token in tokens:
         lines.append(
-            f"| `{_escape(token)}` | `{_escape(light.get(token, '—'))}` "
-            f"| `{_escape(dark.get(token, '—'))}` |"
+            f"| `{cell(token)}` | `{cell(light.get(token, '—'))}` "
+            f"| `{cell(dark.get(token, '—'))}` |"
         )
     lines.append("")
     lines.append(
@@ -674,7 +671,7 @@ def _vsc_matches(config: dict) -> dict[str, list[tuple[str, str, float]]]:
         defaults = patch_vsc.load_default_themes(directory)
     except OSError:
         return {}
-    palette_map = patch_vsc.build_palette_map(config["palette"])
+    palette_map = color_match.build_palette_map(config["palette"])
     matches = {}
     for mode in patch_vsc.MODES:
         rows = []
@@ -715,7 +712,7 @@ def _vsc_section(config: dict) -> str:
         lines.append("| VSCode key | Token | ΔE |")
         lines.append("| --- | --- | --- |")
         lines += [
-            f"| `{_escape(key)}` | `{_escape(token)}` | {delta:.1f} |"
+            f"| `{cell(key)}` | `{cell(token)}` | {delta:.1f} |"
             for key, token, delta in rows
         ]
     return "\n".join(lines)
@@ -745,8 +742,8 @@ def _usage_by_value_section(records: list[Usage]) -> str:
         lines += ["", f"#### `{value}`", "", "| App | Target | Field | How | Declared |",
                   "| --- | --- | --- | --- | --- |"]
         lines += [
-            f"| {_escape(r.app)} | `{_escape(r.target)}` | `{_escape(r.key)}` "
-            f"| {_escape(r.how)} | `{_escape(r.source)}` |"
+            f"| {cell(r.app)} | `{cell(r.target)}` | `{cell(r.key)}` "
+            f"| {cell(r.how)} | `{cell(r.source)}` |"
             for r in rows
         ]
     return "\n".join(lines)
@@ -761,7 +758,7 @@ def _usage_by_target_section(records: list[Usage]) -> str:
         lines += ["", f"#### `{target}` ({app})", "", "| Field | Value | How |",
                   "| --- | --- | --- |"]
         lines += [
-            f"| `{_escape(r.key)}` | `{_escape(r.value)}` | {_escape(r.how)} |" for r in rows
+            f"| `{cell(r.key)}` | `{cell(r.value)}` | {cell(r.how)} |" for r in rows
         ]
     return "\n".join(lines)
 
@@ -850,7 +847,7 @@ def _drift_section(config: dict) -> str:
                 token, delta = found.label, f"{found.delta:.1f}"
             else:
                 token, delta = "—", "drift"
-            lines.append(f"| `{_escape(label)}` | `{hex_value}` | `{_escape(token)}` | {delta} |")
+            lines.append(f"| `{cell(label)}` | `{hex_value}` | `{cell(token)}` | {delta} |")
         lines.append("")
     return "\n".join(lines).rstrip()
 
