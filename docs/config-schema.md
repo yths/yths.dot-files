@@ -85,12 +85,13 @@ block does not name is drawn as `bluetooth.device`.
 | `condition` | `"normal"` \| `"urgent"` | secondary state used to pick highlight wallpapers and emphasis colours |
 | `theme_mode` | `"automatic"` \| `"manual"` | whether `theme` is allowed to flip on its own (driven by the `location` stream's sunrise/sunset) |
 | `audio_mode` | `"automatic"` \| `"manual"` | whether the audio widget tracks the default output or stays on the output the user picked; defaults to `"automatic"` if absent |
+| `audio_output` | a sink name | the output the audio widget stays on while `audio_mode` is `"manual"`; absent until one is picked, and not read in automatic mode |
 
 The two `*_mode` keys answer the same question for different things — does this follow the system, or did the user pin it — so they share one name shape and one pair of values.
 
 When `theme_mode` is `"automatic"`, qtile flips `theme` between `"light"` and `"dark"` on sunrise/sunset transitions. When `"manual"`, the user owns `theme` directly.
 
-When `audio_mode` is `"automatic"`, the audio widget follows the default PipeWire/Pulse output's monitor source — flipped on by middle-click. Scrolling cycles output devices manually and persists the mode as `"manual"`; microphone inputs are never captured.
+When `audio_mode` is `"automatic"`, the audio widget follows the default PipeWire/Pulse output's monitor source. Middle-click flips between the two modes: going manual keeps the output the meter is showing. Scrolling steps to the next output and makes the mode `"manual"` as well. Either way the output is written to `audio_output` by its sink name — the index changes whenever the sink is made again — so a restart of qtile comes back to it. While that output is away, a headset that is switched off, the default stands in and `audio_output` is left as it is; the meter goes back when the output returns. Microphone inputs are never captured.
 
 > A configuration written before this rename used `mode` for `theme_mode`, and spelled `audio_mode`'s automatic value `"auto"`. `configuration/qtile/shared/state.py` translates both on read and persists the current form on the next write, so an existing file keeps working and migrates itself. Delete that translation once no machine is running an older file — it is tracked in [issues.md](issues.md).
 

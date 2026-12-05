@@ -1,4 +1,9 @@
-"""Capture output monitors in a disposable process, never from microphone inputs."""
+"""Capture output monitors in a disposable process, never from microphone inputs.
+
+An output is known by its sink's name. The index PipeWire gives a sink changes whenever the
+sink is made again -- a headset that reconnects, a restart of the audio server -- so only
+the name finds the same output later, and only the name is worth remembering.
+"""
 
 import ctypes
 import json
@@ -20,8 +25,13 @@ PA_STREAM_RECORD = 2
 
 
 def select_output(
-    sinks: list[dict[str, Any]], default: str, device_id: int | None, direction: int
+    sinks: list[dict[str, Any]], default: str, name: str | None, direction: int
 ) -> dict[str, Any] | None:
+    """The output ``direction`` steps on from the one called ``name``.
+
+    The default output stands in where no name is given, and where no output has that name:
+    a headset that is switched off is no reason for an empty meter.
+    """
     outputs = [
         sink for sink in sinks
         if isinstance(sink.get("index"), int)
@@ -29,7 +39,7 @@ def select_output(
         and isinstance(sink.get("monitor_source"), str)
         and sink["monitor_source"]
     ]
-    selected = next((sink for sink in outputs if sink["index"] == device_id), None)
+    selected = next((sink for sink in outputs if sink["name"] == name), None)
     if selected is None:
         selected = next((sink for sink in outputs if sink["name"] == default), None)
     if selected is None:
@@ -86,23 +96,42 @@ def output_monitors() -> list[dict[str, Any]]:
     return json.loads(result.stdout)
 
 
-def capture_worker(connection: Connection, num_bars: int, device_id: int | None, direction: int) -> None:
-    """Publish spectrum levels from output monitors in a disposable process."""
+def stand_in_is_over(default: str, name: str | None) -> bool:
+    """Whether the default output has changed, or the output called ``name`` is there again."""
+    if default_output() != default:
+        return True
+    if name is None:
+        return False
+    chosen = select_output(output_monitors(), default, name, 0)
+    return chosen is not None and chosen["name"] == name
+
+
+def capture_worker(connection: Connection, num_bars: int, name: str | None, direction: int) -> None:
+    """Publish spectrum levels from output monitors in a disposable process.
+
+    Each frame is the sink's index, its name and the levels. With no ``name`` the meter
+    follows the default output. With one it stays on that output, and shows the default
+    only for as long as the output is away.
+    """
     try:
         while True:
             default = default_output()
-            output = select_output(output_monitors(), default, device_id, direction)
+            output = select_output(output_monitors(), default, name, direction)
             if output is None:
                 return
+            if direction:
+                # A step is taken once: where it arrived is the output to stay on.
+                name, direction = output["name"], 0
+            stand_in = output["name"] != name
             monitor = OutputMonitor(output["monitor_source"])
             levels = numpy.zeros(num_bars)
             next_check = time.monotonic() + SINK_CHECK_SECONDS
             try:
                 while True:
                     levels = 0.8 * levels + 0.2 * shared.spectrum.levels(monitor.read(), num_bars)
-                    connection.send((output["index"], levels.tolist()))
-                    if device_id is None and not direction and time.monotonic() >= next_check:
-                        if default_output() != default:
+                    connection.send((output["index"], output["name"], levels.tolist()))
+                    if stand_in and time.monotonic() >= next_check:
+                        if stand_in_is_over(default, name):
                             break
                         next_check = time.monotonic() + SINK_CHECK_SECONDS
             finally:
@@ -117,16 +146,17 @@ def capture_worker(connection: Connection, num_bars: int, device_id: int | None,
 class AudioCapture:
     """Nonblocking output-monitor capture with bounded retries after worker failures."""
 
-    def __init__(self, num_bars: int, device_id: int | None = None) -> None:
+    def __init__(self, num_bars: int, output: str | None = None) -> None:
         self.num_bars = num_bars
-        self.device_id = device_id
+        #: The name of the output to stay on, or ``None`` to follow the default.
+        self.output = output
         self.direction = 0
         self._context = multiprocessing.get_context("spawn")
         self._process = None
         self._connection: Connection | None = None
         self._next_start = 0.0
 
-    def read(self) -> tuple[int, list[float]] | None:
+    def read(self) -> tuple[int, str, list[float]] | None:
         """Read available frames without waiting for capture or device enumeration."""
         if self._process is not None and not self._process.is_alive():
             self.close()
@@ -136,7 +166,7 @@ class AudioCapture:
                 return None
             receiver, sender = self._context.Pipe(duplex=False)
             self._process = self._context.Process(
-                target=capture_worker, args=(sender, self.num_bars, self.device_id, self.direction), daemon=True,
+                target=capture_worker, args=(sender, self.num_bars, self.output, self.direction), daemon=True,
             )
             try:
                 self._process.start()
@@ -156,15 +186,17 @@ class AudioCapture:
             self.close()
             self._next_start = time.monotonic() + RETRY_SECONDS
         if latest is not None:
-            if self.device_id is not None or self.direction:
-                self.device_id = latest[0]
+            # A worker started again after this one stays where the step arrived. An output
+            # asked for by name is kept as asked, also while the default stands in for it.
+            if self.direction:
+                self.output = latest[1]
             self.direction = 0
         return latest
 
-    def select(self, device_id: int | None = None, direction: int = 0) -> None:
+    def select(self, output: str | None = None, direction: int = 0) -> None:
         """Restart capture on a fresh output list without blocking Qtile."""
         self.close()
-        self.device_id = device_id
+        self.output = output
         self.direction = direction
         self._next_start = 0.0
 

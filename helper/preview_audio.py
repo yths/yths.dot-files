@@ -8,12 +8,14 @@ so what appears here is what the bar will draw.
 
 Usage::
 
-    python helper/preview_audio.py --list          # outputs, with their sink indices
+    python helper/preview_audio.py --list          # outputs, with their sink indices and names
     python helper/preview_audio.py                 # preview the system default output
     python helper/preview_audio.py --device 31     # preview a specific sink
     python helper/preview_audio.py --device analog # ... or the first whose name matches
 
-Pass the chosen index to ``WidgetAudio(device_id=...)`` in ``configuration/qtile/config.py``.
+The bar's cell is put on an output with the mouse wheel, and shows that output's index beside
+the meter while it changes. It keeps the output by name, in ``state.audio_output`` of
+``~/.config/config.json``.
 """
 
 import argparse
@@ -39,7 +41,7 @@ DEFAULT_NUM_BARS = 16
 
 
 def list_devices() -> int:
-    """Print output sinks with the indices the widget expects."""
+    """Print the output sinks: the index the bar's cell shows, and the name it keeps."""
     try:
         outputs = shared.audio_capture.output_monitors()
         default = shared.audio_capture.default_output()

@@ -37,12 +37,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       moves the external monitor. The keys act on the right screens; only the text is wrong.
       Reported by review, not reproduced here.
 
-- [ ] `audio_mode = "manual"` remembers that it is manual, not which output
-    - (2026-12-05) the audio cell passes its own `device_id` in manual mode, and `config.py`
-      gives it none, so after a restart manual follows the default sink exactly as automatic
-      does. `docs/config-schema.md` says it stays on the output the user picked.
-      `last_active_sink` is assigned in three places and read in none.
-
 - [ ] `config.py` has start-up fallbacks that cannot work
     - (2026-12-05) with no `~/.config/config.json` it falls back to `{"font_size": 10}` and
       raises `KeyError` on the next line, and nothing reads `font_size`. `except
