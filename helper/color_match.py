@@ -235,6 +235,62 @@ def legible(value: str, background: str, candidates: list) -> str | None:
     return max(candidates, key=lambda candidate: contrast(candidate["hex"], background) or 0)["hex"]
 
 
+#: The smallest difference an eye reliably notices, as a CAM16-UCS distance.
+JUST_NOTICEABLE = 2.0
+
+
+def nearest_in_hue(value: str, candidates: list) -> Match | None:
+    """The candidate closest to ``value`` in hue and chroma, whatever its lightness.
+
+    For a colour whose lightness is the thing that has to change. :func:`nearest` weighs
+    lightness with the rest, so of the dark colours a light page can carry, the nearest to a
+    pale yellow is a grey: nothing dark is near it, and a grey is at least not a different
+    hue. Measured in the chroma plane alone, the nearest is the dark yellow.
+
+    Candidates no further apart there than an eye can tell are one hue, and of those the
+    nearest in lightness wins -- which is what picks, for a grey, the grey most like it.
+    ``delta`` is the distance in the plane. ``None`` if ``value`` is not a colour.
+    """
+    rgb = to_rgb(value)
+    if rgb is None or not candidates:
+        return None
+    target = _cam16(rgb)
+
+    def apart(candidate: dict[str, Any]) -> float:
+        there = candidate["cam16"]
+        return float(((target[1] - there[1]) ** 2 + (target[2] - there[2]) ** 2) ** 0.5)
+
+    closest = min(apart(candidate) for candidate in candidates)
+    best = min(
+        (c for c in candidates if apart(c) <= closest + JUST_NOTICEABLE),
+        key=lambda candidate: abs(float(target[0] - candidate["cam16"][0])),
+    )
+    return Match(best["label"], best["hex"], apart(best))
+
+
+def legible_colour(
+    value: str, background: str, candidates: list, floor: float = MIN_TEXT_CONTRAST
+) -> str | None:
+    """The candidate of ``value``'s hue that reads as text on ``background``.
+
+    :func:`legible` re-picks a label from the greys, because a label that was grey means
+    nothing by being teal. Code is the other case: a syntax colour means what it does by its
+    hue. So this keeps the hue and lets the lightness go: among the candidates that reach
+    ``floor`` against the background, :func:`nearest_in_hue`; failing any, whichever
+    contrasts most. ``None`` if ``value`` or ``background`` is not a colour.
+    """
+    if to_rgb(value) is None or to_rgb(background) is None or not candidates:
+        return None
+    readable = [
+        candidate for candidate in candidates
+        if (contrast(candidate["hex"], background) or 0) >= floor
+    ]
+    if readable:
+        found = nearest_in_hue(value, readable)
+        return found.hex if found else None
+    return max(candidates, key=lambda candidate: contrast(candidate["hex"], background) or 0)["hex"]
+
+
 def with_legible_text(
     colours: dict[str, Any],
     originals: dict[str, Any],

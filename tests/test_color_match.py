@@ -271,6 +271,49 @@ def test_muted_text_is_a_grey_text_may_be_re_picked_from() -> None:
     assert color_match.legible("#616161", "#e3e3e3", GREYS) == "#404040"
 
 
+# ------------------------------------------------------------ a colour that must read
+#
+# One Dark's pale yellow, on a light page whose yellows are olives. The nearest token is a
+# grey or the page itself; the nearest *yellow* is dark, and dark is what the page needs.
+
+ON_A_LIGHT_PAGE = color_match.build_palette_map({"light": {
+    "background": "#fffaf9", "neutral": "#83807f", "foreground_muted": "#6b6969",
+    "foreground": "#383737", "yellow": "#505100", "green": "#015223", "blue": "#00455d",
+}})["light"]
+
+
+def test_the_nearest_colour_to_a_pale_one_is_not_its_hue() -> None:
+    """What the hue-keeping search is for: the plain one answers with the page."""
+    assert checked.nearest("#e5c07b", ON_A_LIGHT_PAGE).label == "background"
+    found = color_match.nearest_in_hue("#e5c07b", ON_A_LIGHT_PAGE)
+    assert found is not None
+    assert found.label == "yellow"
+
+
+def test_a_grey_is_nearest_in_hue_to_the_grey_most_like_it() -> None:
+    """The greys are one hue, so lightness decides among them."""
+    found = color_match.nearest_in_hue("#7f848e", ON_A_LIGHT_PAGE)
+    assert found is not None
+    assert found.label == "neutral"
+    assert color_match.nearest_in_hue("not a colour", ON_A_LIGHT_PAGE) is None
+
+
+def test_a_colour_that_must_read_keeps_its_hue_and_gives_up_its_lightness() -> None:
+    assert color_match.legible_colour("#e5c07b", "#fffaf9", ON_A_LIGHT_PAGE) == "#505100"
+    assert color_match.legible_colour("#98c379", "#fffaf9", ON_A_LIGHT_PAGE) == "#015223"
+
+
+def test_a_grey_that_must_read_is_the_nearest_grey_that_does() -> None:
+    """`neutral` is the grey most like a comment's and is 3.8:1 on this page."""
+    assert color_match.legible_colour("#7f848e", "#fffaf9", ON_A_LIGHT_PAGE) == "#6b6969"
+
+
+def test_when_no_colour_reads_the_most_contrasting_one_is_taken() -> None:
+    pale = [c for c in ON_A_LIGHT_PAGE if c["label"] in ("background", "neutral")]
+    assert color_match.legible_colour("#e5c07b", "#fffaf9", pale) == "#83807f"
+    assert color_match.legible_colour("not a colour", "#fffaf9", pale) is None
+
+
 # ---------------------------------------------------------------------------- washes
 #
 # A highlight under text that keeps its own colours cannot be the full colour: selected code

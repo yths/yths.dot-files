@@ -4,6 +4,11 @@ Maps the active palette's semantic tokens to VSCode editor colors and token colo
 perceptual nearest-color matching (``colour`` library, sRGB → XYZ → ΔE). Handles both
 light and dark variants from the active theme bundle.
 
+A match is of one colour at a time, so what is read is looked at again against what it
+is read on: a label against its background (:func:`color_match.with_legible_text`), a list
+row's label against the wash under it (:func:`with_legible_rows`), code against the editor
+(:func:`with_legible_code`).
+
 One thing is declared rather than matched: what is selected, where the selecting is
 happening (:func:`selection_settings`). The palette draws focus one way on every surface,
 and a stock theme's selection is as often a pale grey as its accent, so its nearest token
@@ -190,9 +195,15 @@ def build_themes(
             ),
             candidates,
         )
-        # Last, so that nothing above takes a declared pair for a match to be repaired.
+        themes[mode] = with_legible_code(themes[mode], theme, candidates)
+        # Last: nothing above may take a declared pair for a match to be repaired, and the
+        # wash under selected code is measured against the syntax colours as they end up.
         themes[mode]["colors"].update(selection_settings(themes[mode], theme, candidates))
     return themes
+
+
+#: What code is drawn on, and so what a wash under selected code is laid over.
+CODE_SURFACE = "editor.background"
 
 
 def _background_for(key: str) -> str | None:
@@ -277,6 +288,72 @@ def with_legible_rows(colors: dict, candidates: list) -> dict:
     return legible
 
 
+# ------------------------------------------------------------------------------ code
+#
+# A syntax rule has no background beside it to be paired with: every one is drawn on the
+# editor. And the syntax rules are a dark theme's in both templates, so on a light page the
+# nearest token to a pale yellow is the page itself -- a class's name, drawn in the colour
+# it is drawn on.
+
+
+def _foreground(rule: object) -> str | None:
+    """The colour a syntax or semantic rule draws in, if it is one this patcher sets."""
+    if isinstance(rule, dict):
+        rule = (rule.get("settings") or rule).get("foreground")
+    return rule if _opaque(rule) else None
+
+
+def _with_foreground(rule: object, colour: str) -> object:
+    if not isinstance(rule, dict):
+        return colour
+    if "settings" in rule:
+        return {**rule, "settings": {**rule["settings"], "foreground": colour}}
+    return {**rule, "foreground": colour}
+
+
+def syntax_colors(theme: dict) -> set[str]:
+    """Every opaque colour ``theme`` draws code in, by its syntax and its semantic rules."""
+    rules = [*theme.get("tokenColors", []), *theme.get("semanticTokenColors", {}).values()]
+    return {colour for colour in map(_foreground, rules) if colour is not None}
+
+
+def with_legible_code(theme: dict, stock: dict, candidates: list) -> dict:
+    """``theme`` with every syntax colour that does not read on the editor re-picked.
+
+    Code is body text, so it is held to ``color_match.MIN_TEXT_CONTRAST`` against
+    ``editor.background``. A rule that falls short is re-picked by
+    :func:`color_match.legible_colour`, starting from the colour ``stock`` gives it -- the
+    one the theme meant -- so it keeps its hue and gives up the lightness that cost it the
+    page. Translucent colours are left alone, and so is a theme with no editor in it.
+    """
+    surface = theme.get("colors", {}).get(CODE_SURFACE)
+    if not _opaque(surface):
+        return theme
+    candidates = color_match.filter_candidates("foreground", candidates)
+
+    def read(rule: object, meant: object) -> object:
+        colour = _foreground(rule)
+        if colour is None or (color_match.contrast(colour, surface) or 0) >= color_match.MIN_TEXT_CONTRAST:
+            return rule
+        chosen = color_match.legible_colour(_foreground(meant) or colour, surface, candidates)
+        return rule if chosen is None else _with_foreground(rule, chosen)
+
+    result = dict(theme)
+    if "tokenColors" in theme:
+        meant = stock.get("tokenColors", [])
+        result["tokenColors"] = [
+            read(rule, meant[index] if index < len(meant) else rule)
+            for index, rule in enumerate(theme["tokenColors"])
+        ]
+    if "semanticTokenColors" in theme:
+        meant_by_name = stock.get("semanticTokenColors", {})
+        result["semanticTokenColors"] = {
+            name: read(rule, meant_by_name.get(name, rule))
+            for name, rule in theme["semanticTokenColors"].items()
+        }
+    return result
+
+
 # ------------------------------------------------------------------ what is selected
 #
 # docs/palette-semantics.md: what has focus is a filled ``highlight`` block with ``background``
@@ -318,27 +395,14 @@ SELECTED_BLOCKS: dict[str, tuple[str, ...]] = {
 #: wash is measured on; the others take the same, so a selection looks one way.
 SELECTED_WASHES = ("editor.selectionBackground", "selection.background")
 
-#: The surface under that wash, the body text read on it, and the selection the editor
+#: The body text read on that wash, over ``CODE_SURFACE``, and the selection the editor
 #: leaves behind when it loses focus: a wash too, and the one a live selection must outdo.
-WASHED_SURFACE = "editor.background"
 WASHED_TEXT = ("editor.foreground", "foreground", "input.foreground")
 FADED_SELECTION = "editor.inactiveSelectionBackground"
 
 #: What marks a live selection and has nothing drawn on it: the outline of a selected row,
 #: which then is the block's own edge, and the selection's place in the minimap.
 SELECTION_MARKS = ("list.focusAndSelectionOutline", "minimap.selectionHighlight")
-
-
-def syntax_colors(theme: dict) -> set[str]:
-    """Every opaque colour ``theme`` draws code in, by its syntax and its semantic rules."""
-    found = [
-        (rule.get("settings") or {}).get("foreground")
-        for rule in theme.get("tokenColors", [])
-        if isinstance(rule, dict)
-    ]
-    for rule in theme.get("semanticTokenColors", {}).values():
-        found.append(rule.get("foreground") if isinstance(rule, dict) else rule)
-    return {value for value in found if _opaque(value)}
 
 
 def selection_tokens(colors: dict, candidates: list) -> dict[str, str]:
@@ -367,7 +431,7 @@ def selection_tokens(colors: dict, candidates: list) -> dict[str, str]:
             tokens[block] = "highlight"
             tokens.update(dict.fromkeys(drawn, text))
     marks = [key for key in SELECTION_MARKS if key in colors]
-    if _opaque(colors.get(WASHED_SURFACE)) and SELECTED_WASHES[0] in colors:
+    if _opaque(colors.get(CODE_SURFACE)) and SELECTED_WASHES[0] in colors:
         marks += [key for key in SELECTED_WASHES if key in colors]
     tokens.update(dict.fromkeys(marks, "highlight"))
     return tokens
@@ -384,8 +448,8 @@ def selection_wash(theme: dict, stock: dict, accent: str) -> str | None:
     less than what was, and costs the text on it no more than that already does.
     """
     colors, stock_colors = theme.get("colors", {}), stock.get("colors", {})
-    surface = colors.get(WASHED_SURFACE)
-    stock_surface = stock_colors.get(WASHED_SURFACE, "")
+    surface = colors.get(CODE_SURFACE)
+    stock_surface = stock_colors.get(CODE_SURFACE, "")
     stock_selection = color_match.over(stock_colors.get(SELECTED_WASHES[0], ""), stock_surface)
     if not _opaque(surface) or stock_selection is None:
         return None

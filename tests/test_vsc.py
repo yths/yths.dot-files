@@ -326,6 +326,80 @@ def test_a_palette_without_surface_greys_keeps_its_match() -> None:
     assert patch_vsc.with_legible_rows(colors, bare["light"]) == colors
 
 
+# ------------------------------------------------------------------------------ code
+#
+# Both templates carry a dark theme's syntax rules. In light mode the palette's nearest token
+# to its pale yellow was the page: 34 rules -- class names, namespaces, imports, Python's
+# `self` -- drawn in the colour they are drawn on. A rule has no background key beside it for
+# `with_legible_text` to pair it with.
+
+LIGHT_PAGE = color_match.build_palette_map({"light": {
+    "background": "#fffaf9", "surface": "#e3dfde", "neutral": "#83807f",
+    "foreground": "#383737", "yellow": "#505100", "red": "#7a230e",
+}})["light"]
+
+CODE: dict[str, Any] = {
+    "colors": {"editor.background": "#ffffff", "editor.foreground": "#000000"},
+    "tokenColors": [
+        {"name": "Classes", "scope": "entity.name.class", "settings": {"foreground": "#e5c07b"}},
+        {"name": "Keywords", "scope": "keyword", "settings": {"foreground": "#8a2a12", "fontStyle": "italic"}},
+        {"name": "Unstyled", "scope": "meta.embedded", "settings": {}},
+        {"name": "Faint", "scope": "comment", "settings": {"foreground": "#e5c07b80"}},
+    ],
+    "semanticTokenColors": {
+        "variable.defaultLibrary": {"foreground": "#e5c07b"},
+        "enumMember": "#e5c07b",
+        "keyword": "#8a2a12",
+    },
+}
+
+
+def _code(stock: dict = CODE, candidates: list = LIGHT_PAGE) -> tuple[dict, dict]:
+    """``stock`` recoloured rule by rule, and the same with what does not read re-picked."""
+    plain = patch_vsc.dict_replace_value(stock, candidates)
+    return plain, patch_vsc.with_legible_code(plain, stock, candidates)
+
+
+def test_a_syntax_colour_matched_to_the_page_is_re_picked_in_its_own_hue() -> None:
+    plain, read = _code()
+    assert plain["tokenColors"][0]["settings"]["foreground"] == "#fffaf9", "the page itself"
+    assert read["tokenColors"][0]["settings"]["foreground"] == "#505100"
+    assert read["tokenColors"][0]["scope"] == "entity.name.class", "the rest of the rule is kept"
+
+
+def test_a_syntax_colour_that_reads_is_left_where_it_matched() -> None:
+    plain, read = _code()
+    assert read["tokenColors"][1] == plain["tokenColors"][1]
+    assert read["tokenColors"][1]["settings"]["fontStyle"] == "italic"
+    assert read["semanticTokenColors"]["keyword"] == "#7a230e"
+
+
+def test_a_rule_without_an_opaque_colour_is_left_alone() -> None:
+    plain, read = _code()
+    assert read["tokenColors"][2] == plain["tokenColors"][2]
+    assert read["tokenColors"][3] == plain["tokenColors"][3], "translucent: it reads against a mix"
+
+
+def test_the_semantic_rules_are_held_to_the_page_too_in_either_form() -> None:
+    _, read = _code()
+    assert read["semanticTokenColors"]["variable.defaultLibrary"] == {"foreground": "#505100"}
+    assert read["semanticTokenColors"]["enumMember"] == "#505100"
+
+
+def test_a_theme_with_no_editor_in_it_keeps_its_syntax_colours() -> None:
+    stock = {"tokenColors": CODE["tokenColors"]}
+    plain, read = _code(stock)
+    assert read == plain
+
+
+def test_code_is_made_legible_through_build_themes() -> None:
+    palette_map = color_match.build_palette_map({mode: {
+        "background": "#fffaf9", "foreground": "#383737", "yellow": "#505100", "red": "#7a230e",
+    } for mode in patch_vsc.MODES})
+    themes = patch_vsc.build_themes(dict.fromkeys(patch_vsc.MODES, CODE), palette_map, "nearest_neighbor")
+    assert themes["light"]["tokenColors"][0]["settings"]["foreground"] == "#505100"
+
+
 # ------------------------------------------------------------------ what is selected
 #
 # Matched like everything else, the selected row of a list was `neutral` in one palette and
@@ -522,7 +596,7 @@ def test_no_bundle_draws_a_selection_that_cannot_be_seen_or_read(
                     f"{where}: {key} is {ratio:.2f}:1 on its block, and a grey reaches {best:.2f}"
                 )
 
-        surface = colors[patch_vsc.WASHED_SURFACE]
+        surface = colors[patch_vsc.CODE_SURFACE]
         faded = colors[patch_vsc.FADED_SELECTION]
         for key in patch_vsc.SELECTED_WASHES:
             assert colors[key].startswith(accent) and len(colors[key]) == 9, f"{where}: {key}"
@@ -541,6 +615,28 @@ def test_no_bundle_draws_a_selection_that_cannot_be_seen_or_read(
                 owed = min(floor, checked.contrast(text, faded))
                 ratio = checked.contrast(text, seen)
                 assert ratio >= owed - 0.1, f"{where}: {text} is {ratio:.2f}:1 under {key}"
+
+
+# And for code: whatever a bundle's colours are, every syntax colour reads on the editor, or
+# is the most any colour the palette has can.
+@pytest.mark.slow
+@pytest.mark.parametrize("method", ["nearest_neighbor", "reference"])
+@pytest.mark.parametrize(("name", "palette"), _bundles(), ids=lambda value: str(value)[:16])
+def test_no_bundle_draws_code_that_cannot_be_read(name: str, palette: dict, method: str) -> None:
+    directory = pathlib.Path(patch_vsc.__file__).resolve().parent.parent / "configuration" / "vscode"
+    palette_map = color_match.build_palette_map(palette)
+    themes = patch_vsc.build_themes(patch_vsc.load_default_themes(str(directory)), palette_map, method)
+    for mode, theme in themes.items():
+        surface = theme["colors"][patch_vsc.CODE_SURFACE]
+        written = palette_map["dark"] if method == "reference" else palette_map[mode]
+        best = max(checked.contrast(candidate["hex"], surface) for candidate in written)
+        colours = patch_vsc.syntax_colors(theme)
+        assert colours, f"{name} {mode}: the theme draws code in no colour at all"
+        for colour in colours:
+            ratio = checked.contrast(colour, surface)
+            assert ratio >= min(color_match.MIN_TEXT_CONTRAST, best), (
+                f"{name} {mode} ({method}): code in {colour} is {ratio:.2f}:1 on the editor"
+            )
 
 
 @pytest.mark.slow
