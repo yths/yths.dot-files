@@ -93,14 +93,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       `palette.pkl` unlink in `install.py`, and the stand-in palette tokens completed in
       `config.py` and at install time. All can go once every machine has migrated.
 
-- [ ] `~/.config/config.json` is replaced in two steps
-    - (2026-12-05) `write_configuration` in `install.py` renames the live file away and then
-      writes the new one, and `--migrate` runs on a desktop whose widgets read and write that
-      file: one that looks in between finds nothing and drops its change. A migration also
-      reads the file, works for a while, and writes back, so a state change in that window is
-      lost. `shared/state.py` and `helper/bluetooth_icon.py` already write to a temporary
-      file and replace. `patch_vsc.py` writes VSCode's `settings.json` in place the same way.
-
 - [ ] The reload reports success whatever happened
     - (2026-12-05) `reload_applications` drops every return code, so "All configurations
       reloaded" is printed when `qtile ... restart` failed. `patch_vsc.main` returns 0 when

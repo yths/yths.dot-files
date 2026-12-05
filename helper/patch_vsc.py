@@ -24,7 +24,7 @@ from typing import TypeGuard
 
 import color_match
 import palette_tokens
-from utils import logger, template_path
+from utils import logger, replace_file, template_path
 
 
 def dict_replace_value(d: dict, colors: list, lookup_colors: list | None = None) -> dict:
@@ -513,8 +513,8 @@ def apply_to_user_settings(theme: dict, base_theme_id: str | None = None) -> boo
     user_settings["workbench.colorCustomizations"] = theme.get("colors", {})
     if base_theme_id is not None:
         user_settings["workbench.colorTheme"] = base_theme_id
-    with open(template_path("vscode", "settings.json"), "w") as handle:
-        json.dump(user_settings, handle, indent=4)
+    # Renamed into place: VSCode watches this file and reads it the moment it changes.
+    replace_file(template_path("vscode", "settings.json"), json.dumps(user_settings, indent=4))
     logger.info("Patched Visual Studio Code settings.")
     return True
 

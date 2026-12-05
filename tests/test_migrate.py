@@ -285,3 +285,49 @@ def test_migrating_in_place_replaces_the_legacy_palette_link(
     assert not legacy.is_symlink()
     palette = tmp_path / ".config" / "palette.json"
     assert palette.resolve() == (two_bundles / "wanted" / "palette.json").resolve()
+
+
+# A migration reads the file, works for seconds, and writes it back. A widget that recorded
+# a state in between -- the theme at sunset, a pinned audio mode -- had it overwritten with
+# what the migration read before.
+def test_a_state_recorded_while_migrating_is_not_overwritten(
+    two_bundles: pathlib.Path, installed: dict, tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    installed["name"] = "wanted"
+    path = tmp_path / ".config" / "config.json"
+    path.write_text(json.dumps(installed))
+    monkeypatch.setattr(install, "generate_application_configuration", lambda _c: None)
+    migrate = install.migrate_configuration
+
+    def migrate_while_a_widget_writes(bundle_path: str, existing: dict) -> tuple[dict, list[str]]:
+        current = json.loads(path.read_text())
+        current["state"]["theme"] = "recorded-meanwhile"
+        path.write_text(json.dumps(current))
+        return migrate(bundle_path, existing)
+
+    monkeypatch.setattr(install, "migrate_configuration", migrate_while_a_widget_writes)
+    assert install.run_migration(str(two_bundles), "wanted") == 0
+    assert json.loads(path.read_text())["state"]["theme"] == "recorded-meanwhile"
+
+
+def test_the_configuration_is_backed_up_by_copy_and_never_absent(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    path = tmp_path / ".config" / "config.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"name": "before"}')
+    seen = []
+    replace = install.replace_file
+
+    def replace_and_look(target: str, text: str) -> None:
+        seen.append(json.loads(path.read_text())["name"])
+        replace(target, text)
+
+    monkeypatch.setattr(install, "replace_file", replace_and_look)
+    install.write_configuration({"name": "after"})
+    assert seen == ["before"], "the old file has to be there until the new one replaces it"
+    assert json.loads(path.read_text())["name"] == "after"
+    (backup,) = path.parent.glob("config.json.*.bak")
+    assert json.loads(backup.read_text())["name"] == "before"

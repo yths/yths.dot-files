@@ -10,6 +10,7 @@ the repository file -- which is what lets a theme switch and a hand edit under
 lands on a tracked file.
 """
 
+import contextlib
 import getpass
 import glob
 import json
@@ -190,6 +191,31 @@ def monitor_average(configuration: dict[str, Any], key: str) -> float | None:
     if not values:
         return None
     return sum(values) / len(values)
+
+
+def replace_file(path: str, text: str) -> None:
+    """Write ``text`` to ``path`` so that a reader finds the old file or the new one.
+
+    For the files a running program reads while they are written: qtile's widgets read and
+    rewrite ``~/.config/config.json`` many times a minute, and VSCode watches its settings.
+    Opened for writing in place, such a file is empty and then partial for as long as the
+    write takes, and a reader in that moment gets nothing it can parse. So the text goes to
+    a file beside it and is renamed over it, which the reader sees as one step. Beside it,
+    because a rename is only that within one filesystem; through any link, because the name
+    a program reads may be a link to the file, and renaming over the link would cut it.
+    """
+    target = os.path.realpath(path)
+    temporary = f"{target}.{os.getpid()}.tmp"
+    try:
+        with open(temporary, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, target)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(temporary)
+        raise
 
 
 def install_link(source_path: str, destination_path: str, name: str | None = None) -> None:

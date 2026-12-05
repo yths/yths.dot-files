@@ -299,3 +299,33 @@ def test_the_installer_says_so_when_this_machine_has_no_profile_at_all() -> None
     mapping = {"monitors": {}, "hosts": {"elsewhere": {"HDMI-1": "other"}}}
     (line,) = install.display_calibration(mapping, "here", [("1", "eDP-1")], {})
     assert line.startswith("No display profile is recorded")
+
+
+# ~/.config/config.json was renamed away and then written in place, on a desktop whose
+# widgets read it all the time: one that looked in between found no file, or half of one.
+def test_a_file_is_replaced_in_one_step_and_survives_a_write_that_fails(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = tmp_path / "config.json"
+    target.write_text("old")
+    utils.replace_file(str(target), "new")
+    assert target.read_text() == "new"
+
+    def fail(_descriptor: int) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(utils.os, "fsync", fail)
+    with pytest.raises(OSError, match="disk full"):
+        utils.replace_file(str(target), "never")
+    assert target.read_text() == "new"
+    assert [path.name for path in tmp_path.iterdir()] == ["config.json"]
+
+
+def test_replacing_a_file_reached_through_a_link_keeps_the_link(tmp_path: pathlib.Path) -> None:
+    real = tmp_path / "repository" / "settings.json"
+    real.parent.mkdir()
+    real.write_text("old")
+    link = tmp_path / "settings.json"
+    link.symlink_to(real)
+    utils.replace_file(str(link), "new")
+    assert link.is_symlink() and real.read_text() == "new"

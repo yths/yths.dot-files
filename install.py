@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import time
@@ -55,6 +56,7 @@ from utils import (
     merge_overrides,
     missing_credentials,
     read_setup,
+    replace_file,
 )
 
 #: The repository this installer is part of, resolved through any symlink. Deliberately not
@@ -428,11 +430,35 @@ def write_configuration(configuration: dict[str, Any]) -> None:
     if os.path.exists(path):
         logger.info(f"Global configuration already exists at {path}.")
         timestamp = int(time.time())
-        os.rename(path, f"{path}.{timestamp}.bak")
+        # A copy, and the new file renamed over the old: on a running desktop the widgets
+        # read this file all the time, and one that found it moved away, or half written,
+        # dropped whatever it was about to record.
+        shutil.copy2(path, f"{path}.{timestamp}.bak")
         logger.info(f"Backed up existing global configuration to {path}.{timestamp}.bak.")
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(configuration, handle, indent=4)
+    replace_file(path, json.dumps(configuration, indent=4))
     logger.info(f"Installed global configuration to {path}.")
+
+
+#: What qtile itself writes into ``~/.config/config.json`` while the desktop runs: the state
+#: a widget records, and the monitors as they were last plugged.
+RUNTIME_OWNED = ("state", "monitors")
+
+
+def with_runtime_changes(configuration: dict[str, Any], path: str) -> dict[str, Any]:
+    """``configuration`` with what qtile has written to ``path`` since it was read.
+
+    A migration reads the file, asks fontconfig, relinks the palette, and only then writes
+    it back -- seconds, on a desktop whose widgets are writing to the same file. Whatever
+    they recorded in that time was overwritten with what had been read before it. So the two
+    blocks qtile owns are taken from the file once more, immediately before it is replaced.
+    """
+    try:
+        with open(path, encoding="utf-8") as handle:
+            current = json.load(handle)
+    except (OSError, ValueError):
+        return configuration
+    kept = {key: current[key] for key in RUNTIME_OWNED if key in current}
+    return {**configuration, **kept}
 
 
 def generate_application_configuration(configuration: dict[str, Any]) -> None:
@@ -537,6 +563,7 @@ def run_migration(
     logger.info(f"Migrating {path} against the {selected} bundle:")
     for change in changes:
         logger.info(f"  {change}")
+    configuration = with_runtime_changes(configuration, path)
     write_configuration(configuration)
     generate_application_configuration(configuration)
 
