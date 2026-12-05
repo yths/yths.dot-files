@@ -54,7 +54,12 @@ ignore = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Quiet by default: the gate prints one line per check, and a wall of dots buries it.
-addopts = "--quiet --no-header"
+addopts = "--quiet --no-header --strict-markers"
+# A commit runs everything but these, and a push runs these too: see helper/hooks/.
+markers = [
+    "slow: takes seconds, where the rest of the suite takes none",
+    "network: asks a package repository, so it needs one in reach",
+]
 
 [tool.ruff.lint.pylint]
 # The web-greeter preview server dispatches URLs with one `return` per route, which reads

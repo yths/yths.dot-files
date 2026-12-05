@@ -35,11 +35,14 @@ this for you; a clone made only to edit needs the command.
 Three checks run on every commit and refuse it if any fails:
 
 ```bash
-ruff check .                    # lint and type-annotation enforcement
-pytest                          # the pure logic; see tests/README.md
-python helper/gendocs.py        # regenerate the marker blocks in the docs
-python helper/gendocs.py --check   # ...or just fail if they are stale
+ruff check .                              # lint and type-annotation enforcement
+pytest -m 'not slow and not network'      # the pure logic; see tests/README.md
+python helper/gendocs.py                  # regenerate the marker blocks in the docs
+python helper/gendocs.py --check          # ...or just fail if they are stale
 ```
+
+A push runs plain `pytest`: every test, including the few marked `slow` or `network` that a
+commit leaves out so that it takes seconds.
 
 `gendocs.py` does more than regenerate: it refuses to run while a structural rule is
 broken — a non-widget under `configuration/qtile/widgets/`, a module named in

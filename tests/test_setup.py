@@ -331,6 +331,7 @@ def test_the_colour_package_carries_its_hidden_dependency() -> None:
 
 # A package name nobody has typed into pacman is only ever found on the fresh machine. This
 # ran there as "No AUR package found for python-pycairo", which the eye slides past.
+@pytest.mark.network
 def test_every_package_name_resolves_in_the_repositories_or_the_aur(setup: dict) -> None:
     if shutil.which("pacman") is None or shutil.which("yay") is None:
         pytest.skip("needs pacman and yay to ask")

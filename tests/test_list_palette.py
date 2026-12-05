@@ -358,6 +358,7 @@ def test_every_palette_token_reaches_at_least_one_consumer() -> None:
     )
 
 
+@pytest.mark.slow
 @pytest.mark.skipif(not list_palette._HAVE_COLOUR, reason="needs the colour library")
 def test_a_token_no_patcher_names_is_still_one_the_matchers_use() -> None:
     """Otherwise ``MATCHED_ONLY`` is a place to park a token nothing reads at all."""
@@ -375,6 +376,7 @@ def test_a_token_no_patcher_names_is_still_one_the_matchers_use() -> None:
 # the pre-commit hook would refuse a commit on every install but the one that generated it --
 # which is exactly what switching themes used to do, back when the hex values were read from
 # `~/.config/config.json`.
+@pytest.mark.slow
 def test_nothing_in_the_block_reads_the_active_install(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -395,6 +397,7 @@ def test_the_palette_shown_is_the_configured_bundles() -> None:
     assert config["palette"] == shipped
 
 
+@pytest.mark.slow
 def test_the_markdown_is_the_same_on_a_second_run() -> None:
     assert list_palette.generate_markdown() == list_palette.generate_markdown()
 

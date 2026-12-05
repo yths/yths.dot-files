@@ -6,7 +6,10 @@
 #
 # Bypass a single commit with `git commit --no-verify` when you genuinely need to.
 #
-# Both checks run against the working tree, not the staged snapshot, so unstaged work
+# The tests marked slow or network are left to helper/hooks/pre-push, which runs every one:
+# a commit should take seconds, and a push is rare enough to wait for.
+#
+# The checks run against the working tree, not the staged snapshot, so unstaged work
 # can fail the gate too. That is deliberate: the qtile config is loaded from this tree
 # live, so "the tree is clean" is the property worth defending.
 
@@ -32,7 +35,7 @@ printf '  tests    '
 if ! command -v pytest >/dev/null 2>&1; then
     printf 'SKIP  pytest is not installed (yay -S python-pytest)\n'
     status=1
-elif output="$(pytest 2>&1)"; then
+elif output="$(pytest -m 'not slow and not network' 2>&1)"; then
     printf 'ok\n'
 else
     printf 'FAIL\n%s\n\n' "$output"

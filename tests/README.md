@@ -10,7 +10,14 @@ pytest tests/test_state.py -v
 ```
 
 `helper/hooks/pre-commit` runs them alongside `ruff` and `gendocs.py`, so a commit that
-breaks one is refused.
+breaks one is refused. It leaves out the tests marked `slow` (seconds each) and `network`
+(asks a package repository); `helper/hooks/pre-push` runs every one. Mark a new test that
+way when it belongs there:
+
+```python
+@pytest.mark.slow
+def test_the_whole_document_is_the_same_on_a_second_run() -> None: ...
+```
 
 ## What Is Covered
 

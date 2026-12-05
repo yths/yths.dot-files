@@ -136,6 +136,7 @@ def _waiting_worker(connection: Connection, num_bars: int, device_id: int | None
     threading.Event().wait(timeout=10)
 
 
+@pytest.mark.slow
 def test_native_worker_death_is_contained_and_capture_recovers(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shared.audio_capture, "capture_worker", _waiting_worker)
     capture = shared.audio_capture.AudioCapture(16)

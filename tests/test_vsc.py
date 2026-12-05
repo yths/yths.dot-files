@@ -14,6 +14,7 @@ import color_match
 import palette_tokens
 import patch_vsc
 import pytest
+import utils
 
 #: Deliberately far apart in CAM16-UCS, so a wrong match is unambiguous.
 PALETTE = {
@@ -277,16 +278,21 @@ def test_a_palette_without_surface_greys_keeps_its_match() -> None:
 
 
 def _bundles() -> list[tuple[str, dict]]:
-    """Every bundle on this machine, completed the way ``main`` completes it."""
-    assets = pathlib.Path(patch_vsc.__file__).resolve().parent.parent / "assets"
+    """Every bundle this repository ships, completed the way ``main`` completes it.
+
+    Asked of git, for the reason ``utils.tracked_bundles`` gives: a bundle somebody exported
+    beside the shipped one would make the result a fact about their machine.
+    """
+    assets = pathlib.Path(utils.REPOSITORY_ROOT) / "assets"
     return [
-        (path.parent.name, palette_tokens.complete(json.loads(path.read_text(encoding="utf-8"))))
-        for path in sorted(assets.glob("*/palette.json"))
+        (name, palette_tokens.complete(json.loads((assets / name / "palette.json").read_text(encoding="utf-8"))))
+        for name in utils.tracked_bundles()
     ]
 
 
 # The whole path, against the real templates: whatever a bundle's colours are, no label in a
 # list is left in or near the colour of the row it sits on.
+@pytest.mark.slow
 @pytest.mark.parametrize(("name", "palette"), _bundles(), ids=lambda value: str(value)[:16])
 def test_no_bundle_hides_a_label_in_its_own_row(name: str, palette: dict) -> None:
     directory = pathlib.Path(patch_vsc.__file__).resolve().parent.parent / "configuration" / "vscode"

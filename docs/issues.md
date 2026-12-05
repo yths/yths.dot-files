@@ -117,19 +117,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
     - (2026-12-05) `configuration/hardware/README.md` shows `intel_backlight: 549` as
       eridu's entry and `backlight.json` holds 950.
 
-## Tests and the Gate
-
-- [ ] The commit gate takes two minutes
-    - (2026-12-05) it runs the whole suite on every commit. The slowest tests are the fresh
-      clone in `test_gendocs.py` (12 s), three bundle checks in `test_vsc.py` (9-10 s each)
-      and `test_every_package_name_resolves_in_the_repositories_or_the_aur` (12 s), which
-      needs the network. Mark the slow and the networked ones and run them before a push, or
-      in CI, which this repository has none of.
-
-- [ ] Tests that read untracked bundles
-    - (2026-12-05) `test_vsc.py` runs over every `assets/*/palette.json`, the gitignored
-      ones included, so the gate's result depends on what a machine has exported.
-
 ## Platform
 
 - [ ] The session is X11 only

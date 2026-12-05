@@ -209,6 +209,7 @@ def _tracked_checkout(destination: pathlib.Path) -> pathlib.Path:
     return destination
 
 
+@pytest.mark.slow
 def test_gendocs_runs_on_a_checkout_the_installer_has_never_touched(
     tmp_path: pathlib.Path,
 ) -> None:

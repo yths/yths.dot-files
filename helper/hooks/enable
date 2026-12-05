@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Arm the pre-commit gate for this clone.
+# Arm the pre-commit and pre-push gates for this clone.
 #
 #     helper/hooks/enable
 #
@@ -22,10 +22,12 @@ if ! repository_root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
 fi
 cd "$repository_root" || exit 1
 
-if [ ! -x helper/hooks/pre-commit ]; then
-    printf 'helper/hooks/pre-commit is missing or not executable\n' >&2
-    exit 1
-fi
+for hook in pre-commit pre-push; do
+    if [ ! -x "helper/hooks/$hook" ]; then
+        printf 'helper/hooks/%s is missing or not executable\n' "$hook" >&2
+        exit 1
+    fi
+done
 
 # Relative, not absolute: git resolves it against the top of the working tree, so the
 # setting survives the clone being moved or checked out at a different path.
@@ -37,4 +39,4 @@ if [ "$configured" != "helper/hooks" ]; then
     exit 1
 fi
 
-printf 'pre-commit gate enabled: ruff and gendocs now run on every commit\n'
+printf 'gates enabled: ruff, the quick tests and gendocs on every commit, every test on a push\n'

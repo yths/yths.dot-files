@@ -147,6 +147,7 @@ def test_a_wrong_password_is_refused_and_says_so(
 
 # Proof that the two tests above have power. Inserting the echo without moving the jump targets
 # is the obvious mistake, and it does not lose the message -- it denies a correct password.
+@pytest.mark.slow
 @requires_sandbox
 def test_the_original_jump_counts_would_deny_a_correct_password(
     probe: pathlib.Path, tmp_path: pathlib.Path

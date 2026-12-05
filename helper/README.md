@@ -61,7 +61,7 @@ is the inventory above, and it drifted the last time it was written twice.
 while a structural rule is broken.
 
 `hooks/` holds shell rather than Python, so the generated inventory above does not list it.
-`hooks/pre-commit` is the gate and `hooks/enable` arms it — see
+`hooks/pre-commit` and `hooks/pre-push` are the gates and `hooks/enable` arms them — see
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 `tour/` holds no helpers either: it is what `capture_tour.py` stages for the README's
