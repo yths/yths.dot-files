@@ -60,16 +60,28 @@ def overhang(glyph: str, family: str, size: int) -> float | None:
     return (inked[-1] + 1 - advance) / advance
 
 
+def blank(cells: float) -> str:
+    """Pango markup for ``cells`` cells of space.
+
+    Whole cells are plain spaces and only the remainder is a scaled one. A space larger than
+    the text around it would make the line taller, and move everything on it.
+    """
+    whole, part = divmod(round(cells * 100), 100)
+    if whole < 0:
+        return ""
+    return " " * whole + (f"<span font_size='{part}%'> </span>" if part else "")
+
+
 def after(glyph: str, family: str | None, size: int | None, gap: float = GAP) -> str:
     """Pango markup for the space that follows ``glyph``, sized to leave ``gap`` cells clear.
 
-    A plain space when there is nothing to measure: no font yet, a multi-character ASCII
+    Plain spaces when there is nothing to measure: no font yet, a multi-character ASCII
     stand-in whose letters fill their cells, or a glyph that could not be drawn.
     """
+    unmeasured = " " * max(round(gap), 1)
     if not family or not size or len(glyph) != 1:
-        return " "
+        return unmeasured
     past = overhang(glyph, family, int(size))
     if past is None:
-        return " "
-    scale = round((gap + past) * 100)
-    return f"<span font_size='{scale}%'> </span>" if scale > 0 else ""
+        return unmeasured
+    return blank(gap + past)

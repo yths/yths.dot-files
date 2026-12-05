@@ -42,7 +42,8 @@ Neither directory needs an `__init__.py`.
   their cell by different amounts, so one space character left whatever followed a
   different distance from each. This lays the icon out off screen with the bar's own Pango,
   reads where its ink ends, and scales the space so the clear distance is half a cell for
-  every icon. The bluetooth widget uses it between a device's icon and its battery meter.
+  every icon. The bluetooth widget uses it between a device's icon and its battery meter,
+  and for the wider gap between one device and the next.
 - **`glyph_centre.py`** — the top of a line, placed so its ink is centred in the bar. qtile
   centres the font's line box, and where a glyph sits inside that box differs per face: the
   backend indicator's dot was 0.7px low in one font and 1.8px low in another. This lays the

@@ -16,6 +16,7 @@ import pytest
 import shared.glyph_gap
 import shared.stream
 import symbols
+import widgets.bluetooth
 from libqtile import pangocffi
 from widgets.bluetooth import WidgetBluetooth
 
@@ -49,7 +50,7 @@ def test_a_device_the_theme_names_gets_its_icon(monkeypatch: pytest.MonkeyPatch)
     output = _poll(monkeypatch, widget, {
         HEADPHONES: {"capacity": "Unknown"}, UNKNOWN: {"capacity": "Unknown"},
     })
-    assert output == f"{vocabulary['bluetooth.headphones']} {vocabulary['bluetooth.device']}"
+    assert output == f"{vocabulary['bluetooth.headphones']}  {vocabulary['bluetooth.device']}"
 
 
 # A meter fills its cell and the next icon starts at the edge of its own, so without a
@@ -63,7 +64,7 @@ def test_devices_are_separated_whether_or_not_they_report_a_battery(
     output = _poll(monkeypatch, widget, {
         HEADPHONES: {"capacity": 100}, UNKNOWN: {"capacity": "Unknown"}, "22:33": {"capacity": 100},
     })
-    assert output == f"{icon} {full} {icon} {icon} {full}"
+    assert output == f"{icon} {full}  {icon}  {icon} {full}"
 
 
 # A symbol key resolves through the vocabulary, so it keeps the ASCII fallback and follows
@@ -214,15 +215,28 @@ def test_the_meter_sits_the_same_distance_from_every_icon(size: int) -> None:
     assert max(sized) < max(plain)
 
 
-# Between devices the same sizing is asked for a full cell, not half of one.
+# Between devices the same sizing is asked for two cells, not half of one, and comes out
+# the same whether the device before ends in an icon or in a meter.
 @pytest.mark.parametrize("size", [14, 21, 28])
-def test_the_gap_between_devices_is_twice_the_gap_to_a_meter(size: int) -> None:
+def test_the_gap_between_devices_is_four_times_the_gap_to_a_meter(size: int) -> None:
     icon = "\U000f030c"
     if shared.glyph_gap.overhang(icon, BAR_FONT, size) is None:
         pytest.skip(f"{BAR_FONT} is not installed")
+    gap = widgets.bluetooth.DEVICE_GAP
     to_meter = _clear_run(f"{icon}{shared.glyph_gap.after(icon, BAR_FONT, size)}█", size)
-    to_device = _clear_run(f"{icon}{shared.glyph_gap.after(icon, BAR_FONT, size, 1.0)}█", size)
-    assert abs(to_device - 2 * to_meter) <= 2
+    after_icon = _clear_run(f"{icon}{shared.glyph_gap.after(icon, BAR_FONT, size, gap)}█", size)
+    after_meter = _clear_run(f"█{shared.glyph_gap.blank(gap)}█", size)
+    assert abs(after_icon - 4 * to_meter) <= 2
+    assert abs(after_icon - after_meter) <= 1
+
+
+# A space scaled past the size of the text around it made the line taller, which moved the
+# text and the block behind it. Only the fraction of a cell is scaled, and that down.
+def test_a_gap_never_holds_a_space_larger_than_the_text() -> None:
+    assert shared.glyph_gap.blank(2.0) == "  "
+    assert shared.glyph_gap.blank(1.33) == " <span font_size='33%'> </span>"
+    assert shared.glyph_gap.blank(0.5) == "<span font_size='50%'> </span>"
+    assert shared.glyph_gap.blank(-0.2) == ""
 
 
 # Nothing to measure means the plain space the widget always drew.
@@ -230,6 +244,7 @@ def test_the_gap_falls_back_to_a_space() -> None:
     assert shared.glyph_gap.after("bt", BAR_FONT, 14) == " "
     assert shared.glyph_gap.after("\U000f037d", None, 14) == " "
     assert shared.glyph_gap.after("\U000f037d", BAR_FONT, None) == " "
+    assert shared.glyph_gap.after("bt", BAR_FONT, 14, 2.0) == "  "
 
 
 def test_the_widget_sizes_the_gap_once_it_has_a_font(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -243,5 +258,5 @@ def test_the_widget_sizes_the_gap_once_it_has_a_font(monkeypatch: pytest.MonkeyP
         UNKNOWN: {"capacity": "Unknown"}, HEADPHONES: {"capacity": 100},
     })
     icon, full = vocabulary["bluetooth.device"], vocabulary["meter.ramp"][-1]
-    # A full cell to the next device, half of one to the icon's own meter.
-    assert output == f"{icon}<Some Face/20/1.0>{icon}<Some Face/20/0.5>{full}"
+    # Two cells to the next device, half of one to the icon's own meter.
+    assert output == f"{icon}<Some Face/20/2.0>{icon}<Some Face/20/0.5>{full}"

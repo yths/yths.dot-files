@@ -7,9 +7,9 @@ theme maps by MAC (``bluetooth_devices`` in ``config.json``) gets that icon; any
 wants charging soon, and nothing is broken yet. ``BackgroundPoll`` based.
 
 A meter is a block that fills its cell and an icon starts at the edge of its own, so one
-device run straight into the next has its meter touching the next icon. A cell of space
-separates them: twice what separates an icon from its own meter, so that each meter reads
-as belonging to the icon before it.
+device run straight into the next has its meter touching the next icon. Two cells of space
+separate them: four times what separates an icon from its own meter, so that icon and
+meter read as one device and the row as so many devices.
 """
 
 from typing import Any
@@ -21,7 +21,7 @@ import shared.stream
 import symbols as vocabulary
 
 #: The clear distance between one device and the next, in cells.
-DEVICE_GAP = 1.0
+DEVICE_GAP = 2.0
 
 
 class WidgetBluetooth(libqtile.widget.base.BackgroundPoll):
@@ -90,5 +90,5 @@ class WidgetBluetooth(libqtile.widget.base.BackgroundPoll):
                 separator = shared.glyph_gap.after(icon, self.font, self.fontsize, DEVICE_GAP)
             else:
                 output += shared.glyph_gap.after(icon, self.font, self.fontsize) + level
-                separator = " "
+                separator = shared.glyph_gap.blank(DEVICE_GAP)
         return output
