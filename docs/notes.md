@@ -4,15 +4,15 @@ Long-lived concepts. For the whole-system picture, start with [architecture.md](
 
 ## Theme System
 
-A theme is a bundle under `assets/<name>/` produced by the [yths.themes](https://github.com/yths/yths.themes) orchestrator, shipping a `config.json` manifest, a `palette.json`, and four wallpapers. The palette is not yths.themes' own: [chromalytica](https://github.com/yths/chromalytica) generates it, and the bundle carries the file as chromalytica wrote it. [architecture.md](architecture.md#the-theme-bundle-lifecycle) traces what happens to one from export through to a running desktop; the contract below is the layout a bundle has to satisfy for that to work.
+A theme is a bundle under `assets/<name>/` written by [yths.themes](https://github.com/yths/yths.themes), shipping a `config.json` manifest, a `palette.json`, and four wallpapers. The palette is not yths.themes' own: [chromalytica](https://github.com/yths/chromalytica) generates it, and the bundle carries the file as chromalytica wrote it. [architecture.md](architecture.md#the-theme-bundle-lifecycle) traces what happens to one from the generator through to a running desktop; the contract below is the layout a bundle has to satisfy for that to work.
 
-One bundle is tracked: `assets/default/`, which ships with this repository. Every other one is somebody's own — exported beside it and gitignored, so `git status` stays clean while `install.py --theme <name>` treats it exactly like the tracked one. Discovery is by the presence of a `config.json`, not by the directory being committed.
+One bundle is tracked: `assets/default/`, which ships with this repository. Every other one is somebody's own — written beside it and gitignored, so `git status` stays clean while `install.py --theme <name>` treats it exactly like the tracked one. Discovery is by the presence of a `config.json`, not by the directory being committed.
 
 Presets share the semantic token names (see [palette-semantics.md](palette-semantics.md)); only the concrete colors differ between them.
 
 ## Theme-Bundle Contract with yths.themes
 
-`yths.themes` writes into `{DOTFILES_REPOSITORY_PATH}/assets/<name>/`, where `<name>` is the
+`yths.themes` writes into `assets/<name>/` of the checkout it is pointed at, where `<name>` is the
 bundle's directory *and* the `name` in its manifest — the two are written from one value, so a
 bundle can be identified from a file listing rather than by opening the JSON inside it. The
 layout is the contract `install.py` reads:
@@ -60,23 +60,25 @@ and has a contract test that reads this repository's tracked bundle, and
 exported before the newest three tokens is given stand-ins for them at install time rather
 than refused.
 
-Of the manifest, `install.py` consumes `name` and — since the symbol vocabulary — the
-optional `symbols` and `strings` blocks, which it merges over the ASCII defaults in
-[`helper/symbols.py`](../helper/symbols.py) rather than reading as values. A bundle that
-omits them gets a desktop that renders without a Nerd Font, which is the point of shipping
-ASCII as the default rather than as a fallback somebody has to select. See
-[symbols.md](symbols.md). The optional `bluetooth_devices` block, which maps a device's MAC
-address to the icon the bar draws for it, is copied as it is; see
+Of the manifest, `install.py` consumes `name`, `font` and — since the symbol vocabulary —
+the optional `symbols` and `strings` blocks. `font` is the family and the size the whole
+desktop derives from; it is kept as the bundle has it unless this machine lacks the family,
+and then `setup.toml`'s fallback takes over at the bundle's size. The two vocabulary blocks
+are merged over the ASCII defaults in [`helper/symbols.py`](../helper/symbols.py) rather
+than read as values. A bundle that omits them gets a desktop that renders without a Nerd
+Font, which is the point of shipping ASCII as the default rather than as a fallback somebody
+has to select. See [symbols.md](symbols.md). The optional `bluetooth_devices` block, which
+maps a device's MAC address to the icon the bar draws for it, is copied as it is; see
 [config-schema.md](config-schema.md). The tracked `assets/default/` carries none, since MAC
-addresses belong to somebody's devices. `yths.themes` writes all three blocks from its
-Symbols step; `bluetooth_devices` holds whatever devices the theme's owner mapped there and
-is otherwise left out. These four are the only load-bearing keys.
+addresses belong to somebody's devices. `yths.themes` sets every symbol and every string in
+a bundle it writes. It does not ask for devices: a theme keeps the `bluetooth_devices` of
+the theme it was started from. These five are the only load-bearing keys.
 
 Everything else it derives. It detects `monitors` from the hardware,
 loads `palette` from `palette.json`, links `wallpapers` from the bundle's own `wallpapers/`
-directory, and takes `font` and `state` from [setup.toml](../setup.toml), so those remaining
-keys are descriptive rather than load-bearing —
-they record what the bundle was generated for. Keep them consistent with
+directory, and takes `state` from [setup.toml](../setup.toml), so the manifest's own
+`wallpapers` and `state` are descriptive rather than load-bearing —
+they show the format and nothing reads them. Keep them consistent with
 [config-schema.md](config-schema.md) regardless: a manifest that disagreed with the schema is
 what made the "copy a bundle's `config.json` into place" recipe silently unusable. A bundle
 carries no `monitors` block at all, for the same reason — it recorded the geometry of the
@@ -84,7 +86,7 @@ machine that generated the theme, which no reader ever consulted.
 
 ## qtile Widgets
 
-The widgets under `configuration/qtile/widgets/` each render a small status segment. Eight of the nine read one Redis stream populated by [yths.backend-service](https://github.com/yths/yths.backend-service); `service_state.py` reports whether that service is running and so polls `systemctl` directly, since it cannot ask the service it monitors whether it is alive. Most inherit from `libqtile.widget.base.BackgroundPoll` so the poll runs off the qtile event loop; a few (e.g. `audio`) use `InLoopPollText` because they need to integrate with a callback running on its own thread.
+The widgets under `configuration/qtile/widgets/` each render a small status segment. Nine of the ten read one Redis stream populated by [yths.backend-service](https://github.com/yths/yths.backend-service); `service_state.py` reports whether that service is running and so polls `systemctl` directly, since it cannot ask the service it monitors whether it is alive. Most inherit from `libqtile.widget.base.BackgroundPoll` so the poll runs off the qtile event loop; a few (e.g. `audio`) use `InLoopPollText` because they need to integrate with a callback running on its own thread.
 
 A widget's module name is the Redis stream it reads, as the backend's job module that writes it is named too. A stream is read under its one name only; a backend old enough to publish OBS state as `stream` rather than `broadcast` leaves that cell empty until it is updated.
 

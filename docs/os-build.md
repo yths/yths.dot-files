@@ -45,7 +45,7 @@ This section is only required when creating and running the system as a VM with 
 yay -S qemu-base edk2-ovmf
 ```
 
-`yay` is an AUR helper installed in the [final step](#installing-the-aur-helper) of this guide. On a fresh host system, use `pacman -S qemu-base` and install `edk2-ovmf` from AUR separately.
+`yay` is an AUR helper; on a machine set up from this guide, `./bootstrap.sh` installs it. On a fresh host system, use `pacman -S qemu-base` and install `edk2-ovmf` from AUR separately.
 
 Create the disk image:
 

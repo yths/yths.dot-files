@@ -124,7 +124,7 @@ Conventions:
 
 - A patcher accepts the full configuration dict, not a path. The orchestrator loads `~/.config/config.json` once and passes it to every patcher.
 - A patcher writes the app's config file in place, and never reads it back as its own input. `~/.config/<app>` is a symlink into this repository, so a patcher that read and rewrote its own output would rewrite a tracked file at every theme switch. Where the app's config also holds hand-written settings, keep those in a tracked `<name>.template` beside it, read that with `utils.template_path()`, and let `.gitignore` cover the output — `patch_tmux`, `patch_starship` and `patch_dunst` all work this way. Where the config is entirely generated, gitignore it outright, as kitty's and rofi's are.
-- A patcher does not back up; the orchestrator's contract is that `~/.config/config.json` was freshly written by the installer or a previous patcher run.
+- A patcher does not back up, and does not write `~/.config/config.json`: it reads the configuration it is handed and writes its own application's files.
 - A patcher swallows errors specific to the target app (e.g. a missing theme directory) by skipping rather than raising — one broken app must not block the others.
 - A patcher reports through `logger`, never `print()`. It runs as part of a theme switch, so its output belongs in the same stream as everything else in that run; `print()` is for the tools whose stdout *is* the product (`list_*`, `gendocs`, `preview_audio`).
 
@@ -143,7 +143,7 @@ not reach each other.
 
 `patch_configurations.py` exposes `patch_all`, called when the theme is switched or the palette is regenerated. It imports each `patch_<app>` module and runs the ones listed in the `PATCHERS` registry. Order is not load-bearing — patchers write to disjoint targets — so a new patcher is one import and one row.
 
-The orchestrator implements nothing. Six patchers used to live inside it as functions while three had modules of their own, so this README documented a layout most of them did not follow, and `patch_configurations.py` was both the registry and half the implementation. Anything shared between patchers belongs in `utils.py` — `monitor_average` is the only such thing today — never in the orchestrator, which the patchers must not import back.
+The orchestrator implements nothing. Six patchers used to live inside it as functions while three had modules of their own, so this README documented a layout most of them did not follow, and `patch_configurations.py` was both the registry and half the implementation. Anything shared between patchers belongs in `utils.py` — `monitor_average`, `template_path` and the install helpers are there — never in the orchestrator, which the patchers must not import back.
 
 `patch_all` isolates each patcher: a failure is logged with its traceback, the run continues, and the names that failed come back as a list so the caller can report them and exit non-zero. That is a backstop, not a licence — a patcher should still skip the failures it can anticipate, per the convention above. Before the isolation existed, one raise in the first of seven patchers left every later app on the previous palette with nothing said about it.
 

@@ -29,12 +29,12 @@ not part of a switch; install or upgrade it on its own with
 Copying a bundle's `config.json` into place does not work, and never did: the installer
 assembles `~/.config/config.json` from several sources — the palette comes from
 `palette.json`, the monitor geometry from the detected hardware, the wallpaper paths from
-where it installed them -- and a bundle manifest carries none of that. Only `name` is
-taken from it.
+where it installed them -- and a bundle manifest carries none of that. What is taken from
+it is the name, the font, the symbols and strings, and the per-device bluetooth icons.
 
 ## List Available Themes
 
-`helper/list_themes.py` dumps the `config.json` and `palette.json` of every bundle discovered under `assets/`. Useful when scripting against the installed themes or when verifying that a fresh export from `yths.themes` landed correctly.
+`helper/list_themes.py` dumps the `config.json` and `palette.json` of every bundle discovered under `assets/`. Useful when scripting against the installed themes or when verifying that a bundle `yths.themes` has just written landed correctly.
 
 ```bash
 DOTFILES_REPOSITORY_PATH=$(pwd) python helper/list_themes.py

@@ -6,8 +6,8 @@ checks.
 ## Setup
 
 The development packages are the `development` group in [setup.toml](setup.toml): `ruff`,
-`ty` and `python-pytest` for the gate, and `base-devel` and `bubblewrap` for the lock screen's PAM
-test. A plain `./bootstrap.sh` leaves them out and says so. `--dev` also passes `--dev` to
+`ty` and `python-pytest` for the gate, `base-devel` and `bubblewrap` for the lock screen's PAM
+test, and `xorg-server-xvfb` for taking the README's screenshots. A plain `./bootstrap.sh` leaves them out and says so. `--dev` also passes `--dev` to
 the backend service's installer, which installs that repository's own development packages
 and arms its gate.
 

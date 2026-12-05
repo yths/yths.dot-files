@@ -33,7 +33,9 @@ the old one's scaling factor until somebody restarted qtile.
 The hook coalesces the burst of events one hotplug raises, records the new layout, and
 reloads only if it actually changed — a screen-change event fires for things that are not a
 plug, and reloading on each would drop the bar for no reason. It also re-runs the patchers
-that scale to the display, with `--no-reload`, because it restarts qtile itself a line later.
+that scale to the display, with `--no-reload`, because it reloads qtile itself a line later —
+through `shared/screens.py`, which tries again if the reload fails while the outputs are still
+moving, and then puts each monitor's own groups back on it.
 
 ## Restarting
 

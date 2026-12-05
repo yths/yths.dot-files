@@ -42,15 +42,15 @@ In order, so a failure is easy to place:
 1. Installs `yay`, then every package in `[packages]` of `setup.toml` plus the fallback font.
    If X11 has no configured keyboard layout, derives it from the OS console keymap with
    `localectl`. An explicitly configured X11 layout is left unchanged.
-2. Checks that `python` can import what step 1 installed, and stops if not, naming the
-   import and its package. A virtualenv or `pyenv` shim on `PATH` is the usual reason;
-   `deactivate`, or make sure `python` is `/usr/bin/python`, and re-run.
-3. Installs the theme's own font, if `helper/fonts.py` knows the package for it -- see
-   [Fonts](#fonts). Failing here is reported and not fatal.
-4. Builds the packages under [../packages/](../packages/README.md), whose AUR builds are
+2. Builds the packages under [../packages/](../packages/README.md), whose AUR builds are
    broken: `nody-greeter` (the login screen's greeter; minutes of npm) and
    `python-colour-science` (with its hidden `openimageio` dependency). Each is skipped when
    already installed.
+3. Checks that `python` can import what steps 1 and 2 installed, and stops if not, naming
+   the import and its package. A virtualenv or `pyenv` shim on `PATH` is the usual reason;
+   `deactivate`, or make sure `python` is `/usr/bin/python`, and re-run.
+4. Installs the theme's own font, if `helper/fonts.py` knows the package for it -- see
+   [Fonts](#fonts). Failing here is reported and not fatal.
 5. With `--blacklist-nouveau` only, installs
    [configuration/hardware/modprobe/blacklist-nouveau.conf](../configuration/hardware/modprobe/blacklist-nouveau.conf)
    to `/etc/modprobe.d/` and rebuilds the initramfs with `mkinitcpio -P`.
@@ -183,12 +183,13 @@ hold yet.
 
 The font is the theme's: each bundle's `config.json` names the family the whole desktop
 derives from, and every other size is computed from its size. Which Arch package provides
-that family is recorded in `FONT_PACKAGES` in [../helper/fonts.py](../helper/fonts.py), and a
-bundle naming a plain family that has a Nerd Font build -- `Atkinson Hyperlegible Mono` for
-`AtkynsonMono NF` -- gets the Nerd Font build, since that is the one with the glyphs the bar
+that family is the bundle's own `font.package` where it names one -- the shipped theme does --
+and otherwise `FONT_PACKAGES` in [../helper/fonts.py](../helper/fonts.py). A bundle naming a
+plain family that has a Nerd Font build -- `Atkinson Hyperlegible Mono` for
+`Atkinson Mono NF` -- gets the Nerd Font build, since that is the one with the glyphs the bar
 draws.
 
-If the theme's font did not install, or the table has no package for it, the desktop is
+If the theme's font did not install, or neither names a package for it, the desktop is
 running in the fallback -- `[desktop] fallback_font_family` in `setup.toml`, `Iosevka NF`
 from `ttf-iosevka-nerd`, always installed -- and `install.py` said so. Install the font
 (extending the table if it is new) and switch:
@@ -229,8 +230,8 @@ The installer reads configuration and themes from the clone it is run from, wher
 **The AUR helper.**
 
 ```bash
-git clone https://aur.archlinux.org/yay-bin.git
-cd yay-bin && makepkg -si && cd .. && rm -rf yay-bin
+git clone https://aur.archlinux.org/yay.git
+cd yay && makepkg -si && cd .. && rm -rf yay
 ```
 
 **The packages**, from the `[packages]` groups of `setup.toml` with the fallback font ahead
@@ -239,7 +240,7 @@ the browser, media player and shell tools -- or add `development` for the packag
 [CONTRIBUTING.md](../CONTRIBUTING.md#setup) needs:
 
 ```bash
-yay -S --needed $(python - setup.toml core boot backend python optional <<'PYEOF'
+yay -S --needed $(python - setup.toml core boot python optional <<'PYEOF'
 import sys, tomllib
 with open(sys.argv[1], "rb") as handle:
     setup = tomllib.load(handle)
@@ -283,7 +284,7 @@ python install.py --system
 
 The theme is `[desktop] theme` in `setup.toml`; `--theme <name>` overrides it, and an empty
 value there restores an interactive prompt. Bundles are discovered under `assets/`, one
-directory per preset. The installer also arms this clone's pre-commit gate (`ruff`, `pytest`,
+directory per preset. The installer also arms this clone's pre-commit gate (`ruff`, `ty`, `pytest`,
 `helper/gendocs.py --check`), reported and never prompted; see
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
@@ -298,8 +299,8 @@ Then `reboot`, or `startx` to try the session without the display manager first.
 ## Updating
 
 Pull, then migrate. A migration refreshes `~/.config/config.json` against the repository
-and re-runs every patcher, but keeps this machine's `state`, monitors and wallpapers, and
-symlinks nothing new. Without `--theme` it stays on the installed bundle:
+and re-runs every patcher, but keeps this machine's `state`, monitors and wallpapers. The
+only links it touches are the palette's and, on a theme switch, the wallpapers'. Without `--theme` it stays on the installed bundle:
 
 ```bash
 git pull
@@ -356,8 +357,8 @@ helper/apply_icc.py --list` shows what is connected, what each monitor is called
 profile it resolves to. A display that gives no name is recorded for this machine, under
 the output or index named.
 
-Re-run `python install.py` to link the new profile into `~/.config/icc/`. From then on
-`~/.xinitrc` applies it at every session start.
+`~/.config/icc/` is a link to that directory, so the profile is installed as soon as it is
+imported: `python helper/apply_icc.py` applies it now, and `~/.xinitrc` at every session start.
 
 ### Running uncalibrated
 

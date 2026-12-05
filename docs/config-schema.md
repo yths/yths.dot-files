@@ -1,6 +1,6 @@
 # `~/.config/config.json` Schema
 
-The single configuration file that every downstream consumer (qtile, the patchers, manual tools) reads. Written by `install.py` from a theme bundle merged with runtime state, and rewritten by the patchers when palette or state changes.
+The single configuration file that every downstream consumer (qtile, the patchers, manual tools) reads. Written by `install.py` from a theme bundle merged with what this machine decides, and rewritten at runtime by qtile alone: by the widgets when `state` changes, and by `shared/monitors.py` when the monitors do. The patchers only read it.
 
 ## Sample (abridged)
 
@@ -43,8 +43,8 @@ The single configuration file that every downstream consumer (qtile, the patcher
 
 | Field | Type | Source | Read by |
 |---|---|---|---|
-| `name` | string | bundle `config.json#name` | nothing functional; informational |
-| `monitors` | object | `helper/screen_configuration.py` | qtile (bar geometry, per-monitor scaling) |
+| `name` | string | bundle `config.json#name` | `install.py --migrate`, to stay on the installed bundle; the login screen and the boot splash, which install under it (`installed_theme_name` in `helper/utils.py`) |
+| `monitors` | object | `helper/screen_configuration.py` at install; `shared/monitors.py` in qtile whenever the monitors change | qtile (bar geometry, per-monitor scaling) |
 | `font` | object | bundle `config.json#font`, or `setup.toml`'s `[desktop] fallback_font_family` at the bundle's size when fontconfig lacks the family (`helper/fonts.py`) | qtile, web-greeter (via `font_overrides`) |
 | `palette` | object | bundle `palette.json`, with stand-ins for any token the bundle predates (`helper/palette_tokens.py`) | qtile widgets, patchers reading by semantic role (e.g. `success`, `failure`) |
 | `wallpapers` | object | rewritten by `install.py` to installed paths | qtile, web-greeter (via `wallpaper_key`) |
@@ -100,13 +100,13 @@ One key per output (e.g. `HDMI-0`, `eDP-1`). Values mirror what `screeninfo` exp
 
 ## Backup Behaviour
 
-`install.py` backs up the existing `~/.config/config.json` to `~/.config/config.json.<unix-timestamp>.bak` before overwriting. The patchers do not back up — they assume the file is freshly written by the installer or a previous patcher run, and overwrite in place.
+`install.py` backs up the existing `~/.config/config.json` to `~/.config/config.json.<unix-timestamp>.bak` before overwriting. Nothing else does: qtile rewrites the file in place when `state` or the monitors change.
 
 ## Adding a New Field
 
 A new field should:
 
 1. Be added to the bundle's `config.json` (so `yths.themes` produces it). A new colour is not a field here: it is a palette token, and [palette-semantics.md](palette-semantics.md#adding-a-new-token) has its own steps.
-2. Be passed through `install.py` (which loads the bundle's config and writes it to `~/.config/config.json`). For runtime-detected values, add a step in `install.py` that fills the field after loading the bundle.
+2. Be passed through `install.py`, on both paths. A plain install loads the bundle's config and writes it to `~/.config/config.json`; `migrate_configuration` rebuilds the file from the fields it names and drops every other, so a field it does not name is lost at the next `--migrate`. For runtime-detected values, add a step that fills the field after loading the bundle.
 3. Be documented here, with a `Read by` row in the top-level table.
 

@@ -50,4 +50,5 @@ Prefer not importing `libqtile` here: `stream`, `state`, `monitors`, `measure` a
 are all pure, which is why they can be tested, and reused by `helper/`, without a running window
 manager. `hover_bar` and `task_list` are the exceptions and have to be, since each
 subclasses a qtile class — their tests build the bar geometry by hand rather than starting
-qtile.
+qtile. `glyph_ink` measures through qtile's Pango binding, and `screens` and `timezone` take
+only its logger.

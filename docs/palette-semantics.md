@@ -94,7 +94,7 @@ Both `light` and `dark` keys must be present with the same token set. The active
 python install.py --migrate    # rewrite ~/.config/config.json with the stand-ins in it
 ```
 
-The stand-ins approximate what the generator would choose against the whole grid. Exporting the theme again replaces them.
+The stand-ins approximate what the generator would choose against the whole grid. A new palette for the theme, made in `yths.themes`, replaces them.
 
 ## Where Tokens Are Consumed
 

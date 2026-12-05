@@ -23,8 +23,8 @@ It has four parts:
   this value in my dunstrc come from?*
 - **vscode** and the **drift report** — the two mappings that are resolved rather than
   declared. VSCode's every colour is matched perceptually against the palette; the drift
-  report reverse-maps hex hardcoded *outside* the palette (kitty, tmux, starship, dunst,
-  rofi), where an `exact` ΔE means the hardcoded value still matches a token.
+  report reverse-maps hex hardcoded *outside* the palette (the tmux, starship and dunst
+  templates), where an `exact` ΔE means the hardcoded value still matches a token.
 
 The usage map is recovered by reading the patcher sources with `ast` rather than by running
 them, which is what lets it render on a clone with no install. Two consumers diverge from

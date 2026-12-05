@@ -73,26 +73,28 @@ inline HTML captions, the CSS `var()` fallbacks and the `|| "…"` reads in `log
 were for — keep all three when adding a symbol, because they are what renders when JavaScript
 does not run. See [../../docs/symbols.md](../../docs/symbols.md).
 
-Add a role under `role_map` whenever the theme needs a new colour-bound CSS variable. Reach for semantic palette tokens (`positive`, `negative`, `neutral`, `effect_*`) from [../../docs/palette-semantics.md](../../docs/palette-semantics.md), not raw hue names — themes that hardcode `red` or `blue` will not survive a palette redesign.
+Add a role under `role_map` whenever the theme needs a new colour-bound CSS variable. Reach for semantic palette tokens (`success`, `failure`, `highlight`, `neutral`) from [../../docs/palette-semantics.md](../../docs/palette-semantics.md), not raw hue names — themes that hardcode `red` or `blue` will not survive a palette redesign.
 
 ## CSS Variables Contract
 
-`helper/patch_web_greeter.py` emits `theme.css` containing one CSS variable per role, plus the font family:
+`helper/patch_web_greeter.py` emits `theme.css` containing one CSS variable per role, plus the font and the wallpaper:
 
 ```css
 :root {
-  --background: #ebebeb;
-  --foreground: #787878;
+  --background: #141313;
+  --foreground: #d5d1d0;
   --highlight:  ...;
   --failure:    ...;
   --success:    ...;
   --notification: ...;
   --warning:    ...;
-  --font-family: "Iosevka NF";
+  --font-family: "Atkinson Mono NF";
+  --font-size: 20px;
+  --wallpaper-url: url("wallpaper.png");
 }
 ```
 
-The theme's static `style.css` references these variables; the generated `theme.css` is the only file that changes when the palette or active light/dark variant changes. Treat `theme.css` as build output — never edit it directly.
+The theme's static `style.css` references these variables; the generated `theme.css` is the only file that changes when the palette changes. The colours are always the dark variant's: the login screen is drawn before anyone has logged in, so it does not follow the desktop's light/dark switch. Treat `theme.css` as build output — never edit it directly.
 
 ## Iterating
 
@@ -103,15 +105,15 @@ python configuration/web-greeter/preview/server.py
 xdg-open http://127.0.0.1:8765/
 ```
 
-The 17-step verification checklist in [preview/README.md](preview/README.md) covers the panels and interactions a theme must support. Run through it once before deploying.
+The verification checklist in [preview/README.md](preview/README.md) covers the panels and interactions a theme must support. Run through it once before deploying.
 
 ## Deploying
 
 ```bash
-sudo cp -RL configuration/web-greeter/themes/<name> /usr/share/web-greeter/themes/<name>
+python helper/patch_web_greeter.py --install --activate --theme <name>
 ```
 
-Set the active theme in `/etc/lightdm/web-greeter.yml`. After any palette change in `~/.config/config.json`, rerun `python helper/patch_web_greeter.py` so the installed theme's `theme.css` is regenerated; then redeploy.
+That patches the theme, copies it under `/usr/share/web-greeter/themes/` and points LightDM at it; [README.md](README.md#installing) says what each flag does. After any palette change in `~/.config/config.json`, run it again.
 
 ## Currently Bundled Themes
 

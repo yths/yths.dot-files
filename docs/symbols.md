@@ -31,7 +31,7 @@ fallback that has to be selected is one nobody selects in time, so it is the def
 and the shipped bundle layers the glyphs back on top. Nothing changes visually on a machine
 that has the font.
 
-An override is partial: a bundle naming one key keeps the other eighty. That rule predates
+An override is partial: a bundle naming one key keeps every other. That rule predates
 the vocabulary — `patch_web_greeter` has relied on it since a login theme could pin its font
 size without restating the family — and `tests/test_symbols.py` asserts it.
 
@@ -75,7 +75,7 @@ python install.py --migrate
 ```
 
 That merges the bundle's overrides back over the defaults and re-runs the patchers, keeping
-the state this machine is in. Reload qtile afterwards; it reads the configuration at startup.
+the state this machine is in, and restarts qtile, which reads the configuration at startup.
 See [architecture.md](architecture.md) for why this is a separate path from installing.
 
 ## Adding an Entry
@@ -84,7 +84,9 @@ See [architecture.md](architecture.md) for why this is a separate path from inst
    an ASCII value. If it is a ramp, add its length to `RAMP_LENGTHS`.
 2. Read it somewhere. `gendocs.py` refuses a commit while a declared key has no consumer — a
    symbol nothing draws is dead vocabulary.
-3. Override it in `assets/default/config.json` if the shipped theme should draw a glyph.
+3. Set it in `assets/default/config.json`: the shipped theme sets every key, a glyph where
+   it should draw one. yths.themes holds the same keys in its `vocabulary.py`, and its
+   contract test fails until the key is added there as well.
 4. Run `python helper/gendocs.py` to refresh the block below.
 
 A key read through a namespace rather than by name — the plymouth messages, the login

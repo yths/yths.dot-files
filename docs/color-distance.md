@@ -6,9 +6,11 @@ run `python helper/gendocs.py` to refresh it.
 
 Most patchers are told which palette token to use: `patch_tmux` writes `highlight` into
 `color2` because somebody decided that. Two are not. VSCode and qutebrowser each take a stock
-theme of several hundred colours and replace every one with the nearest colour the palette
-has, measured in CAM16-UCS — see [palette-reference.md](palette-reference.md) for which token
-each key ended up on.
+theme — several hundred colours in VSCode's, some sixty in qutebrowser's — and replace every
+one with the nearest colour the palette has, measured in CAM16-UCS — see
+[palette-reference.md](palette-reference.md) for which token each key ended up on. VSCode
+moves a few further afterwards, where the nearest colour left text unreadable on its surface;
+the distances below are those of the match, before that.
 
 That is only a good idea while *nearest* is actually near. A ΔE of about 2 is the smallest
 difference an eye reliably notices; past roughly 20 the replacement is a different colour
@@ -23,13 +25,13 @@ refuses a commit over it. The numbers are evidence to read when a surface looks 
 
 Two patterns worth knowing how to read:
 
-- **The largest distances cluster on live selections.** A selection may match neither the
-  `background` token, because a selection painted in the colour it is selecting against is
-  invisible, nor the two surface greys, because what is selected is the focal accent and stays
-  a colour. Stock themes make it a dark or pale blue, so with the near tokens withheld it lands
-  on `highlight`, some way off. A large ΔE there is the exclusion working, not the palette
-  failing. The other washes — hover, focus, a selection that lost focus — do take a surface
-  grey, and land close.
+- **The largest distances cluster on washes.** A hover, a match or a range highlight may not
+  take the `background` token, because a wash painted in the colour it lies on is invisible;
+  one that names a selection may not take the two surface greys either. Stock themes make
+  these faint tints of a strong colour, so with the near tokens withheld they land some way
+  off. A large ΔE there is the exclusion working, not the palette failing. VSCode's live
+  selections are not in the report at all: they are declared as the palette's focus pair
+  rather than matched, so they moved by design.
 - **One token absorbing every outlier** is the palette's real gap: the stock theme needs a
   colour in a region the palette has nothing in.
 
