@@ -147,12 +147,42 @@ def test_a_usage_limit_is_news_and_then_urgent_but_never_an_error() -> None:
     assert f"color='{HIGHLIGHT}'" in widget._colorize("x", "critical")
 
 
-def test_a_broken_sign_in_is_an_error_and_a_missing_reading_is_not() -> None:
+#: The glyph of a sign-in that has stopped working, as the ASCII vocabulary spells it.
+DEAD = str(symbols.SYMBOLS["claude.dead"])
+
+
+def test_a_broken_sign_in_is_an_error() -> None:
     widget = WidgetClaudeUsage(r=None, **_roles(WidgetClaudeUsage))
-    widget.measurement = {"available": False, "reason": "token_expired"}
+    widget.measurement = {"available": False, "reason": "token_rejected"}
     assert f"color='{WARNING}'" in widget._render()
-    widget.measurement = {"available": False, "reason": "no_cache"}
+    assert DEAD in widget._render()
+
+
+# The reasons are the backend's, and the cell once waited for four it had stopped sending.
+# These are the ones `jobs/claude_usage.py` of yths.backend-service publishes besides.
+@pytest.mark.parametrize("reason", ["no_config", "no_cache", "bad_response", "other_account"])
+def test_a_reading_that_is_only_missing_is_not_an_error(reason: str) -> None:
+    widget = WidgetClaudeUsage(r=None, **_roles(WidgetClaudeUsage))
+    widget.measurement = {"available": False, "reason": reason}
     assert WARNING not in widget._render()
+    assert DEAD not in widget._render()
+
+
+BACKEND = pathlib.Path(utils.REPOSITORY_ROOT).parent / "yths.backend-service"
+BACKEND_JOB = BACKEND / "jobs" / "claude_usage.py"
+
+
+@pytest.mark.skipif(not BACKEND_JOB.is_file(), reason=f"no checkout of yths.backend-service at {BACKEND}")
+def test_the_sign_in_failures_are_reasons_the_backend_publishes() -> None:
+    tree = ast.parse(BACKEND_JOB.read_text(encoding="utf-8"))
+    published = {
+        call.args[0].value
+        for call in ast.walk(tree)
+        if isinstance(call, ast.Call) and ast.unparse(call.func) == "_unavailable"
+        and isinstance(call.args[0], ast.Constant)
+    }
+    assert published, "the walk found no reason, so it is not reading the job any more"
+    assert published >= WidgetClaudeUsage.AUTH_FAILURES
 
 
 @pytest.mark.parametrize("failure", [1, OSError("no systemctl")])

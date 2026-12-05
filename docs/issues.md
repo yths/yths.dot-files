@@ -43,13 +43,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       does. `docs/config-schema.md` says it stays on the output the user picked.
       `last_active_sink` is assigned in three places and read in none.
 
-- [ ] The Claude cell waits for failures the backend no longer reports
-    - (2026-12-05) `AUTH_FAILURES` in `widgets/claude_usage.py` names `no_credentials`,
-      `token_expired`, `http_401` and `http_403`; yths.backend-service now publishes
-      `no_config`, `no_cache`, `bad_response` and `other_account`. The broken-sign-in
-      drawing, its `claude.dead` symbol and the `warning_color` it is given are unreachable
-      until the two agree on the reasons.
-
 - [ ] `config.py` has start-up fallbacks that cannot work
     - (2026-12-05) with no `~/.config/config.json` it falls back to `{"font_size": 10}` and
       raises `KeyError` on the next line, and nothing reads `font_size`. `except

@@ -29,13 +29,13 @@ class WidgetClaudeUsage(shared.hover.HoverExpand, libqtile.widget.base.Backgroun
     # forces every space character to a full cell, so the shortfall is made up with a
     # fractionally sized second space — a percentage, so it tracks fontsize per monitor.
     ICON_GAP = ' <span size="34%"> </span>'
-    #: ``reason`` values that mean "re-authenticate", drawn with the ``claude.dead`` glyph
-    #: at full opacity because they need acting on. Everything else is transient and keeps
-    #: the live glyph, dimmed. yths.backend-service asks the usage endpoint itself every few
-    #: minutes and falls back to the cache Claude Code keeps in ~/.claude.json, so today its
-    #: reasons are ``no_config``, ``no_cache``, ``bad_response`` and ``other_account``, and a
-    #: reading neither source has refreshed lately arrives as ``stale`` rather than unavailable.
-    AUTH_FAILURES = frozenset({"no_credentials", "token_expired", "http_401", "http_403"})
+    #: The ``reason`` that means "sign in again", drawn with the ``claude.dead`` glyph at
+    #: full opacity because it needs acting on: yths.backend-service publishes it while the
+    #: usage endpoint refuses the token Claude Code holds and no reading is current. Its
+    #: other reasons -- ``no_config``, ``no_cache``, ``bad_response``, ``other_account`` --
+    #: mend themselves and keep the live glyph, dimmed, and a reading that has only grown
+    #: old arrives as ``stale`` rather than unavailable.
+    AUTH_FAILURES = frozenset({"token_rejected"})
     DIM_ALPHA = 24576
 
     def __init__(
