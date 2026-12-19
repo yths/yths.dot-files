@@ -30,7 +30,7 @@ STREAM = "withings"
 INTERVAL = 300.0
 
 #: How wide a chart is drawn; its height follows from the card's proportions, and the
-#: widget's from how many charts it has. Three of this width are about as tall as the CPU
+#: widget's from how many charts it has. Three of this width are about as tall as the sun's
 #: chart and the portfolio beside them.
 WIDTH = 480
 
@@ -318,7 +318,7 @@ def main() -> None:
 
     measures = [MEASURES[name] for name in arguments.show]
     height = round(WIDTH * level_chart.CARD_HEIGHT / level_chart.CARD_WIDTH)
-    # Right of the CPU chart and the portfolio, which are 660 wide at a left edge of 40
+    # Right of the sun's chart and the portfolio, which are 660 wide at a left edge of 40
     Body(
         Rect(40 + 660 + 40, 40, WIDTH, height * len(measures)),
         measures,

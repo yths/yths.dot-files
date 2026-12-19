@@ -178,6 +178,36 @@ def test_a_scale_label_carries_its_unit_and_shortens_thousands() -> None:
     assert level_chart.compact(0.5, settings(suffix="%")) == "0.5%"
 
 
+class Texts:
+    """A drawing context that keeps the text it is asked to show, and nothing else."""
+
+    def __init__(self) -> None:
+        self.shown: list[str] = []
+
+    def show_text(self, text: str) -> None:
+        self.shown.append(text)
+
+    def text_extents(self, text: str) -> tuple[float, ...]:
+        return (0.0, 0.0, 0.0, 0.0, 7.0 * len(text), 0.0)
+
+    def __getattr__(self, name: str) -> object:
+        return lambda *arguments: None
+
+
+# A length of time is not a decimal figure with a unit after it: half an hour beside the
+# bars was "0.5h". A measure that says how its amounts are written has both scales in its words.
+def test_a_measure_may_write_the_scales_amounts_itself() -> None:
+    recorder: Any = Texts()
+    in_minutes = settings(suffix="h", scale_label=lambda hours: f"{hours * 60:g} min")
+
+    level_chart.draw(recorder, level_chart.Series([8.0, 8.5, 9.0]), in_minutes, INK)
+
+    assert "30 min" in recorder.shown
+    assert "150 min" in recorder.shown
+    assert "0.5h" not in recorder.shown
+    assert "2.5h" not in recorder.shown
+
+
 # Every stage a running widget passes through, drawn for real: nothing yet, one value, a
 # part of the period, all of it, and a level that never moved.
 @pytest.mark.parametrize("values", [[], [40.0], [40.0, 42.0], [float(i % 7) for i in range(13)], [0.0] * 13])

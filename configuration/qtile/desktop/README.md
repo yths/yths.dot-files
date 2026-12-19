@@ -8,9 +8,10 @@ One module per widget:
 
 | Module | Shows | Read from |
 |---|---|---|
-| `cpu.py` | CPU load over the last five minutes | `/proc/stat`, every two seconds |
+| `sun.py` | when the sun rises and sets today, and the length of the day over the last year | the backend's `location` stream, once a minute |
 | `portfolio.py` | what the portfolio is worth, day by day, against what was paid in | the backend's `portfolio` stream, once a minute |
 | `body.py` | weight, fat and muscle over the last year, a chart each; other measurements when asked for | the backend's `withings` stream, every five minutes |
+| `cpu.py` | CPU load over the last five minutes; not started with the session | `/proc/stat`, every two seconds |
 
 What every widget has in common is not here but in [../shared/](../shared/README.md):
 `desktop_window.py` holds the window, `desktop_mode.py` the modes and the colours, and
@@ -21,24 +22,25 @@ What every widget has in common is not here but in [../shared/](../shared/README
 Each is a program of its own. Qtile does not load it; it starts it, once the bar is drawn:
 `DESKTOP_WIDGETS` in [`shared/session.py`](../shared/session.py) lists the modules to
 start and the arguments each is given, and a module taken out of the list is not started.
+`cpu.py` is not in it: it is drawn where `sun.py` is, so it is run by hand, and in place
+of that one.
 
 A widget outlives a restart of qtile, so one that is running is left alone and not started
-again. It is found by its process's name: a widget calls its own process `desk-cpu`,
+again. It is found by its process's name: a widget calls its own process `desk-sun`,
 `desk-portfolio` or `desk-body`, where every one of them would otherwise be `python`. A
 change to the list or to a widget's code therefore reaches a running widget only once it
-has been stopped — `pkill -x desk-cpu` — and qtile restarted, or at the next login.
+has been stopped — `pkill -x desk-sun` — and qtile restarted, or at the next login.
 
 By hand it is run as a module from the qtile directory, because that is what makes
 `shared` resolve:
 
 ```bash
 cd ~/.config/qtile
-python -m desktop.cpu                      # focused under the pointer only
-python -m desktop.cpu --focus-above 90     # ...and while the load is at 90 % or more
-python -m desktop.cpu --focus-unusual      # ...and while the load is far from its recent norm
-python -m desktop.cpu --pinned             # always drawn focused
+python -m desktop.sun                      # focused under the pointer only
+python -m desktop.sun --focus-near 30      # ...and for the half hour before a sunrise or a sunset
+python -m desktop.sun --pinned             # always drawn focused
 
-python -m desktop.portfolio                    # under the CPU chart
+python -m desktop.portfolio                    # under the sun's chart
 python -m desktop.portfolio --focus-move 2     # ...and while the value moved 2 % since yesterday
 python -m desktop.portfolio --focus-unusual    # ...and while that move is far from a usual day's
 python -m desktop.portfolio --show-amounts     # with the value in euros; without, no amount is shown
@@ -46,6 +48,10 @@ python -m desktop.portfolio --show-amounts     # with the value in euros; withou
 python -m desktop.body                              # weight, fat and muscle, right of the other two
 python -m desktop.body --show weight pulse systolic # these three instead, from the top down
 python -m desktop.body --focus-unusual              # ...and while a measure's last week is far from a usual one
+
+python -m desktop.cpu                      # where the sun's chart is: stop that one first
+python -m desktop.cpu --focus-above 90     # ...and while the load is at 90 % or more
+python -m desktop.cpu --focus-unusual      # ...and while the load is far from its recent norm
 ```
 
 It runs until it is killed. Started by hand beside one that is running, a second copy
@@ -86,6 +92,10 @@ longer meets it. Two kinds, both in `shared/desktop_mode.py`:
 
 A widget is given one as `focus_when`; `cpu.py` builds it from its command line.
 
+The sun's is neither kind, and is its own: `--focus-near 30` holds for the half hour
+before a sunrise or a sunset. It is judged by the clock and not by a value, so `sun.py`
+works it out at every sample and has no `focus_when`.
+
 ## The Chart
 
 `shared/level_chart.py` draws a measure as its level over time with its change under it, so
@@ -104,8 +114,9 @@ that one view says both where it stands and what happened lately:
 
 It is laid out on a card of 880 by 600 pixels and scaled as a whole, so a widget's width
 decides its height. What a measure decides is in `level_chart.Settings`: how long a step, a
-bar and the recent period are, whether change is an amount or a ratio, and what the level
-is compared with.
+bar and the recent period are, whether change is an amount or a ratio, what the level
+is compared with, and how an amount beside a scale is written where a figure and a unit
+is not how it is said.
 
 For CPU load a step is two seconds, a bar ten, the recent period one minute and the whole
 five. The level's scale ends at 100 % and does not stretch to the busiest moment, change is
@@ -114,6 +125,44 @@ idle machine's flicker stays small. With `--focus-above`, that level is the grey
 
 The newest value is always at the right edge: a chart that is still filling grows in from
 there.
+
+## The Sun
+
+`sun.py` is the same chart over the length of the day, with today's sunrise and sunset as
+its headline.
+
+- **The two times are the stream's.** The newest entry of the backend's `location`
+  stream that was not looked up through a VPN, as the bar's cell reads it: behind a tunnel
+  the position is the exit server's. They are the times the theme switches at, shown as a
+  clock shows them, without the seconds. Beside them is what they come to: `8 h 15 min of
+  daylight`.
+- **The line is worked out, not read.** The stream has a position for every hour the
+  machine was on, wherever it was, found from its IP address: one day's is two degrees
+  north of the next day's, and a journey is in it as a jump of hours. So the chart is the
+  length of each of the last 364 days at the latitude the machine is at now, from the
+  sun's declination on that day. It is within a few minutes of the stream's own figure
+  for today, which is less than a pixel of the line.
+- **A bar per week**, the last four weeks as the recent period, and change counted per
+  four weeks. Change is an amount, in hours and minutes, and so are the scales: a step is
+  `5 h` beside the line and `30 min` beside the bars. Over a whole year the days end as
+  long as they began, so the bar for the usual four weeks is flat, and the one beside it
+  says how fast the days are changing now.
+- **The bars' scale has a floor** of a quarter of an hour a step. Near the equator a week
+  changes the day by a minute, and that stays small.
+- **Past a polar circle** a day the sun does not rise on is none long and one it does not
+  set on is 24 hours.
+- **Now is the clock of the place**, in the timezone the stream names, which is the clock
+  the two times are given on. `--focus-near` counts forwards only: the minutes after a
+  sunset are not near it.
+
+Times that are not today's say which day they are of, in place of the daylight, as
+`notification`: `as of 16 Dec`, once the newest position that is the machine's own is more
+than a day old. That is what a day behind a VPN looks like, and a backend that has
+stopped looking, and the widget cannot tell the two apart.
+
+It shows the times and the length. The longitude, the address the position was found
+from and whether a VPN is up are in the stream and not drawn, and the system's timezone
+is left to the bar's cell to move.
 
 ## The Portfolio
 
@@ -251,6 +300,7 @@ condition holds for the newest. `draw` may draw anything; the chart is what ther
 
 Position and size are arguments in each module's `main`, not read from
 `~/.config/config.json`, so a widget does not follow the monitor layout or its scaling,
-and the three there are sit where their modules put them: two one under the other at the
-left edge, and the body's charts right of them. Which are started, and with what, is a list
+and the three that are started sit where their modules put them: two one under the other
+at the left edge, and the body's charts right of them. `cpu.py` puts itself where `sun.py`
+is. Which are started, and with what, is a list
 in the code and not a setting. The two summary figures of the chart appear nowhere as text.

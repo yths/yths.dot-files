@@ -17,7 +17,7 @@ SESSION_PROGRAMS: tuple[tuple[list[str], str], ...] = (
 #: What is drawn on the desktop: each entry is the name of a module under ``desktop/``,
 #: followed by the arguments it is started with. ``desktop/README.md`` has what each takes.
 DESKTOP_WIDGETS: tuple[tuple[str, ...], ...] = (
-    ("cpu",),
+    ("sun",),
     ("portfolio",),
     ("body",),
 )

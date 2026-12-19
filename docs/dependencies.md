@@ -22,7 +22,7 @@ entry there and running `python helper/gendocs.py`; nothing else needs editing.
 |---|---|---|---|
 | `PIL` | `python-pillow` | `helper/capture_tour.py`, `helper/patch_plymouth.py` | renders the boot background; encodes the README's screenshots |
 | `cairo` | `python-cairo` | `helper/patch_plymouth.py` | draws the boot background |
-| `cairocffi` | `python-cairocffi` | `configuration/qtile/desktop/` (3 files), `configuration/qtile/shared/` (3 files) | measures an icon's ink off screen, and draws the desktop widgets; qtile already requires it |
+| `cairocffi` | `python-cairocffi` | `configuration/qtile/desktop/` (4 files), `configuration/qtile/shared/` (3 files) | measures an icon's ink off screen, and draws the desktop widgets; qtile already requires it |
 | `colour` | `python-colour-science` **(AUR)** | `helper/color_match.py` | perceptual nearest-colour matching, sRGB → XYZ → ΔE |
 | `libqtile` | `qtile` | `configuration/qtile/config.py`, `configuration/qtile/shared/` (6 files), `configuration/qtile/widgets/` (10 files), `helper/capture_tour.py` | the window manager package provides the library |
 | `loguru` | `python-loguru` | `helper/utils.py`, `install.py` | optional; `helper/utils.py` falls back to stdlib `logging` |

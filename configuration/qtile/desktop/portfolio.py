@@ -249,7 +249,7 @@ def main() -> None:
         focus_when = desktop_mode.unusual(least=LEAST_UNUSUAL)
 
     height = round(WIDTH * level_chart.CARD_HEIGHT / level_chart.CARD_WIDTH)
-    # Under the CPU chart, which is at the same left edge
+    # Under the sun's chart, which is at the same left edge
     Portfolio(
         Rect(40, 40 + height + 40, WIDTH, height),
         focus_when=focus_when,

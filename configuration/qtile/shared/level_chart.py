@@ -13,7 +13,7 @@ tested without a surface.
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import cairocffi as cairo
@@ -83,6 +83,10 @@ class Settings:
     #: How large the labels of the scales and of the time axis are, on the card. A chart
     #: drawn smaller than the others gives a larger one, to be as readable on the screen.
     label_size: float = 12.0
+    #: How an amount beside a scale is written, by a measure whose unit is not a decimal
+    #: one: half an hour is ``30 min`` and not ``0.5h``. Without it, the figure between
+    #: ``prefix`` and ``suffix``, with thousands as a letter.
+    scale_label: Callable[[float], str] | None = None
 
 
 @dataclass(frozen=True)
@@ -338,16 +342,20 @@ class _Plot:
         The level's is left out for a measure whose amount is not to be shown.
         """
         ctx, numbers, settings = self.ctx, self.numbers, self.settings
+
+        def amount(number: float) -> str:
+            return compact(number, settings) if settings.scale_label is None else settings.scale_label(number)
+
         change_step = numbers.change_step * (100 if settings.percent else 1)
         brackets = [
             (
                 BAR_ZERO,
                 BAR_ZERO - self.reach(numbers.change_step),
-                f"{change_step:g}%" if settings.percent else compact(change_step, settings),
+                f"{change_step:g}%" if settings.percent else amount(change_step),
             )
         ]
         if settings.level_scale:
-            brackets.append((self.y(0), self.y(numbers.level_step), compact(numbers.level_step, settings)))
+            brackets.append((self.y(0), self.y(numbers.level_step), amount(numbers.level_step)))
         ctx.set_source_rgb(*self.ink.muted)
         ctx.set_line_width(1.5)
         self.font(settings.label_size)
