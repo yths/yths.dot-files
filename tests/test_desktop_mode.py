@@ -38,6 +38,13 @@ def test_a_pinned_widget_stays_pinned_whatever_else_is_true() -> None:
             assert desktop_mode.mode(pinned=True, hovered=hovered, alert=alert) is Mode.PINNED
 
 
+# One key calls for every widget at once. It focuses each as the pointer would, and a
+# pinned one is no more than pinned for it.
+def test_a_widget_that_is_called_for_is_focused() -> None:
+    assert desktop_mode.mode(pinned=False, hovered=False, alert=False, called=True) is Mode.FOCUSED
+    assert desktop_mode.mode(pinned=True, hovered=False, alert=False, called=True) is Mode.PINNED
+
+
 # Unfocused has to say nothing: a widget that drew its line in `highlight` there would be
 # asking for attention from the wallpaper all day.
 def test_unfocused_draws_every_attention_colour_as_the_same_grey() -> None:

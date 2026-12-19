@@ -3,9 +3,17 @@
 ``DesktopWidget`` is what a module under ``desktop/`` subclasses. It owns everything that is
 the same for all of them: a window qtile does not manage, kept at the bottom of the stack; a
 copy of the wallpaper painted behind what the widget draws; the theme's colours, read again
-when the theme changes; and which of its three modes the widget is in, from the pointer and
-from the condition it was given. The rules for the modes and the colours are in
-``shared.desktop_mode``. A subclass says what it measures and how that is drawn.
+when the theme changes; and which of its three modes the widget is in, from the pointer,
+from the condition it was given and from the switch that calls for every widget at once.
+The rules for the modes and the colours are in ``shared.desktop_mode``. A subclass says
+what it measures and how that is drawn.
+
+The switch is a property on the root window, ``CALLED``. A widget is a program of its own,
+so what all of them are to follow has to be somewhere all of them look, and each already
+listens to the root window for a new wallpaper: a change of the property reaches every
+widget at once, as an event. One started later reads it and is in step, and it is gone
+with the X server, so no session opens with yesterday's switch. ``toggle_called`` is what
+the key in ``config.py`` runs.
 """
 
 import contextlib
@@ -34,6 +42,10 @@ HOUSEKEEPING = 2.0
 #: ``prctl``'s request to set the name of the calling thread, from ``linux/prctl.h``.
 PR_SET_NAME = 15
 
+#: The property on the root window that calls for every widget at once: a CARDINAL that is
+#: not zero while they are all to be drawn focused, and absent otherwise.
+CALLED = "_YTHS_DESKTOP_WIDGETS_CALLED"
+
 
 @dataclass(frozen=True)
 class Rect:
@@ -43,6 +55,19 @@ class Rect:
     y: int
     width: int
     height: int
+
+
+@dataclass(frozen=True)
+class Display:
+    """The server a widget is on: its connection, and what was asked of it once."""
+
+    conn: xcffib.Connection
+    setup: xproto.Setup
+    root: int
+    #: The property the wallpaper's pixmap is left in, ``_XROOTPMAP_ID``.
+    pixmap_atom: int
+    #: The property that calls for every widget, ``CALLED``.
+    called_atom: int
 
 
 def intern_atom(conn: xcffib.Connection, name: str) -> int:
@@ -158,6 +183,56 @@ def pointer_is_over(conn: xcffib.Connection, root: int, wid: int) -> bool:
     return conn.core.QueryPointer(root).reply().child == wid
 
 
+def is_called(conn: xcffib.Connection, root: int, called_atom: int) -> bool:
+    """Whether every widget is called for: ``CALLED`` is on the root window and not zero.
+
+    A property of another type or shape is somebody else's, or half written, and counts as
+    absent; so does one the server cannot be asked for.
+    """
+    try:
+        prop = conn.core.GetProperty(False, root, called_atom, xproto.Atom.CARDINAL, 0, 1).reply()
+    except xcffib.Error:
+        return False
+    return prop.format == 32 and prop.value_len == 1 and prop.value.to_atoms()[0] != 0
+
+
+def call(conn: xcffib.Connection, root: int, called_atom: int, called: bool) -> None:
+    """Call for every widget, or stop calling. Each widget hears of it as an event.
+
+    Stopping deletes the property: nothing is then left on the root window that says a
+    switch was ever there.
+    """
+    if called:
+        conn.core.ChangeProperty(xproto.PropMode.Replace, root, called_atom, xproto.Atom.CARDINAL, 32, 1, [1])
+    else:
+        conn.core.DeleteProperty(root, called_atom)
+    conn.flush()
+
+
+def toggle_called() -> bool | None:
+    """Flip the switch, and return what it is now; None where there is no X server to ask.
+
+    For whoever is not a widget, which is qtile at the press of a key. It opens a
+    connection of its own and closes it, and so needs nothing of qtile's.
+    """
+    try:
+        conn = xcffib.connect()
+    except xcffib.ConnectionException:
+        return None
+    try:
+        root = conn.get_setup().roots[conn.pref_screen].root
+        called_atom = intern_atom(conn, CALLED)
+        call(conn, root, called_atom, not is_called(conn, root, called_atom))
+        # Asked again, and not only to say what it is: the answer is the server having
+        # done it. A connection closed straight after the request lost the deletion, and
+        # the key lit the widgets and never put them out.
+        return is_called(conn, root, called_atom)
+    except (xcffib.Error, xcffib.ConnectionException):
+        return None
+    finally:
+        conn.disconnect()
+
+
 def events_until(conn: xcffib.Connection, deadline: float) -> list[xcffib.Event]:
     """What the server has said, waiting for it until ``deadline``; empty if it said nothing.
 
@@ -244,6 +319,11 @@ class DesktopWidget:
         #: look at now once its condition is met.
         self.alert = False
         self.hovered = False
+        #: Whether every widget is called for at once: the switch on the root window.
+        self.called = False
+        #: The piece of the wallpaper under the widget, once there is a window; None
+        #: where there is no wallpaper to read.
+        self.backdrop: cairo.ImageSurface | None = None
 
     def sample(self) -> float | None:
         """The value to show next, or None when there is no reading to add this time."""
@@ -255,7 +335,7 @@ class DesktopWidget:
 
     @property
     def mode(self) -> desktop_mode.Mode:
-        return desktop_mode.mode(pinned=self.pinned, hovered=self.hovered, alert=self.alert)
+        return desktop_mode.mode(pinned=self.pinned, hovered=self.hovered, alert=self.alert, called=self.called)
 
     def take_sample(self) -> None:
         """Add one reading, and judge it. A missing reading leaves the last verdict standing.
@@ -289,6 +369,29 @@ class DesktopWidget:
                 ctx.paint()
         self.draw(ctx, ink)
 
+    def hear(self, event: xcffib.Event, display: Display) -> bool:
+        """Take in one thing the server said; whether the widget is to be painted again."""
+        if isinstance(event, xproto.ExposeEvent):
+            # The server keeps no copy of what was drawn on an uncovered part
+            return True
+        if isinstance(event, xproto.EnterNotifyEvent):
+            self.hovered = True
+            return True
+        if isinstance(event, xproto.LeaveNotifyEvent):
+            self.hovered = False
+            return True
+        if isinstance(event, xproto.PropertyNotifyEvent) and event.window == display.root:
+            if event.atom == display.pixmap_atom:
+                self.backdrop = grab_wallpaper(
+                    display.conn, display.setup, display.root, display.pixmap_atom, self.rect
+                )
+                return True
+            if event.atom == display.called_atom:
+                # Asked for and not taken from the event, which says only that it changed
+                self.called = is_called(display.conn, display.root, display.called_atom)
+                return True
+        return False
+
     def run(self) -> None:
         """Open the window and keep it painted until the process is killed."""
         name_process(self.name)
@@ -301,15 +404,18 @@ class DesktopWidget:
 
         wid = create_window(conn, screen, self.rect)
 
-        # Hear about a new wallpaper: the property is rewritten each time one is painted
-        pixmap_atom = intern_atom(conn, "_XROOTPMAP_ID")
+        # Hear about a new wallpaper: the property is rewritten each time one is painted.
+        # And about the switch that calls for every widget, which is a property there too.
+        display = Display(conn, setup, root, intern_atom(conn, "_XROOTPMAP_ID"), intern_atom(conn, CALLED))
         conn.core.ChangeWindowAttributes(root, xproto.CW.EventMask, [xproto.EventMask.PropertyChange])
+        # Listening first and looking second: a switch flipped in between is then an event
+        self.called = is_called(conn, root, display.called_atom)
 
         window = cairo.XCBSurface(conn, wid, visual, self.rect.width, self.rect.height)
         # Each frame is put together off screen and sent in one piece, so the window never
         # shows the bare wallpaper between two frames
         frame = cairo.ImageSurface(cairo.FORMAT_RGB24, self.rect.width, self.rect.height)
-        backdrop = grab_wallpaper(conn, setup, root, pixmap_atom, self.rect)
+        self.backdrop = grab_wallpaper(conn, setup, root, display.pixmap_atom, self.rect)
         stamp = configuration_stamp()
         theme = desktop_mode.theme(shared.state.read_state())
         next_sample = next_look = time.monotonic()
@@ -335,7 +441,7 @@ class DesktopWidget:
                     repaint = True
 
             if repaint:
-                self.paint(frame, backdrop, theme)
+                self.paint(frame, self.backdrop, theme)
                 show(conn, window, frame)
                 repaint = False
 
@@ -343,18 +449,4 @@ class DesktopWidget:
             wake = min(next_sample, next_look)
             while not repaint and time.monotonic() < wake:
                 for event in events_until(conn, wake):
-                    if isinstance(event, xproto.ExposeEvent):
-                        # The server keeps no copy of what was drawn on an uncovered part
-                        repaint = True
-                    elif isinstance(event, xproto.EnterNotifyEvent):
-                        self.hovered = repaint = True
-                    elif isinstance(event, xproto.LeaveNotifyEvent):
-                        self.hovered = False
-                        repaint = True
-                    elif (
-                        isinstance(event, xproto.PropertyNotifyEvent)
-                        and event.window == root
-                        and event.atom == pixmap_atom
-                    ):
-                        backdrop = grab_wallpaper(conn, setup, root, pixmap_atom, self.rect)
-                        repaint = True
+                    repaint = self.hear(event, display) or repaint

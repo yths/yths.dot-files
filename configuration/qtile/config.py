@@ -99,6 +99,7 @@ except redis.exceptions.ConnectionError:
     r = None
 
 import palette_tokens
+import shared.desktop_window
 import shared.hover_bar
 import shared.idle_guard
 import shared.launcher
@@ -206,6 +207,12 @@ def take_screenshot(qtile: Any, kind: str) -> None:
         shared.screenshot.Geometry(screen.width, screen.height, screen.x, screen.y),
         window.wid if window is not None else None,
     ))
+
+
+@lazy.function
+def toggle_desktop_widgets(qtile: Any) -> None:
+    """Draw every desktop widget focused, or stop; see ``shared.desktop_window``."""
+    shared.desktop_window.toggle_called()
 
 
 keys = [
@@ -351,6 +358,12 @@ keys = [
     Key(
         [mod], "Escape", open_launcher("power", POWER_MENU),
         desc="Power menu: lock, suspend, log out, reboot, shut down",
+    ),
+    # Beside mod+d, which moves a window to a group, and not in its way: that one is a
+    # chord, and shift makes this another key.
+    Key(
+        [mod, "shift"], "d", toggle_desktop_widgets(),
+        desc="Show every desktop widget focused, with its card and its text; again to stop",
     ),
     # With mod: a bare F1 is help and a bare F2 is rename in most applications, and a key
     # the window manager takes never reaches them.

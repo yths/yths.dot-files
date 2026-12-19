@@ -1,10 +1,10 @@
 """Which of its three modes a desktop widget is in, and the colours each one draws with.
 
 A widget on the desktop is unfocused until something makes it worth looking at: the pointer
-is over it, or what it shows has met the condition it was given. A pinned widget is drawn as
-if that were always so. Unfocused it is its marks alone, in greys, straight onto the
-wallpaper, and no text; focused or pinned it gets a card behind it, the theme's attention
-colours and what it has to say in words.
+is over it, what it shows has met the condition it was given, or every widget was called
+for at once. A pinned widget is drawn as if that were always so. Unfocused it is its marks
+alone, in greys, straight onto the wallpaper, and no text; focused or pinned it gets a card
+behind it, the theme's attention colours and what it has to say in words.
 
 Nothing here touches the display: ``shared.desktop_window`` asks this module what to draw
 with, which is why every rule in it can be tested without one.
@@ -29,16 +29,17 @@ class Mode(enum.Enum):
     PINNED = "pinned"
 
 
-def mode(*, pinned: bool, hovered: bool, alert: bool) -> Mode:
+def mode(*, pinned: bool, hovered: bool, alert: bool, called: bool = False) -> Mode:
     """The mode a widget is in, given what is true of it right now.
 
-    ``hovered`` is the pointer being over it and ``alert`` its condition being met; either
-    focuses it, and it falls back as soon as neither holds. Pinning wins over both, so a
-    pinned widget does not change when the pointer crosses it.
+    ``hovered`` is the pointer being over it, ``alert`` its condition being met and
+    ``called`` every widget having been called for at once; any of them focuses it, and it
+    falls back as soon as none holds. Pinning wins over all three, so a pinned widget does
+    not change when the pointer crosses it.
     """
     if pinned:
         return Mode.PINNED
-    if hovered or alert:
+    if hovered or alert or called:
         return Mode.FOCUSED
     return Mode.UNFOCUSED
 

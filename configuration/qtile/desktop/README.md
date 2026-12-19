@@ -62,7 +62,7 @@ draws a second window under the first.
 | Mode | When | Ground | Colours |
 |---|---|---|---|
 | unfocused | nothing below holds | the wallpaper alone: fully transparent | greys, and no text: `foreground_muted` for the lines the marks stand on, everything else `neutral` |
-| focused | the pointer is over it, or its condition is met | a card of `background` over the wallpaper | `foreground` text; `highlight`, `notification` and `warning` for what they mean; `blue` and `red_variant` for up and down |
+| focused | the pointer is over it, its condition is met, or every widget is called for | a card of `background` over the wallpaper | `foreground` text; `highlight`, `notification` and `warning` for what they mean; `blue` and `red_variant` for up and down |
 | pinned | it was started pinned | as focused | as focused |
 
 A widget never names a colour. It draws each mark with the role that says what the mark
@@ -82,6 +82,25 @@ hues, which promise no meaning: blue, and the nearest the palette has to orange.
 
 The pointer counts only on the part of the widget that is visible. Under another window it
 is that window the pointer is on.
+
+## All at Once
+
+`mod+shift+d` calls for every widget: each is drawn focused, with its card and its text,
+until the key is pressed again. A pinned widget is as it was, and a widget's own condition
+goes on being judged, so a line that is `highlight` is still one whose condition holds.
+
+The switch is a property on the root window, `_YTHS_DESKTOP_WIDGETS_CALLED`. The widgets
+are programs of their own, and each already listens to the root window for a new
+wallpaper, so a change of the property reaches all of them at once, as an event. A widget
+started later reads it and is in step with the others. It is gone with the X server: no
+session opens with the widgets lit.
+
+Without the key it is `shared.desktop_window.toggle_called()`, or by hand:
+
+```bash
+xprop -root -f _YTHS_DESKTOP_WIDGETS_CALLED 32c -set _YTHS_DESKTOP_WIDGETS_CALLED 1
+xprop -root -remove _YTHS_DESKTOP_WIDGETS_CALLED
+```
 
 ## The Condition
 
