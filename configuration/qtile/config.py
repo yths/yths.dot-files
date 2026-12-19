@@ -176,11 +176,20 @@ def open_launcher(qtile: Any, mode: str, script: str | None = None) -> None:
     screen = qtile.current_screen
     edges = [edge.size if edge is not None else 0 for edge in (screen.left, screen.right)]
     top = screen.top.size + screen.top.border_width[0] if screen.top is not None else 0
+    output = screen.output.port if screen.output else None
+    # The size the bar on this screen is written in. A screen this configuration has no
+    # geometry for keeps the theme's size.
+    font = (
+        shared.launcher.Font(configuration["font"]["family"], font_units(output))
+        if output is not None and output in configuration["monitors"]
+        else None
+    )
     qtile.spawn(shared.launcher.rofi_command(
         mode,
-        screen.output.port if screen.output else None,
+        output,
         shared.launcher.Clearance(screen.width, top, *edges),
         script,
+        font,
     ))
 
 

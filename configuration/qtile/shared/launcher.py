@@ -10,7 +10,8 @@ bottom of the bar.
 
 qtile knows both facts exactly at the moment of the key press, so it says them: the screen's
 output name, and its geometry inside the outline, as a ``-theme-str`` that wins over the
-theme's averages. Pure -- the caller reads the numbers off qtile's objects -- so it can be
+theme's averages. The same goes for the size of the font, which the bar scales to each
+monitor and the theme can only give once. Pure -- the caller reads the numbers off qtile's objects -- so it can be
 tested without a window manager.
 """
 
@@ -30,20 +31,37 @@ class Clearance(NamedTuple):
     right: int = 0
 
 
+class Font(NamedTuple):
+    """The bar's font on the focused screen: its family, and its size there in pixels."""
+
+    family: str
+    pixels: int
+
+
 def rofi_command(
-    mode: str, output: str | None, clearance: Clearance, script: str | None = None
+    mode: str,
+    output: str | None,
+    clearance: Clearance,
+    script: str | None = None,
+    font: Font | None = None,
 ) -> list[str]:
     """The argv that shows rofi's ``mode`` on ``output``, clear of the bar and the outline.
 
     rofi's ``north`` anchor centres the window, so uneven side edges are evened out with
     ``x-offset``. ``script`` makes ``mode`` a script mode backed by that executable -- how the
     power menu is a rofi mode like ``run`` and opens in the same place.
+
+    ``font`` is what the launcher is written in. In pixels, because that is what the bar
+    beside it is sized in, per monitor: the theme's own size is in points against the X
+    server's one DPI, an average of the monitors that is right on none of them.
     """
     geometry = (
         f"window {{ width: {clearance.width - clearance.left - clearance.right}px; "
         f"x-offset: {(clearance.left - clearance.right) // 2}px; "
         f"y-offset: {clearance.top}px; }}"
     )
+    if font:
+        geometry += f' * {{ font: "{font.family} {font.pixels}px"; }}'
     command = ["rofi", "-show", mode]
     if script:
         command += ["-modi", f"{mode}:{script}"]

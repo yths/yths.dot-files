@@ -101,7 +101,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | lock | `~/.config/lock/environment` | `XSECURELOCK_FONT` | × 0.85, embedded | `helper/patch_lock.py` |
 | plymouth | `/usr/share/plymouth/themes/<preset>.plymouth` | `script.Font` | × 1.25, always dark | `helper/patch_plymouth.py` |
 | plymouth | `/usr/share/plymouth/themes/<preset>.plymouth` | `script.MonospaceFont` | × 0.85, always dark | `helper/patch_plymouth.py` |
-| rofi | `~/.config/rofi/theme_config.rasi` | `FONT` | × 1.214 | `helper/patch_rofi.py` |
+| rofi | `~/.config/rofi/theme_config.rasi` | `FONT` | × 0.714 | `helper/patch_rofi.py` |
 | web-greeter | `configuration/web-greeter/themes/standard/theme.css` | `--font-size` | pinned to 20 | `configuration/web-greeter/themes/standard/theme.json#font_overrides` |
 
 #### `palette.background`
@@ -669,7 +669,7 @@ The same records, keyed by the file each value lands in.
 | `COLOR3` | `palette.foreground` | direct |
 | `COLOR4` | `palette.highlight` | direct |
 | `FONT` | `font.family` | direct |
-| `FONT` | `font.size` | × 1.214 |
+| `FONT` | `font.size` | × 0.714 |
 | `MATCH` | `palette.foreground` | embedded |
 
 #### `~/.config/starship.toml` (starship)

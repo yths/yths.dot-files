@@ -127,7 +127,9 @@ def test_rofi_writes_the_palette(
     # inside the entry that is.
     assert f"MATCH: bold {PALETTE['foreground']};" in written
     assert PALETTE["foreground"] != PALETTE["highlight"]
-    assert '"Iosevka NF 17"' in written         # 14 * 1.214, rounded
+    # In points against the configured pixels, like kitty: 14 * 0.714. Not the bar's size
+    # on any one monitor -- that is the launcher's to pass, per screen.
+    assert '"Iosevka NF 9.996"' in written
     # Geometry is the launcher's, per screen; an average here would be right for none.
     assert "WIDTH" not in written and "YOFFSET" not in written
 

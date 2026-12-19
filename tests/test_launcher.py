@@ -12,7 +12,7 @@ import subprocess
 
 import pytest
 import shared.launcher
-from shared.launcher import Clearance
+from shared.launcher import Clearance, Font
 
 
 def _theme_str(command: list[str]) -> str:
@@ -46,6 +46,20 @@ def test_uneven_edges_are_evened_out() -> None:
     geometry = _theme_str(shared.launcher.rofi_command("run", "X", Clearance(1000, 10, 8, 2)))
     assert "width: 990px;" in geometry
     assert "x-offset: 3px;" in geometry
+
+
+# Measured on eridu: the theme's 15 points at the X server's averaged 116 DPI came to 24
+# pixels on every monitor, beside a bar written in 13 on one and 19 on another.
+def test_the_launcher_is_written_in_the_size_of_the_bar_beside_it() -> None:
+    styled = _theme_str(shared.launcher.rofi_command(
+        "run", "DP-2-6", Clearance(2560, 40), font=Font("Atkinson Mono NF", 13)
+    ))
+    assert '* { font: "Atkinson Mono NF 13px"; }' in styled
+    assert "width: 2560px;" in styled, "the geometry must survive the font"
+
+
+def test_without_a_font_the_theme_keeps_its_own() -> None:
+    assert "font" not in _theme_str(shared.launcher.rofi_command("run", "X", Clearance(1000, 10)))
 
 
 def test_an_unknown_output_leaves_the_monitor_to_rofi() -> None:

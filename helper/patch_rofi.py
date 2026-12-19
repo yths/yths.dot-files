@@ -15,6 +15,11 @@ from typing import Any
 import symbols
 from utils import logger, template_path
 
+#: rofi's font size is in points against the configured size, which is in pixels: the same
+#: ratio kitty uses for the same reason. This is the size a launch from anywhere else gets;
+#: the qtile key bindings pass each launch the focused screen's own, in pixels.
+FONT_SIZE_RATIO = 0.714
+
 
 def patch_rofi_configuration(configuration: dict[str, Any]) -> None:
     """Write ``config.rasi``, whose two mode prompts are the theme's.
@@ -48,7 +53,7 @@ def patch_rofi(configuration: dict[str, Any]) -> None:
     patch_rofi_configuration(configuration)
 
     patched_configuration = {
-        "FONT": f'"{configuration["font"]["family"]} {round(configuration["font"]["size"] * 1.214)}"',
+        "FONT": f'"{configuration["font"]["family"]} {configuration["font"]["size"] * FONT_SIZE_RATIO:g}"',
         "COLOR0": f"{configuration['palette'][theme]['background']}",
         "COLOR1": f"{configuration['palette'][theme]['neutral']}",
         "COLOR2": f"{configuration['palette'][theme]['failure']}",
