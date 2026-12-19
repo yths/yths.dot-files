@@ -212,12 +212,7 @@ class Portfolio(DesktopWidget):
         # broken that stays so until it is mended, so it is drawn as a warning.
         wrong = note(self.problem, self.written, now)
         if wrong:
-            ctx.set_source_rgb(*ink.warning)
-            ctx.select_font_face(ink.font_family, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-            ctx.set_font_size(12)
-            right = level_chart.CARD_WIDTH - level_chart.PAD_X
-            ctx.move_to(right - ctx.text_extents(wrong)[4], level_chart.HEADLINE_BASELINE)
-            ctx.show_text(wrong)
+            level_chart.note(ctx, ink, ink.warning, wrong)
 
 
 def main() -> None:

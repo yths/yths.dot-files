@@ -149,6 +149,20 @@ def test_no_amount_is_on_the_screen_unless_asked_for() -> None:
     assert not [text for text in shown if "48,2" in text or "20k" in text]
 
 
+# The note beside the headline is the widget's own text and not the chart's. Unfocused,
+# "no reading since ..." stood alone on the wallpaper after everything else had gone.
+def test_unfocused_not_even_what_is_wrong_is_written() -> None:
+    widget = portfolio.Portfolio(Rect(0, 0, 880, 600), private=False)
+    widget.days = {days_ago(count): Reading(48250.4 - count, 45000.0) for count in range(40)}
+    widget.series = portfolio.series(widget.days, DAY, portfolio.CHART.steps)
+    widget.problem = "login_required"
+    recorder: Any = Recorder()
+
+    widget.draw(recorder, desktop_mode.ink(desktop_mode.Theme({}), desktop_mode.Mode.UNFOCUSED))
+
+    assert recorder.shown == []
+
+
 def test_asked_for_the_value_and_its_scale_are_shown() -> None:
     shown = texts(private=False)
 

@@ -5,7 +5,8 @@ zero-based scale), and what happened lately and whether that is unusual (a bar p
 of time, and two bars that set the recent change beside the usual one, with five cells
 under each to say which it is). A bracket per panel gives the scale where an axis would,
 and the recent period is marked by a thicker line, stronger bars and a heavy piece of the
-time axis.
+time axis. On a widget that is unfocused the marks are all there is: the headline, the
+labels of the scales and of the time axis, and a widget's note are not written.
 
 The layout is given on a card of 880 by 600 pixels; whoever draws it scales the card as a
 whole. The numbers are worked out by ``model`` and drawn by ``draw``, so the first can be
@@ -17,7 +18,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import cairocffi as cairo
-from shared.desktop_mode import Ink
+from shared.desktop_mode import RGB, Ink
 
 #: The card every position below is measured on.
 CARD_WIDTH, CARD_HEIGHT = 880, 600
@@ -240,9 +241,27 @@ def _font(ctx: cairo.Context, family: str, size: float, *, bold: bool = False) -
 
 
 def _text(ctx: cairo.Context, x: float, y: float, text: str, align: float = 0.0) -> None:
-    """Draw on baseline ``y``; ``align`` 0 starts the text at ``x``, 0.5 centres, 1 ends it."""
+    """Draw on baseline ``y``; ``align`` 0 starts the text at ``x``, 0.5 centres, 1 ends it.
+
+    Whoever calls this has asked ``Ink.lit``: nothing is written on an unfocused widget.
+    There it is its marks alone, straight on the wallpaper. Text is what is read, and it
+    is read once the widget is looked at.
+    """
     ctx.move_to(x - align * ctx.text_extents(text)[4], y)
     ctx.show_text(text)
+
+
+def note(ctx: cairo.Context, ink: Ink, colour: RGB, text: str, size: float = 12.0) -> None:
+    """A few words beside the headline, ending at the card's right edge, in ``colour``.
+
+    What a widget has to say that the chart has no mark for. It is text like the chart's
+    own, so it is written here, and like the chart's it is not there on an unfocused widget.
+    """
+    if not ink.lit:
+        return
+    ctx.set_source_rgb(*colour)
+    _font(ctx, ink.font_family, size)
+    _text(ctx, CARD_WIDTH - PAD_X, HEADLINE_BASELINE, text, 1.0)
 
 
 @dataclass(frozen=True)
@@ -281,7 +300,8 @@ class _Plot:
         _font(self.ctx, self.ink.font_family, size, bold=bold)
 
     def text(self, x: float, y: float, text: str, align: float = 0.0) -> None:
-        _text(self.ctx, x, y, text, align)
+        if self.ink.lit:
+            _text(self.ctx, x, y, text, align)
 
     def level(self, *, attention: bool) -> None:
         """The zero line, what the level is compared with, and the level itself."""
@@ -397,7 +417,8 @@ def draw(ctx: cairo.Context, series: Series, settings: Settings, ink: Ink, *, at
     """
     ctx.set_source_rgb(*ink.text)
     _font(ctx, ink.font_family, 34, bold=True)
-    _text(ctx, PAD_X, HEADLINE_BASELINE, headline(series.values, settings))
+    if ink.lit:
+        _text(ctx, PAD_X, HEADLINE_BASELINE, headline(series.values, settings))
     numbers = model(series, settings)
     if numbers is None:
         return

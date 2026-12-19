@@ -289,12 +289,7 @@ class Body(DesktopWidget):
             broken = problem(self.reason) if row == 0 else ""
             said = broken or age(max(days) if days else None, today)
             if said:
-                ctx.set_source_rgb(*(ink.warning if broken else ink.notification))
-                ctx.select_font_face(ink.font_family, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-                ctx.set_font_size(LABEL_SIZE)
-                right = level_chart.CARD_WIDTH - level_chart.PAD_X
-                ctx.move_to(right - ctx.text_extents(said)[4], level_chart.HEADLINE_BASELINE)
-                ctx.show_text(said)
+                level_chart.note(ctx, ink, ink.warning if broken else ink.notification, said, LABEL_SIZE)
             ctx.restore()
 
 

@@ -61,15 +61,21 @@ draws a second window under the first.
 
 | Mode | When | Ground | Colours |
 |---|---|---|---|
-| unfocused | nothing below holds | the wallpaper alone: fully transparent | greys: `foreground_muted` text, everything else `neutral` |
+| unfocused | nothing below holds | the wallpaper alone: fully transparent | greys, and no text: `foreground_muted` for the lines the marks stand on, everything else `neutral` |
 | focused | the pointer is over it, or its condition is met | a card of `background` over the wallpaper | `foreground` text; `highlight`, `notification` and `warning` for what they mean; `blue` and `red_variant` for up and down |
 | pinned | it was started pinned | as focused | as focused |
 
 A widget never names a colour. It draws each mark with the role that says what the mark
 means, as [palette-semantics.md](../../../docs/palette-semantics.md) has them, and the mode
-decides what that role looks like: unfocused, every role but text is the same grey. The CPU
+decides what that role looks like: unfocused, every role but `text` is the same grey. The CPU
 chart draws its level line as `up`, and as `highlight` while its condition is met — a level
 that was passed is what to look at now, not something broken, so it is never `warning`.
+
+An unfocused widget has no text. Its headline, the labels of its scales and of its time
+axis and the note beside the headline are written once it is focused or pinned; until
+then it is its line, its bars and its axes. `level_chart` holds the rule, for the chart
+and for `level_chart.note`, which is what a widget writes its own few words with. A
+widget that writes anything else asks `ink.lit` first.
 
 Up and down are a direction and not a verdict, which is why they are two of the palette's
 hues, which promise no meaning: blue, and the nearest the palette has to orange.

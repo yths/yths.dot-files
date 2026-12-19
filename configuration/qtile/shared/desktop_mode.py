@@ -2,8 +2,9 @@
 
 A widget on the desktop is unfocused until something makes it worth looking at: the pointer
 is over it, or what it shows has met the condition it was given. A pinned widget is drawn as
-if that were always so. Unfocused it is drawn in greys straight onto the wallpaper; focused
-or pinned it gets a card behind it and the theme's attention colours.
+if that were always so. Unfocused it is its marks alone, in greys, straight onto the
+wallpaper, and no text; focused or pinned it gets a card behind it, the theme's attention
+colours and what it has to say in words.
 
 Nothing here touches the display: ``shared.desktop_window`` asks this module what to draw
 with, which is why every rule in it can be tested without one.
@@ -156,11 +157,14 @@ class Ink:
     already says which way it went.
     """
 
-    #: Whether the widget is focused or pinned: there is a card behind it, and the three
-    #: attention colours are the theme's and not grey.
+    #: Whether the widget is focused or pinned: there is a card behind it, the three
+    #: attention colours are the theme's and not grey, and its text is written. Unfocused
+    #: it has no text at all, which ``level_chart`` sees to for the chart and its notes; a
+    #: widget that writes anything itself asks this first.
     lit: bool
     #: The card's colour, and the whole window's when there is no wallpaper to show through.
     background: RGB
+    #: Text, and the lines the marks stand on: a zero line, the recent piece of the axis.
     text: RGB
     muted: RGB
     highlight: RGB
@@ -178,8 +182,9 @@ def ink(theme: Theme, mode: Mode) -> Ink:
         return rgb(theme.palette.get(name)) or parse_rgb(FALLBACK_PALETTE[name])
 
     if mode is Mode.UNFOCUSED:
-        # `foreground_muted` is text that is read but not first, and `neutral` an inactive
-        # label or a border: together, a widget with nothing to report.
+        # `foreground_muted` is what is read but not first, here the lines the marks stand
+        # on, since no text is written; `neutral` is an inactive label or a border.
+        # Together, a widget with nothing to report.
         quiet = token("neutral")
         return Ink(
             lit=False,

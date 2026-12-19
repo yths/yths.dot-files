@@ -195,9 +195,9 @@ class Recorder:
         return lambda *arguments: None
 
 
-def texts(widget: sun.Sun) -> list[str]:
+def texts(widget: sun.Sun, ink: desktop_mode.Ink = INK) -> list[str]:
     recorder: Any = Recorder()
-    widget.draw(recorder, INK)
+    widget.draw(recorder, ink)
     return recorder.shown
 
 
@@ -233,6 +233,17 @@ def test_an_old_position_says_so_in_place_of_the_daylight() -> None:
 
     assert [text for text in shown if text.startswith("as of ")]
     assert not [text for text in shown if "of daylight" in text]
+
+
+# The times, the daylight and an old position's day are all text, and an unfocused widget
+# has none: each was written by the widget itself, past the chart's own rule.
+def test_unfocused_it_has_no_text() -> None:
+    unfocused = desktop_mode.ink(desktop_mode.Theme({}), desktop_mode.Mode.UNFOCUSED)
+    old = current()
+    old.written = 0
+
+    assert texts(current(), unfocused) == []
+    assert texts(old, unfocused) == []
 
 
 def test_without_a_position_it_draws_and_says_that_there_is_none() -> None:

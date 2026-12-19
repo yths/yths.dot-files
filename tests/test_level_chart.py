@@ -11,6 +11,7 @@ from shared import desktop_mode, level_chart
 from shared.level_chart import Settings
 
 INK = desktop_mode.ink(desktop_mode.Theme({}), desktop_mode.Mode.FOCUSED)
+UNFOCUSED = desktop_mode.ink(desktop_mode.Theme({}), desktop_mode.Mode.UNFOCUSED)
 
 
 BASE = Settings(steps=12, bucket=3, recent_steps=6, steps_per_period=4)
@@ -206,6 +207,39 @@ def test_a_measure_may_write_the_scales_amounts_itself() -> None:
     assert "150 min" in recorder.shown
     assert "0.5h" not in recorder.shown
     assert "2.5h" not in recorder.shown
+
+
+# Unfocused, a widget lies on the wallpaper all day with nobody looking at it: its headline,
+# its labels and its note were grey text across the picture. Not one piece is to be written.
+def test_an_unfocused_chart_has_no_text() -> None:
+    recorder: Any = Texts()
+    labelled = settings(title="CPU", suffix="%", start_label="5 min ago", recent_label="1 min")
+
+    level_chart.draw(recorder, level_chart.Series([40.0, 42.0, 41.0]), labelled, UNFOCUSED)
+    level_chart.note(recorder, UNFOCUSED, UNFOCUSED.warning, "no reading since 09:00")
+
+    assert recorder.shown == []
+
+
+# ...and the same chart under the pointer has all of it, the note included.
+def test_a_focused_chart_has_its_text_and_its_note() -> None:
+    recorder: Any = Texts()
+    labelled = settings(title="CPU", suffix="%", start_label="5 min ago", recent_label="1 min")
+
+    level_chart.draw(recorder, level_chart.Series([40.0, 42.0, 41.0]), labelled, INK)
+    level_chart.note(recorder, INK, INK.warning, "no reading since 09:00")
+
+    assert {"CPU 41%", "5 min ago", "1 min", "no reading since 09:00"} <= set(recorder.shown)
+
+
+# Without its text a chart is still its line and its bars: drawing nothing at all while
+# unfocused would pass the test above.
+def test_an_unfocused_chart_still_has_its_marks() -> None:
+    surface = cairo.ImageSurface(cairo.FORMAT_RGB24, level_chart.CARD_WIDTH, level_chart.CARD_HEIGHT)
+
+    level_chart.draw(cairo.Context(surface), level_chart.Series([40.0, 42.0, 41.0]), settings(), UNFOCUSED)
+
+    assert surface.get_data()[:] != bytes(len(surface.get_data()))
 
 
 # Every stage a running widget passes through, drawn for real: nothing yet, one value, a

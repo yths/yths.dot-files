@@ -246,12 +246,7 @@ class Sun(DesktopWidget):
         old = age(self.written, now)
         said = old or (f"{duration(position.daylight)} of daylight" if position else "")
         if said:
-            ctx.set_source_rgb(*(ink.notification if old else ink.muted))
-            ctx.select_font_face(ink.font_family, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-            ctx.set_font_size(12)
-            right = level_chart.CARD_WIDTH - level_chart.PAD_X
-            ctx.move_to(right - ctx.text_extents(said)[4], level_chart.HEADLINE_BASELINE)
-            ctx.show_text(said)
+            level_chart.note(ctx, ink, ink.notification if old else ink.muted, said)
 
 
 def main() -> None:
