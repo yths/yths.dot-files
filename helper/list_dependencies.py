@@ -35,7 +35,10 @@ EXCLUDED_DIRECTORIES = ("tests/",)
 ARCH_PACKAGES: dict[str, tuple[str, str]] = {
     "PIL": ("python-pillow", "renders the boot background; encodes the README's screenshots"),
     "cairo": ("python-cairo", "draws the boot background"),
-    "cairocffi": ("python-cairocffi", "measures an icon's ink off screen; qtile already requires it"),
+    "cairocffi": (
+        "python-cairocffi",
+        "measures an icon's ink off screen, and draws the desktop widgets; qtile already requires it",
+    ),
     "colour": (
         "python-colour-science",
         "perceptual nearest-colour matching, sRGB → XYZ → ΔE",
@@ -49,7 +52,8 @@ ARCH_PACKAGES: dict[str, tuple[str, str]] = {
     "websockets": ("python-websockets", "live theme editing and reload broadcast"),
     "xcffib": (
         "python-xcffib",
-        "types keys and makes windows for the README's screenshots; qtile already requires it",
+        "makes the desktop widgets' windows, and the windows and key presses of the README's screenshots; "
+        "qtile already requires it",
     ),
 }
 
@@ -78,7 +82,7 @@ def tracked_modules() -> list[pathlib.Path]:
 
 def first_party_names() -> set[str]:
     """Module names this repository defines, which are never dependencies."""
-    return {path.stem for path in REPO_ROOT.rglob("*.py")} | {"helper", "widgets", "shared"}
+    return {path.stem for path in REPO_ROOT.rglob("*.py")} | {"helper", "widgets", "shared", "desktop"}
 
 
 def third_party_imports() -> dict[str, list[str]]:

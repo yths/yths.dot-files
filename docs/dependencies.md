@@ -22,7 +22,7 @@ entry there and running `python helper/gendocs.py`; nothing else needs editing.
 |---|---|---|---|
 | `PIL` | `python-pillow` | `helper/capture_tour.py`, `helper/patch_plymouth.py` | renders the boot background; encodes the README's screenshots |
 | `cairo` | `python-cairo` | `helper/patch_plymouth.py` | draws the boot background |
-| `cairocffi` | `python-cairocffi` | `configuration/qtile/shared/glyph_ink.py` | measures an icon's ink off screen; qtile already requires it |
+| `cairocffi` | `python-cairocffi` | `configuration/qtile/desktop/` (2 files), `configuration/qtile/shared/` (3 files) | measures an icon's ink off screen, and draws the desktop widgets; qtile already requires it |
 | `colour` | `python-colour-science` **(AUR)** | `helper/color_match.py` | perceptual nearest-colour matching, sRGB → XYZ → ΔE |
 | `libqtile` | `qtile` | `configuration/qtile/config.py`, `configuration/qtile/shared/` (6 files), `configuration/qtile/widgets/` (10 files), `helper/capture_tour.py` | the window manager package provides the library |
 | `loguru` | `python-loguru` | `helper/utils.py`, `install.py` | optional; `helper/utils.py` falls back to stdlib `logging` |
@@ -31,7 +31,7 @@ entry there and running `python helper/gendocs.py`; nothing else needs editing.
 | `screeninfo` | `python-screeninfo` **(AUR)** | `configuration/qtile/shared/monitors.py`, `helper/capture_tour.py` | detects monitor geometry, at install and on hotplug |
 | `toml` | `python-toml` | `helper/patch_starship.py` | reads and rewrites `~/.config/starship.toml` |
 | `websockets` | `python-websockets` | `configuration/web-greeter/preview/server.py` | live theme editing and reload broadcast |
-| `xcffib` | `python-xcffib` | `helper/capture_tour.py` | types keys and makes windows for the README's screenshots; qtile already requires it |
+| `xcffib` | `python-xcffib` | `configuration/qtile/shared/desktop_window.py`, `helper/capture_tour.py` | makes the desktop widgets' windows, and the windows and key presses of the README's screenshots; qtile already requires it |
 <!-- END: DEPENDENCIES -->
 
 There is deliberately no `[project]` table in `pyproject.toml` and no `requirements.txt`:

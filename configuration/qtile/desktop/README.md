@@ -1,0 +1,185 @@
+# Desktop Widgets
+
+What is drawn on the desktop itself: under every window, on every group, with the wallpaper
+showing through. Where a bar cell in [../widgets/](../widgets/README.md) has room for an icon
+and a few characters, a widget here has room for a graph.
+
+One module per widget:
+
+| Module | Shows | Read from |
+|---|---|---|
+| `cpu.py` | CPU load over the last five minutes | `/proc/stat`, every two seconds |
+| `portfolio.py` | what the portfolio is worth, day by day, against what was paid in | the backend's `portfolio` stream, once a minute |
+
+What every widget has in common is not here but in [../shared/](../shared/README.md):
+`desktop_window.py` holds the window, `desktop_mode.py` the modes and the colours, and
+`level_chart.py` the chart a measure is drawn as.
+
+## Running One
+
+Each is a program of its own. Qtile does not load it, and nothing starts it yet. It is run
+as a module from the qtile directory, because that is what makes `shared` resolve:
+
+```bash
+cd ~/.config/qtile
+python -m desktop.cpu                      # focused under the pointer only
+python -m desktop.cpu --focus-above 90     # ...and while the load is at 90 % or more
+python -m desktop.cpu --focus-unusual      # ...and while the load is far from its recent norm
+python -m desktop.cpu --pinned             # always drawn focused
+
+python -m desktop.portfolio                    # under the CPU chart
+python -m desktop.portfolio --focus-move 2     # ...and while the value moved 2 % since yesterday
+python -m desktop.portfolio --focus-unusual    # ...and while that move is far from a usual day's
+python -m desktop.portfolio --show-amounts     # with the value in euros; without, no amount is shown
+```
+
+It runs until it is killed, and a second copy draws a second window under the first.
+
+## The Three Modes
+
+| Mode | When | Ground | Colours |
+|---|---|---|---|
+| unfocused | nothing below holds | the wallpaper alone: fully transparent | greys: `foreground_muted` text, everything else `neutral` |
+| focused | the pointer is over it, or its condition is met | a card of `background` over the wallpaper | `foreground` text; `highlight`, `notification` and `warning` for what they mean; `blue` and `red_variant` for up and down |
+| pinned | it was started pinned | as focused | as focused |
+
+A widget never names a colour. It draws each mark with the role that says what the mark
+means, as [palette-semantics.md](../../../docs/palette-semantics.md) has them, and the mode
+decides what that role looks like: unfocused, every role but text is the same grey. The CPU
+chart draws its level line as `up`, and as `highlight` while its condition is met — a level
+that was passed is what to look at now, not something broken, so it is never `warning`.
+
+Up and down are a direction and not a verdict, which is why they are two of the palette's
+hues, which promise no meaning: blue, and the nearest the palette has to orange.
+
+The pointer counts only on the part of the widget that is visible. Under another window it
+is that window the pointer is on.
+
+## The Condition
+
+What focuses a widget whatever the pointer is doing, for as long as it holds. It is judged
+on the newest value at every sample, so the widget falls back at the first sample that no
+longer meets it. Two kinds, both in `shared/desktop_mode.py`:
+
+- **A level somebody chose:** `above(90)`, `below(10)`, and `beyond(0.02)` for a change of
+  that size either way.
+- **A level worked out from the widget's own history:** `unusual(least=25)` holds while
+  the newest value is three standard deviations from the mean of the values before it, and
+  at least `least` from it. It clears when the value goes back, or when it has stayed long
+  enough to be what the history looks like.
+
+A widget is given one as `focus_when`; `cpu.py` builds it from its command line.
+
+## The Chart
+
+`shared/level_chart.py` draws a measure as its level over time with its change under it, so
+that one view says both where it stands and what happened lately:
+
+| Mark | Shows |
+|---|---|
+| headline | the level now |
+| line, on a scale that starts at zero | the level over the whole period; thicker over the recent one |
+| thin grey line | what the level is compared with, if anything |
+| bars from a zero line | the change over each stretch of time; stronger inside the recent period |
+| two bars at the right | left, the change over the recent period; right, the change over a stretch of that length on average, across the whole period. Both on the bars' own scale, so the one can be held against the other: is lately better or worse than normal |
+| five cells under each | which of the two it is, as a picture of the time axis: the last cell dark for the recent period, all five for the whole |
+| a bracket beside each panel | the scale: its height is one round step, and its label says which |
+| time axis | a tick per unit of time, heavy over the recent period, with that period's length under it |
+
+It is laid out on a card of 880 by 600 pixels and scaled as a whole, so a widget's width
+decides its height. What a measure decides is in `level_chart.Settings`: how long a step, a
+bar and the recent period are, whether change is an amount or a ratio, and what the level
+is compared with.
+
+For CPU load a step is two seconds, a bar ten, the recent period one minute and the whole
+five. The level's scale ends at 100 % and does not stretch to the busiest moment, change is
+in points and not a ratio, and the bars' scale does not go below five points a step, so an
+idle machine's flicker stays small. With `--focus-above`, that level is the grey line.
+
+The newest value is always at the right edge: a chart that is still filling grows in from
+there.
+
+## The Portfolio
+
+`portfolio.py` is the same chart over the backend's `portfolio` stream, which
+[its notes](https://github.com/yths/yths.backend-service/blob/main/docs/notes.md) call the
+record of the portfolio: an entry every five minutes, kept for about 300 days.
+
+- **A value per day**, the last one written that day, and today's the newest there is. A
+  day without an entry is worth what the day before was.
+- **A bar per week**, the last four weeks as the recent period, and change counted per
+  four weeks, as a ratio. At most 39 weeks are shown.
+- **The grey line is what was paid in:** the value less the return the broker reports since
+  the start. Its rise on a day is that day's deposit, which is left out of the day's
+  change, so that money paid in is not counted as money earned.
+- **The chart spans its width over the record there is**, however short. On its first day
+  that is one dot; a bar appears with each full week. The backend's `backfill_portfolio.py`
+  puts the days before the record started into the stream, from the broker's own history;
+  a widget that is running has to be started again to read them.
+- **The condition judges the day's change**, not the value: `--focus-move` a size somebody
+  chose, `--focus-unusual` one worked out from the days before.
+
+- **No amount is on the screen unless asked for.** The widget is in view of whoever stands
+  near, so by default the headline is how far the value stands above what was paid in, in
+  percent, and the level has no scale: its shape, and no figure. `--show-amounts` puts the
+  value in euros in the headline and the scale's bracket beside the line.
+
+A figure that is not current says so beside the headline, as `warning`: the reason the
+backend gives when the broker has to be signed in to again, or since when there has been no
+entry when the backend has stopped writing them.
+
+It shows the value and one return. The split into securities and crypto, the broker's
+valuation time and its returns over the other timeframes are in the stream and not drawn.
+
+## How a Widget Stays on the Desktop
+
+- **Qtile does not manage the window.** It is created with override-redirect. Qtile gives a
+  window of type `_NET_WM_WINDOW_TYPE_DESKTOP` no special place: it tiles it, focuses it and
+  ties it to one group, like any other client. An unmanaged window stays where it was put, on
+  every group.
+- **It is at the bottom of the stack.** It is lowered once, before it is mapped. Qtile only
+  restacks its own windows relative to each other, so nothing is ever put under it.
+- **It paints the wallpaper itself.** Qtile leaves the pixmap it painted the wallpaper on in
+  `_XROOTPMAP_ID` on the root window. The widget copies the piece under itself and reads it
+  again whenever that property is rewritten. Being at the bottom, the wallpaper is all that
+  is ever behind it, so this looks the same as a transparent window would, and needs no
+  compositor.
+
+It repaints at every sample, and at once when the pointer crosses it or the server reports
+a part of it uncovered: the server keeps no copy of what a window drew.
+
+## Following the Theme
+
+The palette and the font family come from `~/.config/config.json`, the variant `state.theme`
+names. The file is looked at again at every sample, so a theme switch reaches a running
+widget within one interval, without a restart. A file that is missing, or a token that is
+not a colour, is drawn in plain greys: the widget keeps running through an install.
+
+## Writing One
+
+Subclass `DesktopWidget` from `shared/desktop_window.py` and give it two methods; `cpu.py`
+is the template.
+
+```python
+class Something(DesktopWidget):
+    def sample(self) -> float | None:
+        """The value to show next, or None for no reading this time."""
+
+    def draw(self, ctx: cairo.Context, ink: desktop_mode.Ink) -> None:
+        """Draw self.values with ink; the ground is already painted."""
+        ctx.scale(self.rect.width / level_chart.CARD_WIDTH)
+        level_chart.draw(ctx, self.values, SETTINGS, ink, attention=self.alert)
+
+
+Something(Rect(40, 520, 660, 450), interval=5.0, history=SETTINGS.steps + 1, focus_when=desktop_mode.above(90)).run()
+```
+
+`self.values` holds what `sample` returned, oldest first, and `self.alert` whether the
+condition holds for the newest. `draw` may draw anything; the chart is what there is so far.
+
+## What Is Not Here Yet
+
+Position and size are arguments in each module's `main`, not read from
+`~/.config/config.json`, so a widget does not follow the monitor layout or its scaling,
+and the two there are sit one under the other at the left edge. Nothing starts either
+widget. The two summary figures of the chart appear nowhere as text.

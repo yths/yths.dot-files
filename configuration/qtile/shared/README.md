@@ -17,6 +17,8 @@ Each module's docstring says what it is for and why it exists; this is the first
 
 - **audio_capture** — Capture output monitors in a disposable process, never from microphone inputs.
 - **block** — A block behind a text cell, drawn the way the task list draws an inactive window's.
+- **desktop_mode** — Which of its three modes a desktop widget is in, and the colours each one draws with.
+- **desktop_window** — The window a desktop widget draws in: under every window, the wallpaper showing through.
 - **glyph_centre** — A glyph on the bar's centre line, whatever height its font draws it at.
 - **glyph_gap** — An even gap after an icon, whatever the icon's own width.
 - **glyph_ink** — Where a piece of text's ink is, read off the pixels.
@@ -24,6 +26,7 @@ Each module's docstring says what it is for and why it exists; this is the first
 - **hover_bar** — A bar that tells its widgets where the pointer is, every time it moves.
 - **idle_guard** — Keep X's idle counter in step with what applications are actually asking for.
 - **launcher** — The rofi command line that opens the launcher on the focused screen, inside its outline.
+- **level_chart** — A level over time with its change under it: the chart a desktop widget draws a measure as.
 - **measure** — Reading the values of a measurement: a number that may not be one, and a level on a ramp.
 - **monitors** — Detect connected monitors, and keep ``~/.config/config.json`` in step with them.
 - **screens** — Which group each monitor shows.
@@ -39,7 +42,10 @@ Each module's docstring says what it is for and why it exists; this is the first
 ## What Belongs Here
 
 Code that two or more widgets need, that a widget shares with a tool outside the bar, or
-that the configuration itself needs and no single widget owns. A module used by exactly one
+that the configuration itself needs and no single widget owns. What the desktop widgets in
+[`../desktop/`](../desktop/README.md) have in common is here as well, for the same reason:
+`desktop_window` and `desktop_mode` are to that directory what `stream` and `hover` are to
+`widgets/`. A module used by exactly one
 widget belongs in that widget.
 
 The line between this directory and `widgets/` is whether the module *is* a bar cell — a

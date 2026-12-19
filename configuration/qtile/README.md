@@ -1,7 +1,7 @@
 # Qtile Configuration
 
 Everything qtile loads: the configuration it starts from, the bar cells it renders, and the
-code those cells share. `install.py` symlinks this whole directory to `~/.config/qtile/`, so
+code those cells share — and, beside them, what is drawn on the desktop itself. `install.py` symlinks this whole directory to `~/.config/qtile/`, so
 the installed configuration is these files, live — editing one here changes the running
 desktop at the next restart.
 
@@ -11,7 +11,8 @@ desktop at the next restart.
 |---|---|
 | `config.py` | keybindings, groups, layouts, screens, and the bar's widget list |
 | [`widgets/`](widgets/README.md) | one module per bar cell |
-| [`shared/`](shared/README.md) | code the configuration needs that is not a bar cell |
+| [`shared/`](shared/README.md) | code the configuration needs that is not a bar cell, and what the desktop widgets share |
+| [`desktop/`](desktop/README.md) | what is drawn on the desktop, under the windows; programs of their own, which qtile does not load |
 
 `config.py` reads `~/.config/config.json` at startup for the palette, font and monitor
 geometry, and opens one Redis connection pool that it passes to every cell. Cells never open
@@ -22,7 +23,9 @@ their own.
 `widgets` and `shared` resolve as plain imports — `import widgets.audio`,
 `import shared.stream` — because qtile puts this directory on `sys.path` before loading
 `config.py`. Neither needs an `__init__.py`, and neither is importable from outside a qtile
-session without adding this directory to the path first.
+session without adding this directory to the path first. A program under `desktop/` is not
+loaded by qtile, so it is started from this directory as a module, `python -m desktop.cpu`,
+which puts the directory on the path the same way.
 
 ## When a Display Is Plugged In
 
