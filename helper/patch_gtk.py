@@ -75,13 +75,33 @@ ADWAITA_COLOURS = {
 #: Deliberately few, as (selector, background role, foreground role). Every rule here
 #: overrides a stock theme that is otherwise coherent and internally consistent, so each one
 #: is a chance to break an application's layout in a way nothing here would notice. These
-#: cover the surfaces a window is mostly made of and stop.
+#: cover the surfaces a window is mostly made of and stop. A background of ``None`` leaves
+#: the background alone.
+#:
+#: The tooltip is here because the first rule made it necessary. A tooltip is a
+#: ``tooltip.background`` node, so ``.background`` repaints it with the window's colour, and
+#: GTK 3's Adwaita sets the text on it apart, as ``tooltip * { color: white }``: on a light
+#: palette that is white on white. Its two rules give it a pair of its own, and the more
+#: specific selector is what lets the first of them win over ``.background``.
+#:
+#: The pair is the window's, turned round, and the reason is not GTK. Chromium asks GTK for
+#: these two colours and paints every native tooltip in an Electron application with them:
+#: the fill in the first, and both the text and a one pixel border in the second. A border
+#: cannot be fainter than the text, then -- but in the window's own colour it is not seen
+#: against the window.
 RULES = (
     ("window, dialog, .background, popover, popover > contents", "base", "on-base"),
     ("headerbar, .titlebar", "base", "on-base"),
     ("entry, textview, treeview, list, .view", "base", "on-base"),
     ("*:selected, *:selected:focus", "accent", "on-accent"),
+    ("tooltip.background", "on-base", "base"),
+    ("tooltip.background *", None, "base"),
 )
+
+#: Rules that carry no colour. Adwaita's GTK 3 tooltip casts a black shadow under its text,
+#: which was drawn for white text on black. Under a dark palette the text is the dark one,
+#: on a light block, and the shadow smears it.
+PLAIN_RULES = ("tooltip.background { text-shadow: none; }",)
 
 #: GTK's font size is in points against a size given here in pixels, the same ratio kitty
 #: uses for the same reason.
@@ -108,9 +128,9 @@ def gtk_css(configuration: dict[str, Any], *, adwaita: bool) -> str:
         lines += [f"@define-color {name} @{role};" for name, role in ADWAITA_COLOURS.items()]
     lines += ["", "/* Stock themes ignore the definitions above; these rules do not. */"]
     for selector, background, foreground in RULES:
-        lines.append(
-            f"{selector} {{ background-color: @{background}; color: @{foreground}; }}"
-        )
+        filled = "" if background is None else f"background-color: @{background}; "
+        lines.append(f"{selector} {{ {filled}color: @{foreground}; }}")
+    lines += PLAIN_RULES
     return "\n".join(lines) + "\n"
 
 

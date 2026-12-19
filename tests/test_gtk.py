@@ -72,6 +72,46 @@ def test_every_colour_the_rules_use_is_defined(configuration: dict) -> None:
         assert used <= defined, f"undefined: {sorted(used - defined)}"
 
 
+def declarations(css: str, selector: str) -> dict[str, str]:
+    """Everything the stylesheet declares for exactly ``selector``, later rules winning."""
+    found: dict[str, str] = {}
+    for body in re.findall(rf"^{re.escape(selector)} \{{([^}}]*)\}}", css, flags=re.M):
+        for declaration in filter(None, map(str.strip, body.split(";"))):
+            name, _, value = declaration.partition(":")
+            found[name.strip()] = value.strip()
+    return found
+
+
+def test_a_tooltip_is_given_its_text_with_its_background(configuration: dict) -> None:
+    """A tooltip is a ``tooltip.background`` node, so the ``.background`` rule repaints it,
+    and GTK 3's Adwaita colours what is on it apart: ``tooltip * { color: white }``. Measured
+    on a light palette, by resolving both the way Chromium does for an Electron application's
+    native tooltips: #FFFFFF on the palette's #FFFAF9."""
+    for adwaita in (False, True):
+        css = patch_gtk.gtk_css(configuration, adwaita=adwaita)
+        tooltip = declarations(css, "tooltip.background")
+        contents = declarations(css, "tooltip.background *")
+        assert tooltip["color"] == contents["color"]
+        assert tooltip["background-color"] != tooltip["color"]
+        assert "background-color" not in contents, "a label is drawn on the tooltip, not filled"
+
+
+def test_a_tooltip_is_edged_in_the_colour_of_the_window_under_it(configuration: dict) -> None:
+    """Chromium draws a native tooltip's border in the tooltip's text colour, one pixel wide,
+    and takes nothing else from GTK. In the window's own colour that border is not seen."""
+    css = patch_gtk.gtk_css(configuration, adwaita=False)
+    window = declarations(css, "window, dialog, .background, popover, popover > contents")
+    tooltip = declarations(css, "tooltip.background")
+    assert tooltip["color"] == window["background-color"]
+    assert tooltip["background-color"] == window["color"]
+
+
+def test_a_tooltip_casts_no_shadow_under_its_text(configuration: dict) -> None:
+    """Adwaita's is black, for white text; under a dark label it is a smear."""
+    css = patch_gtk.gtk_css(configuration, adwaita=False)
+    assert declarations(css, "tooltip.background")["text-shadow"] == "none"
+
+
 def test_only_gtk4_is_given_the_libadwaita_names(configuration: dict) -> None:
     """They are the one place @define-color reaches anything, and mean nothing to GTK 3."""
     assert "window_bg_color" in patch_gtk.gtk_css(configuration, adwaita=True)

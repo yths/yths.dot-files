@@ -124,6 +124,8 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `headerbar_bg_color` | via role `base` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `popover_bg_color` | via role `base` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `sidebar_bg_color` | via role `base` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
+| gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `tooltip.background * { color }` | via role `base` | `helper/patch_gtk.py:RULES` |
+| gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `tooltip.background { color }` | via role `base` | `helper/patch_gtk.py:RULES` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `view_bg_color` | via role `base` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `window, dialog, .background, popover, popover > contents { background-color }` | via role `base` | `helper/patch_gtk.py:RULES` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `window_bg_color` | via role `base` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
@@ -207,6 +209,7 @@ What a theme sets, and every field that carries it. `xorg` is absent because it 
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `headerbar_fg_color` | via role `on-base` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `popover_fg_color` | via role `on-base` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `sidebar_fg_color` | via role `on-base` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
+| gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `tooltip.background { background-color }` | via role `on-base` | `helper/patch_gtk.py:RULES` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `view_fg_color` | via role `on-base` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `window, dialog, .background, popover, popover > contents { color }` | via role `on-base` | `helper/patch_gtk.py:RULES` |
 | gtk | `~/.config/gtk-{3,4}.0/gtk.css` | `window_fg_color` | via role `on-base` | `helper/patch_gtk.py:ADWAITA_COLOURS` |
@@ -604,6 +607,9 @@ The same records, keyed by the file each value lands in.
 | `sidebar_bg_color` | `palette.background` | via role `base` |
 | `sidebar_fg_color` | `palette.foreground` | via role `on-base` |
 | `success_color` | `palette.success` | via role `success` |
+| `tooltip.background * { color }` | `palette.background` | via role `base` |
+| `tooltip.background { background-color }` | `palette.foreground` | via role `on-base` |
+| `tooltip.background { color }` | `palette.background` | via role `base` |
 | `view_bg_color` | `palette.background` | via role `base` |
 | `view_fg_color` | `palette.foreground` | via role `on-base` |
 | `warning_color` | `palette.warning` | via role `warning` |
