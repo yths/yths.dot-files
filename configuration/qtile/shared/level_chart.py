@@ -80,6 +80,9 @@ class Settings:
     #: Whether the level's scale is given. Without it the level is a shape: how it moved,
     #: against zero and against what it is compared with, and not how much it is.
     level_scale: bool = True
+    #: How large the labels of the scales and of the time axis are, on the card. A chart
+    #: drawn smaller than the others gives a larger one, to be as readable on the screen.
+    label_size: float = 12.0
 
 
 @dataclass(frozen=True)
@@ -347,14 +350,14 @@ class _Plot:
             brackets.append((self.y(0), self.y(numbers.level_step), compact(numbers.level_step, settings)))
         ctx.set_source_rgb(*self.ink.muted)
         ctx.set_line_width(1.5)
-        self.font(12)
+        self.font(settings.label_size)
         for bottom, top, label in brackets:
             ctx.move_to(PAD_X + 32, bottom)
             ctx.line_to(PAD_X + 37, bottom)
             ctx.line_to(PAD_X + 37, top)
             ctx.line_to(PAD_X + 32, top)
             ctx.stroke()
-            self.text(PAD_X + 28, (bottom + top) / 2 + 4, label, 1.0)
+            self.text(PAD_X + 28, (bottom + top) / 2 + settings.label_size / 3, label, 1.0)
 
     def time(self) -> None:
         """A hairline with a tick per unit of time, heavy over the recent period."""
@@ -365,16 +368,17 @@ class _Plot:
         for tick in range(0, steps + 1, settings.steps_per_period):
             at = PLOT_LEFT + tick / steps * PLOT_WIDTH
             self.line(at, AXIS, at, AXIS + 5)
-        self.font(12)
-        self.text(PLOT_LEFT, AXIS + 22, settings.start_label)
+        baseline = AXIS + 10 + settings.label_size
+        self.font(settings.label_size)
+        self.text(PLOT_LEFT, baseline, settings.start_label)
         self.ctx.set_source_rgb(*self.ink.text)
         self.line(self.x(self.recent_from), AXIS, PLOT_RIGHT, AXIS, 3)
-        self.font(12, bold=True)
+        self.font(settings.label_size, bold=True)
         # Centred under its marker, but never past the end of the axis: while the chart is
         # filling, the marker is shorter than its label
         half = self.ctx.text_extents(settings.recent_label)[4] / 2
         centre = min((self.x(self.recent_from) + PLOT_RIGHT) / 2, PLOT_RIGHT - half)
-        self.text(centre, AXIS + 22, settings.recent_label, 0.5)
+        self.text(centre, baseline, settings.recent_label, 0.5)
 
 
 def draw(ctx: cairo.Context, series: Series, settings: Settings, ink: Ink, *, attention: bool = False) -> None:

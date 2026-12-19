@@ -189,3 +189,31 @@ def test_it_draws_at_every_stage_of_filling_up(values: list[float]) -> None:
     level_chart.draw(cairo.Context(surface), series, settings(title="CPU", reference=5.0), INK, attention=True)
 
     assert surface.get_data()[:] != bytes(len(surface.get_data()))
+
+
+class Sizes:
+    """A drawing context that keeps the sizes text is set in, and nothing else."""
+
+    def __init__(self) -> None:
+        self.sizes: list[float] = []
+
+    def set_font_size(self, size: float) -> None:
+        self.sizes.append(size)
+
+    def text_extents(self, text: str) -> tuple[float, ...]:
+        return (0.0, 0.0, 0.0, 0.0, 7.0 * len(text), 0.0)
+
+    def __getattr__(self, name: str) -> object:
+        return lambda *arguments: None
+
+
+# A widget that draws three charts draws each narrower, and the card is scaled as a whole:
+# labels set in 12 were six pixels high on the screen.
+def test_the_labels_are_as_large_as_the_measure_asks() -> None:
+    recorder: Any = Sizes()
+    labelled = settings(start_label="then", recent_label="lately", label_size=15.0)
+
+    level_chart.draw(recorder, level_chart.Series([40.0, 42.0, 41.0]), labelled, INK)
+
+    assert 15.0 in recorder.sizes
+    assert 12.0 not in recorder.sizes

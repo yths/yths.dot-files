@@ -10,6 +10,7 @@ One module per widget:
 |---|---|---|
 | `cpu.py` | CPU load over the last five minutes | `/proc/stat`, every two seconds |
 | `portfolio.py` | what the portfolio is worth, day by day, against what was paid in | the backend's `portfolio` stream, once a minute |
+| `body.py` | weight, fat and muscle over the last year, a chart each; other measurements when asked for | the backend's `withings` stream, every five minutes |
 
 What every widget has in common is not here but in [../shared/](../shared/README.md):
 `desktop_window.py` holds the window, `desktop_mode.py` the modes and the colours, and
@@ -31,6 +32,10 @@ python -m desktop.portfolio                    # under the CPU chart
 python -m desktop.portfolio --focus-move 2     # ...and while the value moved 2 % since yesterday
 python -m desktop.portfolio --focus-unusual    # ...and while that move is far from a usual day's
 python -m desktop.portfolio --show-amounts     # with the value in euros; without, no amount is shown
+
+python -m desktop.body                              # weight, fat and muscle, right of the other two
+python -m desktop.body --show weight pulse systolic # these three instead, from the top down
+python -m desktop.body --focus-unusual              # ...and while a measure's last week is far from a usual one
 ```
 
 It runs until it is killed, and a second copy draws a second window under the first.
@@ -131,6 +136,60 @@ entry when the backend has stopped writing them.
 It shows the value and one return. The split into securities and crypto, the broker's
 valuation time and its returns over the other timeframes are in the stream and not drawn.
 
+## The Body
+
+`body.py` is the same chart once per measure, one under the other, over the backend's
+`withings` stream:
+[its notes](https://github.com/yths/yths.backend-service/blob/main/docs/notes.md) call it
+the record of every measurement the account has, an entry per weigh-in and per blood
+pressure reading. `--show` names the measures, from the top down:
+
+| Name | Shows | From the stream's |
+|---|---|---|
+| `weight` | weight, in kilograms | `weight` |
+| `fat` | fat, as a share of the weight | `fat_ratio` |
+| `muscle` | muscle, as a share of the weight | `muscle_mass` over `weight` |
+| `water` | water, as a share of the weight | `hydration` over `weight` |
+| `bone` | bone, in kilograms | `bone_mass` |
+| `pulse` | heart rate, in beats a minute | `heart_rate` |
+| `systolic`, `diastolic` | blood pressure, in mmHg | `systolic`, `diastolic` |
+
+Without `--show` it is `weight`, `fat` and `muscle`.
+
+- **A value per day, on the line between two measurements.** A scale is stood on about
+  once a week. A day between two weigh-ins is worth what the straight line between them
+  gives it, so a week's change is spread over the week and not put on the morning it was
+  noticed. The days since the newest measurement are worth the newest.
+- **A bar per week**, the last four weeks as the recent period, and change counted per
+  four weeks, over a year at most. Change is an amount in the measure's own unit:
+  kilograms, points of a share, beats.
+- **A share is of the weight of the same weigh-in.** The stream has muscle, water and bone
+  in kilograms, and each entry holds the newest value of everything. After a weigh-in the
+  scale got no composition from, that is the new weight beside last week's muscle, and no
+  share is made of the two.
+- **A day is the one the measurement was taken on**, here, not the one the backend learned
+  of it on.
+- **The bars' scale has a floor** — half a kilogram a step, half a point, five beats — so
+  that the spread of the device and of the time of day stays small. `--focus-unusual` judges the
+  change of the last week against the weeks before, counts nothing under twice that floor,
+  and draws the line of the chart it holds for as `highlight`.
+- **The headline is as exact as the device**: one decimal for a weight or a share, none
+  for a pulse or a pressure.
+
+A measure that has not been taken for more than two weeks says when it last was, beside
+its headline, as `notification`: the line runs on level to today's edge whatever its age.
+The reason the backend gives for having no measurements, when it has to be signed in to
+again, is said once, on the first chart, as `warning`.
+
+The charts are drawn 480 wide and not 660, so that three are about as tall as the two
+other widgets together. `level_chart.Settings.label_size` keeps their small text nearly the
+size it is there.
+
+The stream has more than is charted: fat mass and fat-free mass in kilograms, height, and
+the result of a check for atrial fibrillation. A device that measures more — visceral fat,
+vascular age, pulse wave velocity, temperatures — has it published under the names the
+backend's notes list, and a measure for it is a line in `MEASURES`.
+
 ## How a Widget Stays on the Desktop
 
 - **Qtile does not manage the window.** It is created with override-redirect. Qtile gives a
@@ -181,5 +240,6 @@ condition holds for the newest. `draw` may draw anything; the chart is what ther
 
 Position and size are arguments in each module's `main`, not read from
 `~/.config/config.json`, so a widget does not follow the monitor layout or its scaling,
-and the two there are sit one under the other at the left edge. Nothing starts either
-widget. The two summary figures of the chart appear nowhere as text.
+and the three there are sit where their modules put them: two one under the other at the
+left edge, and the body's charts right of them. Nothing starts any of them. The two summary
+figures of the chart appear nowhere as text.
