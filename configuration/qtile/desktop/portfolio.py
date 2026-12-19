@@ -149,6 +149,8 @@ def note(problem: str | None, written: int | None, now: datetime.datetime) -> st
 
 
 class Portfolio(DesktopWidget):
+    name = "portfolio"
+
     def __init__(
         self,
         rect: Rect,

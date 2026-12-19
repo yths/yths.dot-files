@@ -1,7 +1,8 @@
-"""Start guarded session programs for both LightDM and startx logins."""
+"""Start the session's programs and the desktop widgets, each once, for LightDM and startx logins."""
 
 import os
 import subprocess
+import sys
 
 #: Each entry is (argv, the name ``pgrep -x`` matches). The two are separate because a
 #: program's process name is not always its argv[0] -- and because matching loosely is how a
@@ -12,6 +13,31 @@ SESSION_PROGRAMS: tuple[tuple[list[str], str], ...] = (
     )], "xss-lock"),
     (["inhibit-bridge"], "inhibit-bridge"),
 )
+
+#: What is drawn on the desktop: each entry is the name of a module under ``desktop/``,
+#: followed by the arguments it is started with. ``desktop/README.md`` has what each takes.
+DESKTOP_WIDGETS: tuple[tuple[str, ...], ...] = (
+    ("cpu",),
+    ("portfolio",),
+    ("body",),
+)
+
+#: Where ``desktop`` and ``shared`` resolve from: the directory this configuration is in.
+QTILE_DIRECTORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+#: How much of a process's name the kernel keeps.
+PROCESS_NAME_LENGTH = 15
+
+
+def widget_process(name: str) -> str:
+    """The name the process of the desktop widget ``name`` goes by.
+
+    A widget is started as ``python -m desktop.<name>``, so every one of them would be a
+    process called ``python``, and so is much else. The widget therefore names its own
+    process, with this, and the guard looks for the same. Short, because a name the kernel
+    cuts is one an exact match never finds.
+    """
+    return f"desk-{name}"
 
 
 def configure_locking() -> bool:
@@ -60,4 +86,24 @@ def start_programs(programs: tuple[tuple[list[str], str], ...] = SESSION_PROGRAM
         except OSError:
             continue
         started.append(process)
+    return started
+
+
+def start_desktop_widgets(widgets: tuple[tuple[str, ...], ...] = DESKTOP_WIDGETS) -> list[str]:
+    """Start each desktop widget that is not already running. Returns the names started.
+
+    Guarded for the reason ``start_programs`` is: a widget is a process of its own, which a
+    restart of qtile leaves running, and a second copy draws a second window under the
+    first. Started with the interpreter qtile runs in, which is the one that has what a
+    widget draws with.
+    """
+    started = []
+    for name, *arguments in widgets:
+        if is_running(widget_process(name)):
+            continue
+        try:
+            subprocess.Popen([sys.executable, "-m", f"desktop.{name}", *arguments], cwd=QTILE_DIRECTORY)
+        except OSError:
+            continue
+        started.append(name)
     return started

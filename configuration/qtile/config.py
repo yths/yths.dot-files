@@ -496,6 +496,13 @@ def start_session_programs() -> None:
 
 
 @hook.subscribe.startup_complete
+def start_desktop_widgets() -> None:
+    """Start what is drawn on the desktop; see ``shared.session`` and ``desktop/``."""
+    for name in shared.session.start_desktop_widgets():
+        logger.info(f"Started the desktop widget {name}.")
+
+
+@hook.subscribe.startup_complete
 def start_idle_guard() -> None:
     """Begin watching the X idle counter; see ``shared.idle_guard`` for why it needs one."""
     shared.idle_guard.start(qtile)

@@ -8,6 +8,8 @@ from the condition it was given. The rules for the modes and the colours are in
 ``shared.desktop_mode``. A subclass says what it measures and how that is drawn.
 """
 
+import contextlib
+import ctypes
 import os
 import select
 import time
@@ -15,6 +17,7 @@ from collections import deque
 from dataclasses import dataclass
 
 import cairocffi as cairo
+import shared.session
 import shared.state
 import xcffib
 from shared import desktop_mode
@@ -27,6 +30,9 @@ CARD_ALPHA = 0.8
 #: however far apart its samples are: a widget that samples once a minute must not take a
 #: minute to follow a theme switch.
 HOUSEKEEPING = 2.0
+
+#: ``prctl``'s request to set the name of the calling thread, from ``linux/prctl.h``.
+PR_SET_NAME = 15
 
 
 @dataclass(frozen=True)
@@ -189,8 +195,26 @@ def configuration_stamp() -> float | None:
         return None
 
 
+def name_process(widget: str) -> None:
+    """Call this process after the widget ``widget``, where ``ps`` and ``pgrep -x`` look.
+
+    Whoever starts the widgets asks whether one is running before starting it, by name,
+    and a module run by Python is otherwise called ``python``. A widget without a name
+    keeps that one. So does a kernel or a C library that cannot do this: the widget still
+    draws.
+    """
+    if not widget:
+        return
+    with contextlib.suppress(OSError, AttributeError):
+        ctypes.CDLL(None).prctl(PR_SET_NAME, shared.session.widget_process(widget).encode(), 0, 0, 0)
+
+
 class DesktopWidget:
     """One thing drawn on the desktop. Subclass it, give ``sample`` and ``draw``, call ``run``."""
+
+    #: The name of the widget's module under ``desktop/``. Its process is named after it,
+    #: which is how qtile finds a widget that is already running.
+    name = ""
 
     def __init__(
         self,
@@ -267,6 +291,7 @@ class DesktopWidget:
 
     def run(self) -> None:
         """Open the window and keep it painted until the process is killed."""
+        name_process(self.name)
         conn = xcffib.connect()
         setup = conn.get_setup()
         screen = setup.roots[conn.pref_screen]

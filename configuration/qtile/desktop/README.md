@@ -18,8 +18,18 @@ What every widget has in common is not here but in [../shared/](../shared/README
 
 ## Running One
 
-Each is a program of its own. Qtile does not load it, and nothing starts it yet. It is run
-as a module from the qtile directory, because that is what makes `shared` resolve:
+Each is a program of its own. Qtile does not load it; it starts it, once the bar is drawn:
+`DESKTOP_WIDGETS` in [`shared/session.py`](../shared/session.py) lists the modules to
+start and the arguments each is given, and a module taken out of the list is not started.
+
+A widget outlives a restart of qtile, so one that is running is left alone and not started
+again. It is found by its process's name: a widget calls its own process `desk-cpu`,
+`desk-portfolio` or `desk-body`, where every one of them would otherwise be `python`. A
+change to the list or to a widget's code therefore reaches a running widget only once it
+has been stopped — `pkill -x desk-cpu` — and qtile restarted, or at the next login.
+
+By hand it is run as a module from the qtile directory, because that is what makes
+`shared` resolve:
 
 ```bash
 cd ~/.config/qtile
@@ -38,7 +48,8 @@ python -m desktop.body --show weight pulse systolic # these three instead, from 
 python -m desktop.body --focus-unusual              # ...and while a measure's last week is far from a usual one
 ```
 
-It runs until it is killed, and a second copy draws a second window under the first.
+It runs until it is killed. Started by hand beside one that is running, a second copy
+draws a second window under the first.
 
 ## The Three Modes
 
@@ -241,5 +252,5 @@ condition holds for the newest. `draw` may draw anything; the chart is what ther
 Position and size are arguments in each module's `main`, not read from
 `~/.config/config.json`, so a widget does not follow the monitor layout or its scaling,
 and the three there are sit where their modules put them: two one under the other at the
-left edge, and the body's charts right of them. Nothing starts any of them. The two summary
-figures of the chart appear nowhere as text.
+left edge, and the body's charts right of them. Which are started, and with what, is a list
+in the code and not a setting. The two summary figures of the chart appear nowhere as text.

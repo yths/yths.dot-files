@@ -5,11 +5,14 @@ start — and qtile restarts on each theme switch, twice a day, and again on a m
 Starting unconditionally would leave one more copy of every program behind each time.
 """
 
+import importlib
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 import shared.session
+from shared.desktop_window import DesktopWidget
 from utils import read_setup
 
 
@@ -137,3 +140,66 @@ def test_missing_xset_does_not_prevent_suspend_locking(
 def test_the_bridge_is_in_the_install_list() -> None:
     """qtile starting it is no use if bootstrap.sh never installed it."""
     assert "inhibit-bridge-git" in read_setup()["packages"]["core"]
+
+
+WIDGETS = (("cpu", "--focus-above", "90"), ("body",))
+
+
+def test_a_desktop_widget_is_started_as_a_module_from_the_qtile_directory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``desktop`` and ``shared`` resolve from that directory and from nowhere else."""
+    started: list[tuple[list[str], str]] = []
+    monkeypatch.setattr(shared.session, "is_running", lambda _process: False)
+    monkeypatch.setattr(
+        shared.session.subprocess, "Popen", lambda argv, cwd: started.append((argv, cwd))
+    )
+
+    assert shared.session.start_desktop_widgets(WIDGETS) == ["cpu", "body"]
+
+    assert started[0][0][1:] == ["-m", "desktop.cpu", "--focus-above", "90"]
+    assert started[1][0][1:] == ["-m", "desktop.body"]
+    assert all((Path(directory) / "desktop" / "cpu.py").is_file() for _, directory in started)
+
+
+def test_a_desktop_widget_already_running_is_left_alone(recorder: Recorder) -> None:
+    """A widget outlives a restart of qtile, and a second copy draws a second window."""
+    recorder.running = {shared.session.widget_process("cpu")}
+
+    assert shared.session.start_desktop_widgets(WIDGETS) == ["body"]
+
+
+def test_a_widget_is_looked_for_by_a_name_of_its_own() -> None:
+    """Every widget is ``python -m ...``. Asked for by that name, the guard found the first
+    Python program on the machine and started no widget at all; so a widget renames its
+    process, and here one does, and is found by ``pgrep -x`` under the name the guard uses.
+    """
+    script = (
+        "import os, subprocess, sys\n"
+        "from shared.desktop_window import name_process\n"
+        "name_process('cpu')\n"
+        "print(subprocess.run(['pgrep', '-x', sys.argv[1]], capture_output=True, text=True).stdout)\n"
+        "print(open('/proc/self/comm').read().strip(), os.getpid())\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script, shared.session.widget_process("cpu")],
+        cwd=shared.session.QTILE_DIRECTORY, capture_output=True, text=True, check=True,
+    )
+    *found, name, process = result.stdout.split()
+    assert name == shared.session.widget_process("cpu")
+    assert process in found, "pgrep -x did not find the process under that name"
+
+
+def test_every_widget_qtile_starts_names_its_process_as_the_guard_expects() -> None:
+    """The guard matches exactly. A widget that does not name itself, or names itself
+    something else, is never found, and every restart of qtile starts one more copy. So is
+    one whose name the kernel cuts."""
+    for name, *_ in shared.session.DESKTOP_WIDGETS:
+        module = importlib.import_module(f"desktop.{name}")
+        named = [
+            each for each in vars(module).values()
+            if isinstance(each, type) and issubclass(each, DesktopWidget) and each.name == name
+        ]
+        assert named, f"desktop/{name}.py has no widget named {name!r}"
+        assert callable(module.main)
+        assert len(shared.session.widget_process(name)) <= shared.session.PROCESS_NAME_LENGTH

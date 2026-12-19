@@ -72,6 +72,8 @@ def busy_fraction(before: CpuTimes, after: CpuTimes) -> float | None:
 
 
 class CpuGraph(DesktopWidget):
+    name = "cpu"
+
     def __init__(
         self,
         rect: Rect,

@@ -211,6 +211,8 @@ def problem(reason: str | None) -> str:
 
 
 class Body(DesktopWidget):
+    name = "body"
+
     def __init__(
         self,
         rect: Rect,
