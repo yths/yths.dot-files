@@ -13,9 +13,11 @@ where `localectl` has not been given one, the keyboard (`setxkbmap`). `~/.xinitr
 defaults. Add a file for your machine, or none.
 
 A fragment is usually three lines. `eridu.sh` is not: its dock's link is too narrow for
-the two monitors' own modes and resets when they wake, so it defines modes that fit and
-leaves a watcher running for the session that brings the monitors back. The file explains
-both, and can be run by hand: `sh configuration/hardware/hosts/eridu.sh`. What the watcher
+the two monitors' own modes and resets when they wake, so it defines modes that fit, keeps
+the monitors from being powered down while the dock is connected — the screen still locks,
+lit and black; see [`../lock/README.md`](../lock/README.md) — and leaves a watcher running
+for the session that brings the monitors back. The file explains all three, and can be run
+by hand: `sh configuration/hardware/hosts/eridu.sh`. What the watcher
 tried, and what `xrandr` answered, is in the journal: `journalctl -t eridu-monitors`.
 
 ## `xorg.conf.d/`

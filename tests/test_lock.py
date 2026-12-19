@@ -1,6 +1,7 @@
 """The lock screen: what it is told to show, and what it is told to withhold."""
 
 import pathlib
+import subprocess
 
 import patch_lock
 import pytest
@@ -80,6 +81,42 @@ def test_the_launcher_execs_rather_than_forking() -> None:
     script = (pathlib.Path(utils.REPOSITORY_ROOT) / "configuration" / "lock" / "lock.sh").read_text()
     assert "exec xsecurelock" in script
     assert "lock/environment" in script, "the launcher must source the generated colours"
+
+
+def blank_timeout_the_locker_is_given(runtime: pathlib.Path, tmp_path: pathlib.Path) -> str:
+    """Run the launcher with a stand-in locker that reports the blank timeout it was given."""
+    programs = tmp_path / "bin"
+    programs.mkdir(exist_ok=True)
+    locker = programs / "xsecurelock"
+    locker.write_text('#!/bin/sh\nprintf %s "${XSECURELOCK_BLANK_TIMEOUT-unset}"\n')
+    locker.chmod(0o755)
+    config = tmp_path / "config"
+    (config / "lock").mkdir(parents=True, exist_ok=True)
+    (config / "lock" / "environment").write_text(
+        'XSECURELOCK_BLANK_TIMEOUT="60"\nexport XSECURELOCK_BLANK_TIMEOUT\n'
+    )
+    script = pathlib.Path(utils.REPOSITORY_ROOT) / "configuration" / "lock" / "lock.sh"
+    result = subprocess.run(
+        ["sh", str(script)],
+        env={
+            "PATH": f"{programs}:/usr/bin:/bin",
+            "XDG_CONFIG_HOME": str(config),
+            "XDG_RUNTIME_DIR": str(runtime),
+        },
+        capture_output=True, text=True, check=True,
+    )
+    return result.stdout
+
+
+def test_the_locker_blanks_unless_a_machine_keeps_its_displays_lit(tmp_path: pathlib.Path) -> None:
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    assert blank_timeout_the_locker_is_given(runtime, tmp_path) == "60"
+
+    # eridu's dock does not survive its monitors waking, so its watcher leaves this.
+    (runtime / "lock").mkdir()
+    (runtime / "lock" / "displays-stay-lit").touch()
+    assert blank_timeout_the_locker_is_given(runtime, tmp_path) == "-1"
 
 
 def test_the_session_starts_the_lock_daemon() -> None:
