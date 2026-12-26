@@ -30,6 +30,21 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       halfway is tried again, so the desktop survives it. The cause is still unknown: outputs
       X kept lit after their monitor had gone fit what was seen, and that is not proof.
 
+- [ ] qtile 0.37.1 ends the session on a restart under `python-xcffib` 1.11.0
+    - (2026-12-26) with `python-xcffib` 1.11.0, hiding a window raises `AttributeError:
+      'xprotoExtension' object has no attribute 'UnmapWindowUnchecked'` in qtile's
+      `backend/x11/window.py`. In a layout or a hook it is logged and qtile carries on. On a
+      restart, while qtile takes over the windows already open, it is raised out of
+      `load_config`, qtile exits, and the X session goes with it. Every theme switch restarts
+      qtile, the one at sunrise and sunset included.
+    - (2026-12-26) 1.7.1 answers the same call, so that is the version to stay on:
+      `sudo pacman -U /var/cache/pacman/pkg/python-xcffib-1.7.1-1-*.pkg.tar.zst`, and
+      `IgnorePkg = python-xcffib` in `/etc/pacman.conf` so the next upgrade does not bring
+      1.11.0 back. Then restart qtile once: a running one keeps the version it started with.
+    - (2026-12-26) nothing here pins the version, and `./bootstrap.sh` on a new machine
+      installs whichever one the repositories carry. Not checked: whether a qtile newer than
+      0.37.1 works with 1.11.0. Once one does, this entry and the `IgnorePkg` line can go.
+
 - [ ] A chord names the wrong monitor
     - (2026-12-05) the descriptions and chord names in `config.py` number the monitors in
       the order `config.json` records them; the screens they act on are in qtile's order,
