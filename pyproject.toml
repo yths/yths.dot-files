@@ -104,6 +104,9 @@ extra-paths = ["helper", "configuration/qtile"]
 # The system interpreter, whose site-packages hold libqtile, redis and the rest: there is no
 # virtual environment to find them in.
 python = "/usr"
+# Said, not inferred: a /usr/lib/python3.13 left behind by a package not yet rebuilt is
+# found first, and under 3.13 a class naming itself in its own annotations is an error.
+python-version = "3.14"
 
 [tool.ty.src]
 exclude = [
