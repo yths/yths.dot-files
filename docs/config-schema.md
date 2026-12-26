@@ -1,6 +1,6 @@
 # `~/.config/config.json` Schema
 
-The single configuration file that every downstream consumer (qtile, the patchers, manual tools) reads. Written by `install.py` from a theme bundle merged with runtime state, and rewritten by the patchers when palette or state changes.
+The single configuration file that every downstream consumer (qtile, the patchers, manual tools) reads. Written by `install.py` from a theme bundle merged with what this machine decides, and rewritten at runtime by qtile alone: by the widgets when `state` changes, and by `shared/monitors.py` when the monitors do. The patchers only read it.
 
 ## Sample (abridged)
 
@@ -17,12 +17,12 @@ The single configuration file that every downstream consumer (qtile, the patcher
     }
   },
   "font": {
-    "size": 14,
-    "family": "Iosevka NF"
+    "size": 12,
+    "family": "Atkinson Mono NF"
   },
   "palette": {
-    "light": { "background": "#ebebeb", "foreground": "#787878", "neutral": "...", "highlight": "...", "notification": "...", "warning": "..." },
-    "dark":  { "background": "#636363", "foreground": "#d3d3d3", "neutral": "...", "highlight": "...", "notification": "...", "warning": "..." }
+    "light": { "background": "#fffaf9", "foreground": "#535151", "highlight": "...", "notification": "...", "warning": "...", "surface": "..." },
+    "dark":  { "background": "#141313", "foreground": "#d5d1d0", "highlight": "...", "notification": "...", "warning": "...", "surface": "..." }
   },
   "wallpapers": {
     "light":           "~/.config/qtile/wallpaper-light.png",
@@ -43,10 +43,10 @@ The single configuration file that every downstream consumer (qtile, the patcher
 
 | Field | Type | Source | Read by |
 |---|---|---|---|
-| `name` | string | bundle `config.json#name` | nothing functional; informational |
-| `monitors` | object | `helper/screen_configuration.py` | qtile (bar geometry, per-monitor scaling) |
+| `name` | string | bundle `config.json#name` | `install.py --migrate`, to stay on the installed bundle; the login screen and the boot splash, which install under it (`installed_theme_name` in `helper/utils.py`) |
+| `monitors` | object | `helper/screen_configuration.py` at install; `shared/monitors.py` in qtile whenever the monitors change | qtile (bar geometry, per-monitor scaling) |
 | `font` | object | bundle `config.json#font`, or `setup.toml`'s `[desktop] fallback_font_family` at the bundle's size when fontconfig lacks the family (`helper/fonts.py`) | qtile, web-greeter (via `font_overrides`) |
-| `palette` | object | bundle `palette.pkl` | qtile widgets, patchers reading by semantic role (e.g. `success`, `failure`) |
+| `palette` | object | bundle `palette.json`, with stand-ins for any token the bundle predates (`helper/palette_tokens.py`) | qtile widgets, patchers reading by semantic role (e.g. `success`, `failure`) |
 | `wallpapers` | object | rewritten by `install.py` to installed paths | qtile, web-greeter (via `wallpaper_key`) |
 | `state` | object | initialised by `install.py`; mutated at runtime | qtile, patchers — drives the active light/dark variant |
 | `symbols` | object | `helper/symbols.py` ASCII defaults, with the bundle's `config.json#symbols` merged over them | qtile widgets, plymouth, dunst, rofi, starship, web-greeter — see [symbols.md](symbols.md) |
@@ -75,7 +75,7 @@ block does not name is drawn as `bluetooth.device`.
 
 ## Palette
 
-`palette` is the only colour vocabulary downstream consumers read. Both `light` and `dark` keys are required; each maps to a dict of token name → hex string. The token set is bundle-defined, but a minimum subset is required by the qtile widgets — see [palette-semantics.md](palette-semantics.md) for the contract.
+`palette` is the only colour vocabulary downstream consumers read. Both `light` and `dark` keys are required; each maps to a dict of token name → hex string. The token set is closed — twenty-four names, the same in both modes — see [palette-semantics.md](palette-semantics.md) for the contract and what each token means.
 
 ## `state` Subfields
 
@@ -84,13 +84,14 @@ block does not name is drawn as `bluetooth.device`.
 | `theme` | `"light"` \| `"dark"` | which palette variant is currently active |
 | `condition` | `"normal"` \| `"urgent"` | secondary state used to pick highlight wallpapers and emphasis colours |
 | `theme_mode` | `"automatic"` \| `"manual"` | whether `theme` is allowed to flip on its own (driven by the `location` stream's sunrise/sunset) |
-| `audio_mode` | `"automatic"` \| `"manual"` | whether the audio widget tracks the system's active capture device or stays on the device the user picked; defaults to `"automatic"` if absent |
+| `audio_mode` | `"automatic"` \| `"manual"` | whether the audio widget tracks the default output or stays on the output the user picked; defaults to `"automatic"` if absent |
+| `audio_output` | a sink name | the output the audio widget stays on while `audio_mode` is `"manual"`; absent until one is picked, and not read in automatic mode |
 
 The two `*_mode` keys answer the same question for different things — does this follow the system, or did the user pin it — so they share one name shape and one pair of values.
 
 When `theme_mode` is `"automatic"`, qtile flips `theme` between `"light"` and `"dark"` on sunrise/sunset transitions. When `"manual"`, the user owns `theme` directly.
 
-When `audio_mode` is `"automatic"`, the audio widget snaps to the ALSA `default` capture device (the alsa-pulse bridge that follows whichever sink PipeWire/Pulse currently routes) — flipped on by middle-click. Scrolling the widget cycles devices manually and persists the choice as `"manual"`.
+When `audio_mode` is `"automatic"`, the audio widget follows the default PipeWire/Pulse output's monitor source. Middle-click flips between the two modes: going manual keeps the output the meter is showing. Scrolling steps to the next output and makes the mode `"manual"` as well. Either way the output is written to `audio_output` by its sink name — the index changes whenever the sink is made again — so a restart of qtile comes back to it. While that output is away, a headset that is switched off, the default stands in and `audio_output` is left as it is; the meter goes back when the output returns. Microphone inputs are never captured.
 
 > A configuration written before this rename used `mode` for `theme_mode`, and spelled `audio_mode`'s automatic value `"auto"`. `configuration/qtile/shared/state.py` translates both on read and persists the current form on the next write, so an existing file keeps working and migrates itself. Delete that translation once no machine is running an older file — it is tracked in [issues.md](issues.md).
 
@@ -100,13 +101,13 @@ One key per output (e.g. `HDMI-0`, `eDP-1`). Values mirror what `screeninfo` exp
 
 ## Backup Behaviour
 
-`install.py` backs up the existing `~/.config/config.json` to `~/.config/config.json.<unix-timestamp>.bak` before overwriting. The patchers do not back up — they assume the file is freshly written by the installer or a previous patcher run, and overwrite in place.
+`install.py` backs up the existing `~/.config/config.json` to `~/.config/config.json.<unix-timestamp>.bak` before overwriting. Nothing else does: qtile rewrites the file in place when `state` or the monitors change.
 
 ## Adding a New Field
 
 A new field should:
 
-1. Be added to the bundle's `config.json` (so `yths.themes` produces it).
-2. Be passed through `install.py` (which loads the bundle's config and writes it to `~/.config/config.json`). For runtime-detected values, add a step in `install.py` that fills the field after loading the bundle.
+1. Be added to the bundle's `config.json` (so `yths.themes` produces it). A new colour is not a field here: it is a palette token, and [palette-semantics.md](palette-semantics.md#adding-a-new-token) has its own steps.
+2. Be passed through `install.py`, on both paths. A plain install loads the bundle's config and writes it to `~/.config/config.json`; `migrate_configuration` rebuilds the file from the fields it names and drops every other, so a field it does not name is lost at the next `--migrate`. For runtime-detected values, add a step that fills the field after loading the bundle.
 3. Be documented here, with a `Read by` row in the top-level table.
 

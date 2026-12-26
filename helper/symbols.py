@@ -29,11 +29,7 @@ does not need.
 
 from typing import Any
 
-# Resolves whether this runs as ``helper.symbols`` or as a script; see helper/README.md.
-try:
-    from helper.utils import merge_overrides
-except ImportError:
-    from utils import merge_overrides
+from utils import merge_overrides
 
 #: How many rungs each ramp has. A consumer indexes these by a level it computed, so a ramp
 #: of the wrong length fails as an IndexError at draw time -- in qtile's case inside a
@@ -64,6 +60,7 @@ SYMBOLS: dict[str, str | tuple[str, ...]] = {
     "battery.charging": _BATTERY_RAMP,
     "battery.grid": "AC",
     # --- per-widget icons
+    "backlight.level": "*",
     "bluetooth.device": "bt",
     "bluetooth.headphones": "hp",
     "broadcast.on": "rec",
@@ -121,9 +118,8 @@ SYMBOLS: dict[str, str | tuple[str, ...]] = {
 
 STRINGS: dict[str, str] = {
     # --- the boot splash, one title and one subtitle per mode plymouth can be in. These are
-    # the only prose in the tracked configuration, and until now the only part of the splash
-    # a theme could not touch: patch_plymouth rewrote its fonts and colours and left the
-    # words in the checked-in INI.
+    # the only prose in the tracked configuration. Here, a theme can change the splash's
+    # words the way it changes its fonts and colours; in the checked-in INI it could not.
     "plymouth.boot.title": "Starting System ...",
     "plymouth.boot.subtitle": (
         "Keep your face always towards the sunshine, and shadow will fall behind you."
@@ -150,13 +146,21 @@ STRINGS: dict[str, str] = {
     "greeter.restart_title": "restart",
     "greeter.suspend_title": "suspend",
     "greeter.hibernate_title": "hibernate",
-    # --- the bar's one widget with words rather than a number
+    # --- the bar's Claude cell
     "claude.no_data": "no data",
     "claude.unavailable": "unavailable",
     "claude.session": "session",
     "claude.weekly": "weekly",
     "claude.stale": "stale",
     "claude.notification_title": "Claude usage",
+    # --- the battery cell's hover text and right-click summary
+    "battery.notification_title": "Battery",
+    "battery.no_data": "no data",
+    "battery.health": "health",
+    "battery.cycles": "cycles",
+    "battery.thresholds": "charges",
+    "battery.left": "left",
+    "battery.to_threshold": "to threshold",
     # --- tmux's one message
     "tmux.reload": "::: tmux config reloaded :::",
 }
@@ -190,7 +194,7 @@ def _ramps(values: dict[str, Any]) -> dict[str, Any]:
 def resolve(configuration: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
     """The active vocabulary: these defaults with the configuration's overrides on top.
 
-    Defensive on purpose. A ``~/.config/config.json`` written before this existed carries
+    Defensive on purpose. A ``~/.config/config.json`` written by an older install carries
     neither block, and the desktop it configures still has to start -- the same reason
     ``configuration/qtile/shared/state.py`` normalises state it reads rather than trusting it.
     """
@@ -218,7 +222,7 @@ def bluetooth_devices(configuration: dict[str, Any], symbols: dict[str, Any]) ->
 
 
 def undeclared(configuration: dict[str, Any]) -> list[str]:
-    """Override keys that no default declares, newest rot first.
+    """Override keys that no default declares, in alphabetical order.
 
     An override of a key nothing reads is silent: the bundle looks like it set something and
     no surface changes. ``helper/gendocs.py`` refuses a commit while this is non-empty.

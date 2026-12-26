@@ -6,9 +6,11 @@ run `python helper/gendocs.py` to refresh it.
 
 Most patchers are told which palette token to use: `patch_tmux` writes `highlight` into
 `color2` because somebody decided that. Two are not. VSCode and qutebrowser each take a stock
-theme of several hundred colours and replace every one with the nearest colour the palette
-has, measured in CAM16-UCS — see [palette-reference.md](palette-reference.md) for which token
-each key ended up on.
+theme — several hundred colours in VSCode's, some sixty in qutebrowser's — and replace every
+one with the nearest colour the palette has, measured in CAM16-UCS — see
+[palette-reference.md](palette-reference.md) for which token each key ended up on. VSCode
+moves a few further afterwards, where the nearest colour left text unreadable on its surface;
+the distances below are those of the match, before that.
 
 That is only a good idea while *nearest* is actually near. A ΔE of about 2 is the smallest
 difference an eye reliably notices; past roughly 20 the replacement is a different colour
@@ -23,12 +25,13 @@ refuses a commit over it. The numbers are evidence to read when a surface looks 
 
 Two patterns worth knowing how to read:
 
-- **The largest distances cluster on keys where `background` is excluded.** Selection, hover,
-  drop, focus, match and range backgrounds may not match the `background` token, because a
-  selection painted in the colour it is selecting against is invisible — the defect recorded
-  in [issues.md](issues.md). Stock themes make those surfaces a near-background grey, so with
-  the one plausible token withheld they land far away. A large ΔE there is the exclusion
-  working, not the palette failing.
+- **The largest distances cluster on washes.** A hover, a match or a range highlight may not
+  take the `background` token, because a wash painted in the colour it lies on is invisible;
+  one that names a selection may not take the two surface greys either. Stock themes make
+  these faint tints of a strong colour, so with the near tokens withheld they land some way
+  off. A large ΔE there is the exclusion working, not the palette failing. VSCode's live
+  selections are not in the report at all: they are declared as the palette's focus pair
+  rather than matched, so they moved by design.
 - **One token absorbing every outlier** is the palette's real gap: the stock theme needs a
   colour in a region the palette has nothing in.
 
@@ -41,79 +44,79 @@ bundle does.
 
 Measured against the `default` bundle's palette, in CAM16-UCS. A ΔE of about 2 is the smallest difference an eye reliably notices; past roughly 20 the replacement is a different colour rather than a near one.
 
-#### vscode — `dark` (246 colours)
+#### vscode — `dark` (291 colours)
 
 | median | p90 | p99 | max |
 | --- | --- | --- | --- |
-| 9.0 | 23.5 | 40.4 | 48.1 |
+| 9.9 | 19.8 | 22.3 | 27.1 |
 
 Furthest 8:
 
 | Field | Stock colour | Replaced by | ΔE |
 | --- | --- | --- | --- |
-| `editorHoverWidget.background` | `#252526` | `cyan_variant` | 48.1 |
-| `list.hoverBackground` | `#2a2d2e` | `cyan_variant` | 44.5 |
-| `list.focusBackground` | `#062f4a` | `highlight` | 40.6 |
-| `list.inactiveSelectionBackground` | `#37373d` | `highlight` | 40.2 |
-| `dropdown.background` | `#3c3c3c` | `cyan_variant` | 39.5 |
-| `list.dropBackground` | `#383b3d` | `cyan_variant` | 39.2 |
-| `sideBar.dropBackground` | `#383b3d` | `cyan_variant` | 39.2 |
-| `editor.findRangeHighlightBackground` | `#3a3d4166` | `highlight` | 38.1 |
+| `chat.slashCommandBackground` | `#26477866` | `blue_variant` | 27.1 |
+| `editorBracketMatch.background` | `#0064001a` | `success` | 24.3 |
+| `editor.foldBackground` | `#264f784d` | `blue_variant` | 23.8 |
+| `diffEditor.insertedTextBackground` | `#9ccc2c33` | `green` | 22.1 |
+| `debugToolBar.border` | `#474747` | `background` | 22.0 |
+| `terminalCursor.background` | `#0087FF` | `blue_variant` | 21.7 |
+| `debugExceptionWidget.background` | `#420b0d` | `background` | 21.6 |
+| `debugExceptionWidget.border` | `#a31515` | `red_variant` | 21.3 |
 
-#### vscode — `light` (246 colours)
+#### vscode — `light` (299 colours)
 
 | median | p90 | p99 | max |
 | --- | --- | --- | --- |
-| 9.9 | 22.0 | 39.9 | 39.9 |
+| 7.0 | 20.9 | 26.5 | 35.9 |
 
 Furthest 8:
 
 | Field | Stock colour | Replaced by | ΔE |
 | --- | --- | --- | --- |
-| `dropdown.background` | `#ffffff` | `neutral` | 39.9 |
-| `editor.lineHighlightBackground` | `#ffffff0A` | `neutral` | 39.9 |
-| `settings.focusedRowBackground` | `#ffffff07` | `neutral` | 39.9 |
-| `statusBarItem.hoverBackground` | `#ffffff1f` | `neutral` | 39.9 |
-| `editor.rangeHighlightBackground` | `#fdff0033` | `warning` | 38.3 |
-| `editorHoverWidget.background` | `#f3f3f3` | `neutral` | 36.4 |
-| `list.dropBackground` | `#d6ebff` | `highlight` | 34.9 |
-| `list.focusBackground` | `#d6ebff` | `highlight` | 34.9 |
+| `editor.rangeHighlightBackground` | `#fdff0033` | `surface` | 35.9 |
+| `editor.selectionHighlightBackground` | `#add6ff80` | `neutral` | 34.8 |
+| `peekViewEditor.matchHighlightBorder` | `#dbc417` | `yellow_variant` | 27.1 |
+| `merge.currentContentBackground` | `#40c8ae33` | `cyan_variant` | 26.5 |
+| `merge.currentHeaderBackground` | `#40c8ae80` | `cyan_variant` | 26.5 |
+| `terminal.ansiBrightGreen` | `#14ce14` | `success` | 25.5 |
+| `browser.border` | `#00000000` | `foreground_variant` | 25.2 |
+| `button.border` | `#0000001a` | `foreground_variant` | 25.2 |
 
-#### qutebrowser — `dark` (84 colours)
+#### qutebrowser — `dark` (65 colours)
 
 | median | p90 | p99 | max |
 | --- | --- | --- | --- |
-| 9.6 | 23.2 | 32.5 | 32.5 |
+| 10.1 | 24.5 | 35.0 | 35.0 |
 
 Furthest 8:
 
 | Field | Stock colour | Replaced by | ΔE |
 | --- | --- | --- | --- |
-| `c.colors.downloads.start.bg` | `#0000aa` | `background` | 32.5 |
-| `c.colors.tabs.indicator.start` | `#0000aa` | `background` | 32.5 |
-| `c.colors.statusbar.passthrough.bg` | `darkblue` | `background` | 29.9 |
-| `c.colors.keyhint.suffix.fg` | `#FFFF00` | `green` | 27.9 |
-| `c.colors.statusbar.url.warn.fg` | `yellow` | `green` | 27.9 |
-| `c.colors.statusbar.caret.bg` | `purple` | `magenta_variant` | 27.2 |
-| `c.colors.statusbar.insert.bg` | `darkgreen` | `success` | 25.2 |
-| `c.colors.statusbar.private.bg` | `#666666` | `background` | 23.6 |
+| `c.colors.downloads.start.bg` | `#0000aa` | `background` | 35.0 |
+| `c.colors.tabs.indicator.start` | `#0000aa` | `background` | 35.0 |
+| `c.colors.statusbar.url.success.https.fg` | `lime` | `green` | 31.4 |
+| `c.colors.statusbar.passthrough.bg` | `darkblue` | `background` | 30.8 |
+| `c.colors.keyhint.suffix.fg` | `#FFFF00` | `yellow` | 25.5 |
+| `c.colors.statusbar.url.warn.fg` | `yellow` | `yellow` | 25.5 |
+| `c.colors.statusbar.caret.bg` | `purple` | `magenta_variant` | 24.6 |
+| `c.colors.statusbar.insert.bg` | `darkgreen` | `success` | 24.3 |
 
-#### qutebrowser — `light` (84 colours)
+#### qutebrowser — `light` (65 colours)
 
 | median | p90 | p99 | max |
 | --- | --- | --- | --- |
-| 5.7 | 22.0 | 36.0 | 36.0 |
+| 6.4 | 27.1 | 37.0 | 39.8 |
 
 Furthest 8:
 
 | Field | Stock colour | Replaced by | ΔE |
 | --- | --- | --- | --- |
-| `c.colors.keyhint.suffix.fg` | `#FFFF00` | `background` | 36.0 |
-| `c.colors.statusbar.url.warn.fg` | `yellow` | `background` | 36.0 |
-| `c.colors.statusbar.url.success.https.fg` | `lime` | `success` | 34.9 |
-| `c.colors.statusbar.url.hover.fg` | `aqua` | `background` | 30.6 |
-| `c.colors.statusbar.passthrough.bg` | `darkblue` | `blue` | 25.9 |
-| `c.colors.downloads.start.bg` | `#0000aa` | `blue` | 24.1 |
-| `c.colors.tabs.indicator.start` | `#0000aa` | `blue` | 24.1 |
-| `c.colors.completion.item.selected.bg` | `#e8c000` | `warning` | 22.6 |
+| `c.colors.statusbar.url.success.https.fg` | `lime` | `success` | 39.8 |
+| `c.colors.keyhint.suffix.fg` | `#FFFF00` | `background` | 35.4 |
+| `c.colors.statusbar.url.warn.fg` | `yellow` | `background` | 35.4 |
+| `c.colors.statusbar.url.error.fg` | `orange` | `yellow_variant` | 31.2 |
+| `c.colors.statusbar.url.hover.fg` | `aqua` | `background` | 31.0 |
+| `c.colors.messages.warning.bg` | `darkorange` | `red_variant` | 28.6 |
+| `c.colors.completion.item.selected.bg` | `#e8c000` | `yellow_variant` | 28.3 |
+| `c.colors.completion.category.border.bottom` | `black` | `foreground_variant` | 25.2 |
 <!-- END: COLOR_DISTANCE -->

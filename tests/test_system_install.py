@@ -1,18 +1,18 @@
 """`install.py --system`: the login screen and boot splash, with root asked for once, first.
 
-A theme switch used to be three commands, the second and third each needing root. These
-hold the order that makes one command safe: root before anything changes, so a refused
+One command does what would otherwise be three, two of them needing root. These hold the
+order that makes that safe: root before anything changes, so a refused
 password leaves the machine as it was; the system patchers only after the desktop switched;
 and one failing patcher not stopping the other.
 """
 
 import subprocess
 
+import patch_configurations
 import pytest
 import utils
 
 import install
-from helper import patch_configurations
 
 # ------------------------------------------------------------------------- authenticate
 
@@ -73,9 +73,9 @@ def test_a_patcher_reporting_failure_is_named(monkeypatch: pytest.MonkeyPatch) -
     assert patch_configurations.install_system({}) == ["boot splash"]
 
 
-def test_both_system_surfaces_are_registered() -> None:
+def test_every_system_surface_is_registered() -> None:
     assert [name for name, _ in patch_configurations.SYSTEM_PATCHERS] == [
-        "login screen", "boot splash",
+        "login screen", "boot splash", "timezone rule",
     ]
 
 

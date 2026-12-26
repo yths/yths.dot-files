@@ -24,7 +24,7 @@ from patch_configurations import PATCHERS
 PALETTE = {
     "background": "#322f2f", "foreground": "#d5d1d1", "neutral": "#afabab",
     "highlight": "#4d91c7", "warning": "#c07726", "failure": "#cd6869",
-    "success": "#569c67",
+    "success": "#569c67", "foreground_muted": "#c2bebe",
 }
 LIGHT = {**PALETTE, "background": "#fffbfb", "foreground": "#4f4c4c"}
 
@@ -42,7 +42,7 @@ def configuration() -> dict:
 
 def test_every_role_resolves_to_a_palette_colour(configuration: dict) -> None:
     roles = patch_gtk.gtk_roles(configuration)
-    assert roles["surface"] == PALETTE["background"]
+    assert roles["base"] == PALETTE["background"]
     assert roles["accent"] == PALETTE["highlight"]
     assert set(roles) == set(patch_gtk.ROLES)
 
@@ -50,7 +50,7 @@ def test_every_role_resolves_to_a_palette_colour(configuration: dict) -> None:
 def test_switching_theme_switches_the_surfaces(configuration: dict) -> None:
     dark = patch_gtk.gtk_roles(configuration)
     configuration["state"]["theme"] = "light"
-    assert patch_gtk.gtk_roles(configuration)["surface"] != dark["surface"]
+    assert patch_gtk.gtk_roles(configuration)["base"] != dark["base"]
 
 
 def test_the_stylesheet_carries_the_palette_in_rules_not_only_definitions(
@@ -70,6 +70,46 @@ def test_every_colour_the_rules_use_is_defined(configuration: dict) -> None:
         defined = set(re.findall(r"@define-color (\S+)", css))
         used = set(re.findall(r"@([a-z0-9_-]+)\s*[;}]", css))
         assert used <= defined, f"undefined: {sorted(used - defined)}"
+
+
+def declarations(css: str, selector: str) -> dict[str, str]:
+    """Everything the stylesheet declares for exactly ``selector``, later rules winning."""
+    found: dict[str, str] = {}
+    for body in re.findall(rf"^{re.escape(selector)} \{{([^}}]*)\}}", css, flags=re.M):
+        for declaration in filter(None, map(str.strip, body.split(";"))):
+            name, _, value = declaration.partition(":")
+            found[name.strip()] = value.strip()
+    return found
+
+
+def test_a_tooltip_is_given_its_text_with_its_background(configuration: dict) -> None:
+    """A tooltip is a ``tooltip.background`` node, so the ``.background`` rule repaints it,
+    and GTK 3's Adwaita colours what is on it apart: ``tooltip * { color: white }``. Measured
+    on a light palette, by resolving both the way Chromium does for an Electron application's
+    native tooltips: #FFFFFF on the palette's #FFFAF9."""
+    for adwaita in (False, True):
+        css = patch_gtk.gtk_css(configuration, adwaita=adwaita)
+        tooltip = declarations(css, "tooltip.background")
+        contents = declarations(css, "tooltip.background *")
+        assert tooltip["color"] == contents["color"]
+        assert tooltip["background-color"] != tooltip["color"]
+        assert "background-color" not in contents, "a label is drawn on the tooltip, not filled"
+
+
+def test_a_tooltip_is_edged_in_the_colour_of_the_window_under_it(configuration: dict) -> None:
+    """Chromium draws a native tooltip's border in the tooltip's text colour, one pixel wide,
+    and takes nothing else from GTK. In the window's own colour that border is not seen."""
+    css = patch_gtk.gtk_css(configuration, adwaita=False)
+    window = declarations(css, "window, dialog, .background, popover, popover > contents")
+    tooltip = declarations(css, "tooltip.background")
+    assert tooltip["color"] == window["background-color"]
+    assert tooltip["background-color"] == window["color"]
+
+
+def test_a_tooltip_casts_no_shadow_under_its_text(configuration: dict) -> None:
+    """Adwaita's is black, for white text; under a dark label it is a smear."""
+    css = patch_gtk.gtk_css(configuration, adwaita=False)
+    assert declarations(css, "tooltip.background")["text-shadow"] == "none"
 
 
 def test_only_gtk4_is_given_the_libadwaita_names(configuration: dict) -> None:
@@ -133,7 +173,7 @@ class FakeGsettings:
         self.missing = missing or set()
         self.written: list[tuple[str, str, str]] = []
 
-    def __call__(self, argv: list[str], **_: object) -> subprocess.CompletedProcess:
+    def __call__(self, argv: list[str], **_options: object) -> subprocess.CompletedProcess:
         _, action, schema, key, *rest = argv
         if schema in self.missing:
             return subprocess.CompletedProcess(argv, 1, "", "No such schema")

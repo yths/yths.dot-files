@@ -11,7 +11,6 @@ patcher knowing anything about it.
 
 import json
 import pathlib
-import pickle
 import shutil
 import subprocess
 
@@ -48,12 +47,13 @@ def test_two_roles_may_share_one_token(configuration: dict) -> None:
     assert variables["--surface"] == variables["--border"] == PALETTE["background"]
 
 
-def test_switching_theme_switches_the_login_screen(configuration: dict) -> None:
+def test_the_login_screen_stays_dark_whatever_the_desktop_theme(configuration: dict) -> None:
+    """Installing it needs root, so it cannot follow the twice-daily switch -- like plymouth."""
+    assert patch_web_greeter.PALETTE_VARIANT == "dark"
     theme_json = {"role_map": {"surface": "background"}}
-    dark = patch_web_greeter.theme_variables(configuration, theme_json, "w.png")
     configuration["state"]["theme"] = "light"
-    light = patch_web_greeter.theme_variables(configuration, theme_json, "w.png")
-    assert dark["--surface"] != light["--surface"]
+    variables = patch_web_greeter.theme_variables(configuration, theme_json, "w.png")
+    assert variables["--surface"] == PALETTE["background"]
 
 
 def test_the_font_comes_from_the_configuration(configuration: dict) -> None:
@@ -85,8 +85,8 @@ def test_the_stylesheet_is_a_root_block() -> None:
 def test_the_shipped_theme_maps_only_tokens_the_palette_has(configuration: dict) -> None:
     """A role mapped to a token no bundle carries is a KeyError at the login screen, where
     there is nothing to read the traceback."""
-    with open("assets/default/palette.pkl", "rb") as handle:
-        palette = pickle.load(handle)
+    with open("assets/default/palette.json", encoding="utf-8") as handle:
+        palette = json.load(handle)
     for name in patch_web_greeter.available_themes():
         path = pathlib.Path(patch_web_greeter.THEME_SOURCE_ROOT) / name / "theme.json"
         for role, token in json.loads(path.read_text())["role_map"].items():

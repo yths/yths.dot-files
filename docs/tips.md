@@ -20,15 +20,21 @@ manually pinned dark theme reverts to automatic switching. Use it for a new mach
 
 An unknown name exits non-zero and lists the bundles it found, before anything is changed.
 
+To make the bundle the default for a fresh install too, set `theme` in
+[setup.toml](../setup.toml). The optional
+[lock feedback package](../configuration/lock/README.md#what-a-wrong-password-looks-like) is
+not part of a switch; install or upgrade it on its own with
+`python helper/patch_lock.py --install-pam`.
+
 Copying a bundle's `config.json` into place does not work, and never did: the installer
 assembles `~/.config/config.json` from several sources — the palette comes from
-`palette.pkl`, the monitor geometry from the detected hardware, the wallpaper paths from
-where it installed them -- and a bundle manifest carries none of that. Only `name` is
-taken from it.
+`palette.json`, the monitor geometry from the detected hardware, the wallpaper paths from
+where it installed them -- and a bundle manifest carries none of that. What is taken from
+it is the name, the font, the symbols and strings, and the per-device bluetooth icons.
 
 ## List Available Themes
 
-`helper/list_themes.py` dumps the `config.json` and pickled palette of every bundle discovered under `assets/`. Useful when scripting against the installed themes or when verifying that a fresh export from `yths.themes` landed correctly.
+`helper/list_themes.py` dumps the `config.json` and `palette.json` of every bundle discovered under `assets/`. Useful when scripting against the installed themes or when verifying that a bundle `yths.themes` has just written landed correctly.
 
 ```bash
 DOTFILES_REPOSITORY_PATH=$(pwd) python helper/list_themes.py
@@ -36,20 +42,15 @@ DOTFILES_REPOSITORY_PATH=$(pwd) python helper/list_themes.py
 
 ## Speed Up `yay` with `rate-mirrors`
 
-Auto-rank Arch mirrors before updates so package downloads pick the fastest endpoint. Install `rate-mirrors-bin` from AUR, then add the following aliases to `~/.bashrc`:
+`yay-update-all`, defined in the installed `~/.bashrc`, ranks the Arch mirrors before
+updating, so package downloads pick the fastest endpoint. It then drops old package caches
+(`yay-drop-caches`) and runs `yay -Syyu`. `rate-mirrors-bin` is in setup.toml's `optional`
+group, so the bootstrap installs it; on a machine set up before that, install it with
+`yay -S rate-mirrors-bin`.
 
-```bash
-alias yay-drop-caches='sudo paccache -rk3; yay -Sc --aur --noconfirm'
-alias yay-update-all='export TMPFILE="$(mktemp)"; \
-  sudo true; \
-  rate-mirrors --entry-country=<country-code> --save=$TMPFILE arch --max-delay=21600 \
-  && sudo mv /etc/pacman.d/mirrorlist /etc/pacman.d/mirrorlist-backup \
-  && sudo mv $TMPFILE /etc/pacman.d/mirrorlist \
-  && yay-drop-caches \
-  && yay -Syyu --noconfirm'
-```
-
-Replace `<country-code>` with your ISO country code (e.g. `DE`, `US`, `GB`).
+The alias ranks from `--entry-country=DE`. Change that in
+[configuration/bash/.bashrc](../configuration/bash/.bashrc) to your own ISO country code
+(e.g. `US`, `GB`).
 
 ## Prevent Monitor Energy Saving in Videos
 
@@ -67,6 +68,27 @@ hints for that:
 ## Preview a Web-Greeter Theme
 
 The web-greeter preview server under `configuration/web-greeter/preview/` serves a theme directory as the greeter would render it, so iteration doesn't require restarting LightDM.
+
+## Retake the Screenshots
+
+The images in the README are captured, not drawn. After changing the shipped theme, or
+anything a screenshot shows:
+
+```bash
+python helper/capture_tour.py              # all of them, about three minutes
+python helper/capture_tour.py --only dark  # one capture; --help lists them
+python helper/gendocs.py                   # if the table in helper/list_tour.py changed
+```
+
+It needs no root and does not touch the running desktop: a copy of the repository is
+installed into a scratch home, and the real programs run there on a virtual display, inside
+a sandbox, with staged content. Look at every image before committing it. `--keep` leaves
+the scratch home behind, with each program's log under `logs/`, for when one comes out
+wrong.
+
+The boot splash is included: the sandbox runs the real `plymouthd` against the virtual
+display, so it is also the quickest way to see a change to the splash — no install, no
+`mkinitcpio`, no reboot.
 
 ## Debug Plymouth Boot Splash
 

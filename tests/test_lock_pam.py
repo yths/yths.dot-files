@@ -147,6 +147,7 @@ def test_a_wrong_password_is_refused_and_says_so(
 
 # Proof that the two tests above have power. Inserting the echo without moving the jump targets
 # is the obvious mistake, and it does not lose the message -- it denies a correct password.
+@pytest.mark.slow
 @requires_sandbox
 def test_the_original_jump_counts_would_deny_a_correct_password(
     probe: pathlib.Path, tmp_path: pathlib.Path
@@ -162,10 +163,16 @@ def test_the_original_jump_counts_would_deny_a_correct_password(
 # ------------------------------------------------------------------------------ the package
 
 
-def test_the_pkgbuild_checksum_matches_the_file_it_ships() -> None:
-    """Editing the stack without updating the checksum makes makepkg refuse to build."""
-    digest = hashlib.sha256(PAM_FILE.read_bytes()).hexdigest()
-    assert digest in PKGBUILD.read_text(), "run `updpkgsums` in configuration/lock/pam"
+def test_the_pkgbuild_checksums_match_the_files_it_ships() -> None:
+    """Editing a source without updating its checksum makes makepkg refuse to build.
+
+    Every local source, not the stack alone: the render test was changed in a commit that
+    only meant to reword it, and the package stopped building with nothing to say so.
+    """
+    recorded = PKGBUILD.read_text()
+    for name in ("xsecurelock.pam", "auth_x11.patch", "render-test.c", "render-test.mk"):
+        digest = hashlib.sha256((PAM_FILE.parent / name).read_bytes()).hexdigest()
+        assert digest in recorded, f"{name}: run `updpkgsums` in configuration/lock/pam"
 
 
 def test_the_package_owns_the_file_rather_than_copying_it() -> None:
@@ -173,6 +180,39 @@ def test_the_package_owns_the_file_rather_than_copying_it() -> None:
     text = PKGBUILD.read_text()
     assert "backup=('etc/pam.d/xsecurelock')" in text
     assert "install -Dm644" in text and "/etc/pam.d/xsecurelock" in text
+
+
+@pytest.mark.parametrize("returncode", [0, 1])
+def test_the_installer_builds_only_sources_outside_the_live_clone(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, returncode: int,
+) -> None:
+    source = tmp_path / "recipe"
+    source.mkdir()
+    (source / "PKGBUILD").write_text("pkgname=xsecurelock-pam-feedback\n")
+    (source / "auth_x11.patch").write_text("renderer patch\n")
+    (source / "src").mkdir()
+    (source / "src" / "README.md").write_text("upstream documentation\n")
+    (source / "pkg").mkdir()
+    (source / "old.pkg.tar.zst").write_text("old package\n")
+    (source / "upstream.tar.gz").write_text("old source archive\n")
+    (source / "build.log").write_text("old build log\n")
+    monkeypatch.setattr(patch_lock, "template_path", lambda *parts: str(source))
+    builds: list[pathlib.Path] = []
+
+    def run(command: list[str], *, cwd: str, check: bool) -> subprocess.CompletedProcess[str]:
+        directory = pathlib.Path(cwd)
+        builds.append(directory)
+        assert directory != source
+        assert {path.name for path in directory.iterdir()} == {"PKGBUILD", "auth_x11.patch"}
+        assert command == ["makepkg", "--syncdeps", "--install", "--needed", "--noconfirm"]
+        assert check is False
+        return subprocess.CompletedProcess(command, returncode)
+
+    monkeypatch.setattr(patch_lock.subprocess, "run", run)
+    assert patch_lock.install_pam_service() is (returncode == 0)
+    assert len(builds) == 1
+    assert not builds[0].exists()
+    assert (source / "src" / "README.md").is_file()
 
 
 # Naming a service with no file in /etc/pam.d is worse than the silence it fixes: PAM falls

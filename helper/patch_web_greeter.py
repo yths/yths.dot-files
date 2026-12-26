@@ -26,27 +26,14 @@ import sys
 import tempfile
 from typing import Any
 
-try:
-    from helper import symbols
-    from helper.utils import (
-        installed_theme_name,
-        logger,
-        mark_installed,
-        remove_previous_installs,
-        root_prefix,
-    )
-except ImportError:
-    # Reached when this file runs as a script: sys.path[0] is then helper/, not the
-    # repository root, so the package-qualified form cannot resolve. Both branches land on
-    # the same loguru-or-stdlib fallback defined once in helper/utils.py.
-    import symbols
-    from utils import (
-        installed_theme_name,
-        logger,
-        mark_installed,
-        remove_previous_installs,
-        root_prefix,
-    )
+import symbols
+from utils import (
+    installed_theme_name,
+    logger,
+    mark_installed,
+    remove_previous_installs,
+    root_prefix,
+)
 
 #: Where web-greeter looks for themes. Root-owned, which is why installing is its own stage.
 SYSTEM_THEME_ROOT = "/usr/share/web-greeter/themes"
@@ -59,6 +46,14 @@ GREETER_CONFIG = "/etc/lightdm/web-greeter.yml"
 #: before it, so a `greeter-session` set there by hand still wins. Arch ships it commented out.
 LIGHTDM_DROPIN = "/etc/lightdm/lightdm.conf.d/50-nody-greeter.conf"
 LIGHTDM_DROPIN_CONTENT = "[Seat:*]\ngreeter-session=nody-greeter\n"
+
+#: The login screen is always rendered dark, whatever the desktop's current theme -- the same
+#: rule as plymouth's boot splash, for the same reasons. The installed copy lives under a
+#: root-owned directory, so following the twice-daily light/dark switch would mean a password
+#: prompt twice a day; without one, the screen would show whichever variant happened to be
+#: active at the last ``--install``. And it is drawn before anyone logs in, so ``state.theme``
+#: describes a session that does not exist yet.
+PALETTE_VARIANT = "dark"
 
 #: The theme installed when none is named. The repository ships one.
 DEFAULT_THEME = "standard"
@@ -81,9 +76,10 @@ def theme_variables(
 
     Each theme names its own roles in ``theme.json#role_map`` and maps them onto palette
     tokens, which is what lets a second theme use the same palette differently without this
-    file knowing anything about it.
+    file knowing anything about it. The palette is always :data:`PALETTE_VARIANT`, never
+    ``state.theme``.
     """
-    palette = configuration["palette"][configuration["state"]["theme"]]
+    palette = configuration["palette"][PALETTE_VARIANT]
     variables = {f"--{role}": palette[key] for role, key in theme_json["role_map"].items()}
     font = {**configuration["font"], **theme_json.get("font_overrides", {})}
     variables["--font-family"] = f'"{font["family"]}"'
@@ -304,8 +300,8 @@ def install_theme(
 def install_system(configuration: dict[str, Any], *, prompt: bool = False) -> bool:
     """Patch the login screen for ``configuration``, install it and point LightDM at it.
 
-    The system patchers' common entry point; ``patch_plymouth.install_system`` is the other,
-    and ``helper/patch_configurations.SYSTEM_PATCHERS`` lists both. Installs the default
+    The system patchers' common entry point; ``patch_plymouth.install_system`` is another,
+    and ``helper/patch_configurations.SYSTEM_PATCHERS`` lists them all. Installs the default
     source theme under the active theme's name, then makes sure LightDM runs nody-greeter and
     is enabled. ``prompt`` decides whether root may be asked for. Returns whether the login
     screen will show it at the next boot.

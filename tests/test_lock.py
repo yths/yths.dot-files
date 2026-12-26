@@ -1,6 +1,7 @@
 """The lock screen: what it is told to show, and what it is told to withhold."""
 
 import pathlib
+import subprocess
 
 import patch_lock
 import pytest
@@ -82,16 +83,52 @@ def test_the_launcher_execs_rather_than_forking() -> None:
     assert "lock/environment" in script, "the launcher must source the generated colours"
 
 
+def blank_timeout_the_locker_is_given(runtime: pathlib.Path, tmp_path: pathlib.Path) -> str:
+    """Run the launcher with a stand-in locker that reports the blank timeout it was given."""
+    programs = tmp_path / "bin"
+    programs.mkdir(exist_ok=True)
+    locker = programs / "xsecurelock"
+    locker.write_text('#!/bin/sh\nprintf %s "${XSECURELOCK_BLANK_TIMEOUT-unset}"\n')
+    locker.chmod(0o755)
+    config = tmp_path / "config"
+    (config / "lock").mkdir(parents=True, exist_ok=True)
+    (config / "lock" / "environment").write_text(
+        'XSECURELOCK_BLANK_TIMEOUT="60"\nexport XSECURELOCK_BLANK_TIMEOUT\n'
+    )
+    script = pathlib.Path(utils.REPOSITORY_ROOT) / "configuration" / "lock" / "lock.sh"
+    result = subprocess.run(
+        ["sh", str(script)],
+        env={
+            "PATH": f"{programs}:/usr/bin:/bin",
+            "XDG_CONFIG_HOME": str(config),
+            "XDG_RUNTIME_DIR": str(runtime),
+        },
+        capture_output=True, text=True, check=True,
+    )
+    return result.stdout
+
+
+def test_the_locker_blanks_unless_a_machine_keeps_its_displays_lit(tmp_path: pathlib.Path) -> None:
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    assert blank_timeout_the_locker_is_given(runtime, tmp_path) == "60"
+
+    # eridu's dock does not survive its monitors waking, so its watcher leaves this.
+    (runtime / "lock").mkdir()
+    (runtime / "lock" / "displays-stay-lit").touch()
+    assert blank_timeout_the_locker_is_given(runtime, tmp_path) == "-1"
+
+
 def test_the_session_starts_the_lock_daemon() -> None:
-    xinitrc = (pathlib.Path(utils.REPOSITORY_ROOT) / "configuration" / "xorg" / ".xinitrc").read_text()
-    assert "xss-lock" in xinitrc
+    session = (pathlib.Path(utils.REPOSITORY_ROOT) / "configuration/qtile/shared/session.py").read_text()
+    assert "xss-lock" in session
     # Without this, suspend can win the race and the machine wakes unlocked.
-    assert "--transfer-sleep-lock" in xinitrc
+    assert "--transfer-sleep-lock" in session
 
 
 def test_both_lockers_are_installed_by_the_bootstrap() -> None:
     packages = {name for group in utils.read_setup()["packages"].values() for name in group}
-    assert {"xsecurelock", "xss-lock"} <= packages
+    assert {"xsecurelock", "xss-lock", "xorg-xset"} <= packages
 
 
 def test_the_lock_is_in_the_patcher_registry() -> None:
@@ -105,19 +142,12 @@ def test_caps_lock_is_announced(configuration: dict) -> None:
 
 
 def test_the_keyboard_layout_is_not_named(configuration: dict) -> None:
-    """It shares a row with the caps lock warning, and xsecurelock clears a fixed-width
-    region before redrawing that row rather than one sized to the text being replaced. With
-    the layout in it the row read "Keyboard: English (intl., with AltGr dead keys), Caps
-    Lock", which overhangs the cleared region -- so turning caps lock off left `Key` and
-    `ock` in the warning colour on either side of the shorter string. Reproduced in a nested
-    X server, and fixed by making the row short enough to fit.
-    """
+    """Keep the layout private and avoid long warning rows on the unpatched fallback."""
     assert patch_lock.lock_environment(configuration)["XSECURELOCK_SHOW_KEYBOARD_LAYOUT"] == OFF
 
 
 def test_the_row_that_overflowed_is_now_short(configuration: dict) -> None:
-    """The guard on the fix: what is on that row has to stay well inside what xsecurelock
-    clears, so nothing here may put a long string back on it."""
+    """The fallback renderer still benefits from keeping the caps lock row short."""
     environment = patch_lock.lock_environment(configuration)
     row = "Keyboard: Caps Lock" if environment["XSECURELOCK_SHOW_LOCKS_AND_LATCHES"] == ON else ""
     assert len(row) < 30, "the caps lock row grew; check it still fits the cleared region"

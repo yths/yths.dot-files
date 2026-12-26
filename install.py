@@ -1,7 +1,7 @@
 """Install the dot files.
 
 Discovers theme bundles under ``assets/``, picks the one setup.toml names, writes its
-``config.json`` (merged with detected monitor geometry, font, and the unpickled palette) to
+``config.json`` (merged with detected monitor geometry, font, and the bundle's palette) to
 ``~/.config/config.json``, and symlinks each per-app configuration tree from
 ``configuration/`` into ``~/.config/``. Nothing is copied, so the installed configuration is
 this repository. See docs/architecture.md for the full theme-bundle lifecycle.
@@ -23,8 +23,8 @@ run the installer again.
 import argparse
 import json
 import os
-import pickle
 import platform
+import shutil
 import subprocess
 import sys
 import time
@@ -39,18 +39,24 @@ except ImportError:
 
     logger = logging.getLogger(__name__)
 
-import helper.apply_icc
-import helper.fonts
-import helper.patch_configurations
-import helper.screen_configuration
-import helper.symbols
-from helper.utils import (
+# helper/ is a directory of scripts that import each other by bare name, so it goes on the
+# path once, here, rather than every module there guessing how it was reached.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "helper"))
+
+import apply_icc
+import fonts
+import palette_tokens
+import patch_configurations
+import screen_configuration
+import symbols
+from utils import (
     authenticate,
     install_credentials,
-    install_file,
-    install_folder,
+    install_link,
     merge_overrides,
+    missing_credentials,
     read_setup,
+    replace_file,
 )
 
 #: The repository this installer is part of, resolved through any symlink. Deliberately not
@@ -75,8 +81,9 @@ def enable_git_hooks() -> None:
     if not os.path.exists(enable_script):
         return
     try:
+        # In this clone: the script arms whichever repository it is run inside.
         result = subprocess.run(
-            [enable_script], capture_output=True, text=True, check=False
+            [enable_script], capture_output=True, text=True, check=False, cwd=_REPOSITORY_ROOT
         )
     except OSError as error:
         logger.info(f"Could not arm the pre-commit gate: {error}")
@@ -91,6 +98,42 @@ def enable_git_hooks() -> None:
         )
 
 
+def display_calibration(
+    mapping: dict[str, dict], host: str, displays: list[tuple[str, str]], identities: dict[str, str]
+) -> list[str]:
+    """What will happen to display colour here, one line per thing worth saying.
+
+    A profile is found the way ``apply_icc`` finds it at session start -- by the monitor's
+    own name first, then by what this host records for the output -- so what is announced is
+    what will be applied. ``displays`` is empty when nothing could be asked, as on the
+    console a first install runs from.
+    """
+    recorded = bool(mapping["monitors"] or mapping["hosts"].get(host))
+    profiles = dict(apply_icc.resolve(mapping, host, displays, identities))
+    if not recorded or (displays and not profiles):
+        return [
+            f"No display profile is recorded for the monitors of {host!r}. The desktop "
+            "installs and runs uncalibrated; to add one, calibrate with displaycal and then "
+            "run `python helper/apply_icc.py --import-profile <file>.icc --display <output>`."
+        ]
+    if not displays:
+        lines = [
+            "Display profiles are recorded but no display could be queried from here; those "
+            "for this machine's monitors will be applied at the next X session start."
+        ]
+    else:
+        lines = []
+        for index, output in displays:
+            name = profiles.get(index)
+            if name and apply_icc.profile_path(name):
+                lines.append(f"Display {index} ({output}) will use the {name} profile.")
+            elif name:
+                lines.append(f"Display {index} ({output}) is mapped to {name}, which is missing.")
+            else:
+                lines.append(f"Display {index} ({output}) has no profile; it stays uncalibrated.")
+    return [*lines, "Create ~/.config/icc/disabled to run uncalibrated without changing anything."]
+
+
 def report_display_calibration() -> None:
     """Say what will happen to display colour on this machine, and how to change it.
 
@@ -98,38 +141,19 @@ def report_display_calibration() -> None:
     The point is that the outcome is stated at install time rather than discovered later
     from a display that looks wrong.
     """
-    host = platform.node()
-    host_map = helper.apply_icc.read_displays().get(host, {})
-    displays = helper.apply_icc.detect_displays()
-
-    if not host_map:
-        logger.info(
-            f"No display profiles are configured for {host!r}. The desktop installs and "
-            "runs uncalibrated; to add one, calibrate with displaycal and then run "
-            "`python helper/apply_icc.py --import-profile <file>.icc --display <output>`."
-        )
-        return
-
-    for index, output in displays or []:
-        name = host_map.get(output) or host_map.get(index)
-        if name and helper.apply_icc.profile_path(name):
-            logger.info(f"Display {index} ({output}) will use the {name} profile.")
-        elif name:
-            logger.info(f"Display {index} ({output}) is mapped to {name}, which is missing.")
-        else:
-            logger.info(f"Display {index} ({output}) has no profile; it stays uncalibrated.")
-    if not displays:
-        logger.info(
-            f"Profiles are configured for {host!r} but no display could be queried; they "
-            "will be applied at the next X session start."
-        )
-    logger.info("Create ~/.config/icc/disabled to run uncalibrated without changing anything.")
+    for line in display_calibration(
+        apply_icc.read_displays(),
+        platform.node(),
+        apply_icc.detect_displays(),
+        apply_icc.detect_identities(),
+    ):
+        logger.info(line)
 
 
 #: Everything installed verbatim out of ``configuration/``, as (path under configuration/,
 #: destination, label). A directory is linked whole, a file on its own. Expressed as data
-#: because it was 90 lines of near-identical call pairs, in which a missing entry looked
-#: exactly like the entries around it.
+#: because the alternative is a call pair per entry, in which a missing entry looks exactly
+#: like the entries around it.
 STATIC_INSTALLS = (
     ("bash/.bashrc", "~/.bashrc", "bash"),
     ("bash/.dircolors", "~/.dircolors", "dircolors"),
@@ -139,9 +163,9 @@ STATIC_INSTALLS = (
     ("vim/.vimrc", "~/.vimrc", "vim"),
     ("starship/starship.toml", "~/.config/starship.toml", "starship"),
     ("qtile", "~/.config/qtile", "qtile"),
-    ("picom", "~/.config/picom", "picom"),
     ("tmux", "~/.config/tmux", "tmux"),
     ("kitty", "~/.config/kitty", "kitty"),
+    ("btop", "~/.config/btop", "btop"),
     ("lock", "~/.config/lock", "lock"),
     ("dunst", "~/.config/dunst", "dunst"),
     ("gtk/gtk-3.0", "~/.config/gtk-3.0", "gtk 3"),
@@ -177,11 +201,10 @@ def discover_themes(assets_folder_path: str) -> dict[str, str]:
 
     The manifest's ``name`` has to agree, and is checked rather than trusted. The two are
     written from one value by ``yths.themes``, but nothing here can enforce that at the far
-    end -- and a disagreement is not cosmetic: ``patch_plymouth`` finds a preset's boot splash
-    where the two disagreeing is a problem in its own right: ``install.py --theme <name>`` names
-    a directory, while everything downstream reads the manifest's ``name``, so a bundle whose two
-    disagree is installed under one identity and configured under another. Refused here, before
-    anything is installed, rather than found later.
+    end -- and a disagreement is not cosmetic: ``--theme <name>`` names a directory, while
+    everything downstream, ``patch_plymouth``'s boot splash among it, reads the manifest's
+    ``name``, so a bundle whose two disagree is installed under one identity and configured
+    under another. Refused here, before anything is installed, rather than found later.
 
     Sorted so the numbering the prompt shows is the same on every machine; ``os.listdir``
     order is not.
@@ -245,8 +268,50 @@ def install_static_configuration(configuration_folder_path: str) -> None:
     """Link every per-app configuration into place. Nothing here depends on the theme."""
     for relative_path, destination, label in STATIC_INSTALLS:
         source = os.path.join(configuration_folder_path, relative_path)
-        install = install_folder if os.path.isdir(source) else install_file
-        install(source, os.path.expanduser(destination), label)
+        install_link(source, os.path.expanduser(destination), label)
+
+
+def install_palette(bundle_path: str) -> None:
+    """Link the bundle's ``palette.json`` to ``~/.config/palette.json``.
+
+    JSON and not a pickle: unpickling a file dropped into ``assets/`` by another tool runs
+    whatever code it holds, and the palette is plain data. A ``~/.config/palette.pkl``
+    symlink left by an older install is removed so nothing finds it.
+    """
+    palette_path = os.path.join(bundle_path, "palette.json")
+    if not os.path.isfile(palette_path):
+        sys.exit(
+            f"{bundle_path} has no palette.json. Convert an older bundle once with "
+            f"`python helper/convert_palette.py {bundle_path}`."
+        )
+    install_link(
+        palette_path,
+        os.path.expanduser(os.path.join("~", ".config", "palette.json")),
+        "palette",
+    )
+    legacy = os.path.expanduser(os.path.join("~", ".config", "palette.pkl"))
+    if os.path.islink(legacy):
+        os.unlink(legacy)
+        logger.info(f"Removed the obsolete {legacy} link.")
+
+
+def read_palette(path: str) -> dict[str, dict[str, str]]:
+    """A bundle's palette, with the tokens it predates derived from the ones it has.
+
+    The vocabulary grew three greys -- ``surface``, ``surface_variant``, ``foreground_muted``
+    -- and a bundle exported before them is still a theme somebody uses. It gets stand-ins
+    mixed from its own greys, and a line saying so: they are an approximation of what the
+    generator would choose, and exporting the theme again is what replaces them.
+    """
+    with open(path, encoding="utf-8") as handle:
+        palette = json.load(handle)
+    stand_ins = palette_tokens.derived(palette)
+    if stand_ins:
+        logger.info(
+            f"{path} predates {', '.join(stand_ins)}; derived them from its other greys. "
+            "Export the theme again to have them chosen by the generator."
+        )
+    return palette_tokens.complete(palette)
 
 
 def install_wallpapers(bundle_path: str) -> dict[str, str]:
@@ -254,7 +319,7 @@ def install_wallpapers(bundle_path: str) -> dict[str, str]:
     wallpapers = {}
     for key, filename in WALLPAPERS:
         destination = f"~/.config/qtile/{filename}"
-        install_file(
+        install_link(
             os.path.join(bundle_path, "wallpapers", filename),
             os.path.expanduser(destination),
             f"wallpaper {key}",
@@ -270,7 +335,7 @@ def assemble_configuration(bundle_path: str, wallpapers: dict[str, str]) -> dict
     ``strings`` -- but as overrides rather than as values: they are merged over the ASCII
     vocabulary in ``helper/symbols.py``, so a bundle carrying neither still produces a
     desktop that renders without a Nerd Font. Monitors come from the detected hardware, the
-    palette from the installed ``palette.pkl``, and the wallpaper paths from wherever the
+    palette from the installed ``palette.json``, and the wallpaper paths from wherever the
     installer just put them -- which is why a bundle's copy of any of *those* can rot without
     anything failing. See docs/architecture.md for the contract.
     """
@@ -278,16 +343,15 @@ def assemble_configuration(bundle_path: str, wallpapers: dict[str, str]) -> dict
         configuration = json.load(handle)
     configuration.pop("colors", None)
 
-    configuration["monitors"] = helper.screen_configuration.get()
-    with open(
-        os.path.expanduser(os.path.join("~", ".config", "palette.pkl")), "rb"
-    ) as handle:
-        configuration["palette"] = pickle.load(handle)
+    configuration["monitors"] = screen_configuration.get()
+    configuration["palette"] = read_palette(
+        os.path.expanduser(os.path.join("~", ".config", "palette.json"))
+    )
 
     configuration["wallpapers"] = wallpapers
     # The bundle's font, if this machine has it; setup.toml's fallback at the bundle's size
     # if not. See helper/fonts.py for why a missing font is a warning and not a failure.
-    configuration["font"] = helper.fonts.resolve(configuration.get("font"), SETUP)
+    configuration["font"] = fonts.resolve(configuration.get("font"), SETUP)
     configuration["state"] = dict(SETUP["state"])
     configuration.update(theme_vocabulary(configuration))
     return configuration
@@ -310,8 +374,8 @@ def theme_vocabulary(bundle: dict[str, Any]) -> dict[str, dict[str, Any]]:
     and after an update with nothing to say why.
     """
     return {
-        "symbols": merge_overrides(helper.symbols.SYMBOLS, bundle.get("symbols") or {}),
-        "strings": merge_overrides(helper.symbols.STRINGS, bundle.get("strings") or {}),
+        "symbols": merge_overrides(symbols.SYMBOLS, bundle.get("symbols") or {}),
+        "strings": merge_overrides(symbols.STRINGS, bundle.get("strings") or {}),
         "bluetooth_devices": dict(bundle.get("bluetooth_devices") or {}),
     }
 
@@ -339,13 +403,12 @@ def migrate_configuration(
     # Re-derived: the bundle names it, fonts it and colours it. Each is a copy taken at
     # install time, and each goes stale when the repository moves under it.
     migrated["name"] = bundle.get("name", existing.get("name"))
-    # From the bundle, not from ``~/.config/palette.pkl``. That symlink points at whichever
-    # bundle was installed last, so reading it made ``--migrate --theme other`` produce a
+    # From the bundle, not from ``~/.config/palette.json``. That symlink points at whichever
+    # bundle was installed last, so reading it makes ``--migrate --theme other`` produce a
     # configuration named for one theme wearing another's colours -- silently, because both are
     # valid palettes and nothing downstream can tell which it asked for.
-    with open(os.path.join(bundle_path, "palette.pkl"), "rb") as handle:
-        migrated["palette"] = pickle.load(handle)
-    migrated["font"] = helper.fonts.resolve(bundle.get("font"), SETUP)
+    migrated["palette"] = read_palette(os.path.join(bundle_path, "palette.json"))
+    migrated["font"] = fonts.resolve(bundle.get("font"), SETUP)
     migrated.update(theme_vocabulary(bundle))
 
     for field in ("name", "palette", "font", "symbols", "strings", "bluetooth_devices"):
@@ -367,11 +430,35 @@ def write_configuration(configuration: dict[str, Any]) -> None:
     if os.path.exists(path):
         logger.info(f"Global configuration already exists at {path}.")
         timestamp = int(time.time())
-        os.rename(path, f"{path}.{timestamp}.bak")
+        # A copy, and the new file renamed over the old: on a running desktop the widgets
+        # read this file all the time, and one that found it moved away, or half written,
+        # dropped whatever it was about to record.
+        shutil.copy2(path, f"{path}.{timestamp}.bak")
         logger.info(f"Backed up existing global configuration to {path}.{timestamp}.bak.")
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(configuration, handle, indent=4)
+    replace_file(path, json.dumps(configuration, indent=4))
     logger.info(f"Installed global configuration to {path}.")
+
+
+#: What qtile itself writes into ``~/.config/config.json`` while the desktop runs: the state
+#: a widget records, and the monitors as they were last plugged.
+RUNTIME_OWNED = ("state", "monitors")
+
+
+def with_runtime_changes(configuration: dict[str, Any], path: str) -> dict[str, Any]:
+    """``configuration`` with what qtile has written to ``path`` since it was read.
+
+    A migration reads the file, asks fontconfig, relinks the palette, and only then writes
+    it back -- seconds, on a desktop whose widgets are writing to the same file. Whatever
+    they recorded in that time was overwritten with what had been read before it. So the two
+    blocks qtile owns are taken from the file once more, immediately before it is replaced.
+    """
+    try:
+        with open(path, encoding="utf-8") as handle:
+            current = json.load(handle)
+    except (OSError, ValueError):
+        return configuration
+    kept = {key: current[key] for key in RUNTIME_OWNED if key in current}
+    return {**configuration, **kept}
 
 
 def generate_application_configuration(configuration: dict[str, Any]) -> None:
@@ -382,7 +469,7 @@ def generate_application_configuration(configuration: dict[str, Any]) -> None:
     with no colour variables to import and kitty with no configuration at all, until the
     first theme switch happened to generate them.
     """
-    failed = helper.patch_configurations.patch_all(configuration)
+    failed = patch_configurations.patch_all(configuration)
     if failed:
         logger.warning(
             f"These applications were not configured: {', '.join(failed)}. "
@@ -408,8 +495,9 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--system",
         action="store_true",
-        help="also install the login screen and boot splash for the theme, which needs root: "
-             "asked for once, before anything changes",
+        help="also install the login screen and boot splash for the theme, and the rule that "
+             "lets the timezone follow the location; needs root, asked for once, before "
+             "anything changes",
     )
     parser.add_argument(
         "--migrate",
@@ -460,22 +548,22 @@ def run_migration(
         return 1
 
     bundle_path = theme_paths[selected]
+    # Relinked on every migration, not only on a switch: an install from before the palette
+    # became JSON has a ``palette.pkl`` link and no ``palette.json``, and refreshing is how it
+    # gets one.
+    install_palette(bundle_path)
     if selected != existing.get("name"):
-        # Switching bundles, not just refreshing one. The palette and the four wallpapers are
-        # symlinks into `assets/<name>/`, and a configuration that named a new theme while they
-        # still pointed at the old one is the same silent mismatch as reading the stale palette.
+        # Switching bundles, not just refreshing one. The four wallpapers are symlinks into
+        # `assets/<name>/`, and a configuration that named a new theme while they still pointed
+        # at the old one is the same silent mismatch as reading the stale palette.
         logger.info(f"Switching from {existing.get('name')!r} to {selected!r}.")
-        install_file(
-            os.path.join(bundle_path, "palette.pkl"),
-            os.path.expanduser(os.path.join("~", ".config", "palette.pkl")),
-            "palette",
-        )
         existing["wallpapers"] = install_wallpapers(bundle_path)
 
     configuration, changes = migrate_configuration(bundle_path, existing)
     logger.info(f"Migrating {path} against the {selected} bundle:")
     for change in changes:
         logger.info(f"  {change}")
+    configuration = with_runtime_changes(configuration, path)
     write_configuration(configuration)
     generate_application_configuration(configuration)
 
@@ -485,14 +573,14 @@ def run_migration(
     # Without this a migration wrote every file and refreshed nothing you could see -- dunst
     # kept its colours, tmux its status line, qtile its bar.
     if reload_applications:
-        helper.patch_configurations.reload_applications(configuration)
+        patch_configurations.reload_applications(configuration)
     else:
         logger.info("Patched only; the running programs still hold the previous theme.")
     return 0
 
 
 def install_system_surfaces() -> int:
-    """Install the login screen and boot splash for the configuration just written.
+    """Install the login screen, the boot splash and the timezone rule.
 
     Read back from ``~/.config/config.json`` rather than passed in, so it covers an install
     and a migration alike: both end with that file describing the theme now in place.
@@ -500,7 +588,7 @@ def install_system_surfaces() -> int:
     path = os.path.expanduser(os.path.join("~", ".config", "config.json"))
     with open(path, encoding="utf-8") as handle:
         configuration = json.load(handle)
-    failed = helper.patch_configurations.install_system(configuration, prompt=True)
+    failed = patch_configurations.install_system(configuration, prompt=True)
     if failed:
         logger.warning(
             f"Not installed: {', '.join(failed)}. The desktop is switched; re-run with "
@@ -521,9 +609,8 @@ def main(argv: list[str] | None = None) -> int:
         logger.warning("--system needs root, which was not granted; nothing was changed.")
         return 1
 
-    # This clone, wherever it was made, unless the variable redirects it. The default used to
-    # be ~/repositories/yths.dot-files, so a clone anywhere else -- which bootstrap.sh runs
-    # from without complaint -- installed from a path that did not exist.
+    # This clone, wherever it was made, unless the variable redirects it: bootstrap.sh runs
+    # from any path without complaint, so no path can be assumed.
     repository_folder_path = os.path.expanduser(
         os.environ.get("DOTFILES_REPOSITORY_PATH", _REPOSITORY_ROOT)
     )
@@ -562,15 +649,13 @@ def main(argv: list[str] | None = None) -> int:
     install_static_configuration(configuration_folder_path)
     report_display_calibration()
 
-    wanted = SETUP["credentials"]["prompt"]
+    # Only what the file lacks: a re-run, or yths.backend-service's installer having asked
+    # first, must not prompt again for a token that is already there.
+    wanted = missing_credentials(SETUP["credentials"]["prompt"])
     if wanted and input(f"Collect credentials ({', '.join(wanted)})? (y/n): ").lower() == "y":
         install_credentials(wanted)
 
-    install_file(
-        os.path.join(bundle_path, "palette.pkl"),
-        os.path.expanduser(os.path.join("~", ".config", "palette.pkl")),
-        "palette",
-    )
+    install_palette(bundle_path)
     wallpapers = install_wallpapers(bundle_path)
     configuration = assemble_configuration(bundle_path, wallpapers)
     write_configuration(configuration)

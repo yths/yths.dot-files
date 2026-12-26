@@ -7,8 +7,8 @@ Two behaviours here are not symmetric and are easy to break by making them so. `
 needs monitor geometry for a DPI it cannot invent, so with none it writes nothing at all;
 `patch_dunst` needs it only for its offset, so with none it still writes what it can.
 `patch_rofi` needs none at all: the qtile key bindings give each launch the focused screen's
-geometry. It used to write an averaged width behind a monitor guard, which once left a
-machine with no displays with no rofi configuration at all.
+geometry. Behind a monitor guard, a machine with no displays would get no rofi
+configuration at all.
 And `patch_xorg` resolves its DPI *before* opening `~/.Xresources`, because
 opening first truncated the file and a failure while computing then left it empty -- and the
 raise aborted `patch_all`, leaving every later app on the previous palette.
@@ -28,6 +28,7 @@ import patch_tmux
 import patch_xorg
 import pytest
 import toml
+from conftest import reload_applications
 
 PALETTE = {
     "background": "#322f2f", "foreground": "#d5d1d1", "foreground_variant": "#fffbfb",
@@ -37,6 +38,7 @@ PALETTE = {
     "magenta": "#f9a8ee", "cyan": "#71dbe0", "red_variant": "#cd6869",
     "green_variant": "#569c67", "yellow_variant": "#c07726", "blue_variant": "#4d91c7",
     "magenta_variant": "#b66cac", "cyan_variant": "#229ca0",
+    "surface": "#514e4e", "surface_variant": "#706d6d", "foreground_muted": "#c2bebe",
 }
 
 #: Two monitors with different DPI, so an average is distinguishable from either one.
@@ -85,6 +87,33 @@ def test_xorg_leaves_the_file_alone_without_geometry(
     assert existing.read_text() == "Xft.dpi: 96\n"
 
 
+# X reads ~/.Xresources at login, so the DPI written when a monitor was plugged in reached
+# nothing until the next one.
+def test_the_written_dpi_is_handed_to_the_running_server(
+    home: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = []
+
+    def record(args: list[str]) -> int:
+        calls.append(args)
+        return 0
+
+    monkeypatch.setattr(patch_configurations.subprocess, "call", record)
+    monkeypatch.setenv("DISPLAY", ":0")
+
+    patch_configurations.load_x_resources()
+    assert calls == [], "there is no file to load yet"
+
+    (home / ".Xresources").write_text("Xft.dpi: 116\n")
+    patch_configurations.load_x_resources()
+    assert calls == [["xrdb", "-merge", str(home / ".Xresources")]]
+
+    # Run from a console, at install time, there is no server to tell.
+    monkeypatch.delenv("DISPLAY")
+    patch_configurations.load_x_resources()
+    assert len(calls) == 1
+
+
 # ------------------------------------------------------------------------------ rofi
 
 def test_rofi_writes_the_palette(
@@ -98,7 +127,9 @@ def test_rofi_writes_the_palette(
     # inside the entry that is.
     assert f"MATCH: bold {PALETTE['foreground']};" in written
     assert PALETTE["foreground"] != PALETTE["highlight"]
-    assert '"Iosevka NF 17"' in written         # 14 * 1.214, rounded
+    # In points against the configured pixels, like kitty: 14 * 0.714. Not the bar's size
+    # on any one monitor -- that is the launcher's to pass, per screen.
+    assert '"Iosevka NF 9.996"' in written
     # Geometry is the launcher's, per screen; an average here would be right for none.
     assert "WIDTH" not in written and "YOFFSET" not in written
 
@@ -224,8 +255,15 @@ def test_dunst_colours_each_urgency_from_its_own_token(
     patch_dunst.patch_dunst(configuration)
     written = _dunstrc(home)
     assert PALETTE["notification"] in written["urgency_normal"]["format"]
-    assert PALETTE["warning"] in written["urgency_critical"]["format"]
-    assert PALETTE["neutral"] in written["urgency_low"]["format"]
+    assert PALETTE["highlight"] in written["urgency_critical"]["format"]
+    assert PALETTE["foreground_muted"] in written["urgency_low"]["format"]
+
+
+def test_dunst_keeps_warning_for_errors(configuration: dict, home: pathlib.Path) -> None:
+    """Urgency is how soon something wants reading, not that anything failed: no urgency is
+    drawn in `warning`, which would make every critical notification look like an error."""
+    patch_dunst.patch_dunst(configuration)
+    assert PALETTE["warning"] not in (home / ".config" / "dunst" / "dunstrc").read_text()
 
 
 def test_dunst_still_themes_without_geometry(configuration: dict, home: pathlib.Path) -> None:
@@ -249,10 +287,10 @@ def test_dunst_accepts_the_generated_file_without_complaint(
 ) -> None:
     """Ask dunst, because only dunst knows which settings it still has.
 
-    The template had accumulated four it no longer accepts -- `gaps` and
-    `startup_notification`, both removed, and `gap_size` and `msg_urgency` in the urgency
-    sections, where one is global-only and the other is a filter a special section refuses.
-    All four were silently ignored, so nothing broke and nothing said so either.
+    A template gathers settings dunst does not accept -- `gaps` and `startup_notification`,
+    both removed upstream, and `gap_size` and `msg_urgency` in the urgency sections, where
+    one is global-only and the other is a filter a special section refuses. dunst ignores
+    all four silently, so nothing breaks and nothing says so either.
 
     Run against an unreachable display: dunst parses its configuration before it opens X, so
     it reports on the file and then aborts, rather than starting a second notification daemon
@@ -304,7 +342,7 @@ def test_each_urgency_still_gets_its_own_colour(
     configuration: dict, home: pathlib.Path
 ) -> None:
     """The per-urgency `format` survives all of that -- verified by rendering the three
-    notifications and reading the titles back: critical olive, normal orange, low grey."""
+    notifications and reading the titles back, each in a colour of its own."""
     patch_dunst.patch_dunst(configuration)
     written = _dunstrc(home)
     colours = {
@@ -326,8 +364,8 @@ def test_no_patcher_writes_outside_home(configuration: dict, home: pathlib.Path)
 
 
 # config.rasi is generated rather than tracked, and it is the file carrying `@theme "theme"`.
-# Writing it behind the old monitor-geometry guard left a machine with no detected displays
-# with no rofi configuration at all.
+# Written behind a monitor-geometry guard, a machine with no detected displays would have no
+# rofi configuration at all.
 def test_rofi_writes_its_configuration_without_any_monitors(
     configuration: dict, home: pathlib.Path
 ) -> None:
@@ -350,11 +388,11 @@ def test_rofi_takes_its_prompts_from_the_vocabulary(
 
 
 # VSCode is patched by a subprocess rather than a registry entry, because it takes CLI arguments
-# and pulls in the heavyweight `colour` import. That subprocess used to be called from
-# `reload_applications`, which is the one path `install.py` does not take -- installing and
-# migrating both call `patch_all` alone. So a theme switch through the installer left VSCode on
-# the previous palette, visibly and only there, which reads as an application problem rather
-# than a missing step.
+# and pulls in the heavyweight `colour` import. It belongs to `patch_all`:
+# `reload_applications` is the one path `install.py` does not take -- installing and
+# migrating both call `patch_all` alone -- so called from there, a theme switch through the
+# installer would leave VSCode on the previous palette, visibly and only there, which reads
+# as an application problem rather than a missing step.
 def test_patching_everything_includes_vscode(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {}
     monkeypatch.setattr(patch_configurations, "PATCHERS", ())
@@ -375,3 +413,24 @@ def test_reloading_does_not_also_patch(monkeypatch: pytest.MonkeyPatch) -> None:
     source = pathlib.Path("helper/patch_configurations.py").read_text()
     reload_body = source[source.index("def reload_applications("):source.index("def main(")]
     assert "patch_vsc" not in reload_body, "VSCode patching belongs in patch_all"
+
+
+# tmux is in setup.toml's optional group. Without it the reload raised FileNotFoundError at
+# its second step, so kitty, btop and qutebrowser kept the old palette and qtile its old bar.
+def test_a_program_that_is_not_installed_does_not_stop_the_reload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ran = []
+
+    def call(args: list[str]) -> int:
+        if args[0] == "tmux":
+            raise FileNotFoundError(args[0])
+        ran.append(args[0])
+        return 0
+
+    monkeypatch.setattr(patch_configurations.subprocess, "call", call)
+    for name in ("reload_kitty", "reload_btop", "reload_qutebrowser"):
+        monkeypatch.setattr(patch_configurations, name, lambda name=name: ran.append(name))
+    reload_applications({})
+    assert ran[0] == "killall" and ran[-1] == "qtile"
+    assert "reload_kitty" in ran

@@ -3,33 +3,48 @@
 ``xss-lock`` locks the session from the X screen saver, and X's idle counter measures
 *input*. A playing film produces none, so to X it is indistinguishable from an empty room.
 Applications say otherwise over D-Bus -- ``org.freedesktop.ScreenSaver`` -- and
-``inhibit-bridge`` turns that into a logind idle inhibitor, but nothing here was listening:
+``inhibit-bridge`` turns that into a logind idle inhibitor, but X does not hear it:
 logind's idle logic and X's idle counter are two separate clocks, and ``xss-lock`` consults
-the second one. Measured with two inhibitors held, the counter ran on regardless::
+the second one. Measured with two inhibitors held, the counter runs on regardless::
 
     now                    idle= 237156 ms
     after 3s               idle= 240156 ms
     after 'xset s reset'   idle=      0 ms
 
-This is the half that was missing. While anything holds an idle inhibitor, the counter is
+This joins the two. While anything holds an idle inhibitor, the counter is
 reset before it can reach the timeout -- which defers the lock and the monitor's power-down
 together, since DPMS hangs off the same counter.
 
 It also puts the timeout back when it finds it at zero. A timeout of zero is not a longer
-wait, it is no automatic lock at all, and it is set by other people's software: this machine
-was found at ``timeout: 0`` with Steam running, having silently stopped locking itself.
+wait, it is no automatic lock at all, and it is set by other people's software: Steam, running,
+leaves a machine at ``timeout: 0`` that has silently stopped locking itself.
+
+``start`` begins the watch and ``watch`` is one look, which arranges the next. The timeout
+to put back is read once and then travels as the argument of each look. No module could
+hold it: a change of monitors reloads the configuration, which runs every module under it
+again and forgets what they had, and nothing reads the timeout a second time.
 """
 
 import json
 import re
 import subprocess
+from collections.abc import Callable
+from typing import Any, Protocol
+
+from libqtile.log_utils import logger
 
 #: How often to look. The X timeout is several minutes, so this only has to be comfortably
-#: shorter than it; each pass is one D-Bus call and, at most, one xset.
+#: shorter than it; each pass is one D-Bus call and a few of xset.
 CHECK_SECONDS = 60
 
 #: ``xset q`` reports the screen saver timeout in seconds on this line.
 TIMEOUT_LINE = re.compile(r"^\s*timeout:\s*(\d+)", re.MULTILINE)
+
+
+class Scheduler(Protocol):
+    """What is asked of qtile: to call back later."""
+
+    def call_later(self, delay: float, func: Callable[..., Any], /, *args: Any) -> Any: ...
 
 
 def idle_inhibitors() -> list[tuple[str, str]]:
@@ -112,3 +127,32 @@ def guard(configured_timeout: int | None) -> tuple[bool, list[tuple[str, str]]]:
     if inhibitors:
         reset_idle_counter()
     return restored, inhibitors
+
+
+def start(scheduler: Scheduler) -> None:
+    """Begin watching the idle counter, for as long as ``scheduler`` runs.
+
+    The timeout is read here and not written down a second time: ``shared.session`` has set
+    it by the time qtile has started, so this is the value this machine was configured
+    with, and there is no copy of it to drift.
+    """
+    timeout = screensaver_timeout()
+    if not timeout:
+        logger.warning(
+            "The X screen saver timeout is 0 at startup: this session will not lock itself. "
+            "Check that xorg-xset is installed and the session can run `xset s <seconds>`."
+        )
+    scheduler.call_later(CHECK_SECONDS, watch, scheduler, timeout)
+
+
+def watch(scheduler: Scheduler, timeout: int | None) -> None:
+    """Look once, say what was done, and look again ``CHECK_SECONDS`` later."""
+    restored, inhibitors = guard(timeout)
+    if restored:
+        logger.warning(
+            f"The X screen saver timeout had been set to 0; restored it to "
+            f"{timeout}s. Something disabled this session's automatic lock."
+        )
+    if inhibitors:
+        logger.info(f"Holding the screen awake for: {', '.join(who for who, _ in inhibitors)}.")
+    scheduler.call_later(CHECK_SECONDS, watch, scheduler, timeout)

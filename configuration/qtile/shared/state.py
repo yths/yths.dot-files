@@ -18,9 +18,9 @@ from typing import Any
 
 CONFIGURATION_FILE_PATH = os.path.expanduser(os.path.join("~", ".config", "config.json"))
 
-#: State keys written before the current vocabulary, mapped onto it. ``mode`` became
-#: ``theme_mode`` once ``audio_mode`` existed and the unprefixed name no longer said which
-#: mode it meant (7fbbdd5, 2026-08-29).
+#: State keys as a file written before 7fbbdd5 (2026-08-29) spells them, mapped onto the
+#: current vocabulary: with ``audio_mode`` beside it, an unprefixed ``mode`` does not say
+#: which mode it means.
 #:
 #: Delete once every machine's ``~/.config/config.json`` has been written since that date.
 #: ``install.py`` rebuilds the file from scratch, so one install per machine is enough; the
@@ -31,8 +31,8 @@ LEGACY_STATE_KEYS = {"mode": "theme_mode"}
 #: The two keys that answer "does this follow the system, or did the user pin it".
 MODE_KEYS = ("theme_mode", "audio_mode")
 
-#: ``audio_mode`` spelled ``"auto"`` what ``mode`` spelled ``"automatic"``. One spelling now,
-#: renamed alongside the keys above and removable on the same condition and date.
+#: The value such a file spells differently: ``audio_mode`` says ``"auto"`` where ``mode``
+#: says ``"automatic"``. Removable on the same condition and date as the keys above.
 LEGACY_MODE_VALUES = {"auto": "automatic"}
 
 

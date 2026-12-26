@@ -1,0 +1,53 @@
+{
+    "inputs": "bdf5af1945775dc62401158da0f28729ba98872d5a52914904789ae6b46a4815",
+    "files": {
+        "boot-passphrase.webp": {
+            "sha256": "7901b5d1b685f926d580036184c64c90ec37313b97fde3143375e11eab68ea56",
+            "bytes": 126410
+        },
+        "boot-splash.webp": {
+            "sha256": "cbf97349988bb3d88f99e9faf99ce2e3845e921482c02d2cccab422813f84e73",
+            "bytes": 129222
+        },
+        "browser.webp": {
+            "sha256": "251fa922a5c809fa47d292be56297a4d2a0632476f7b14af2133a9d1a3ba8d0d",
+            "bytes": 57866
+        },
+        "desktop-dark.webp": {
+            "sha256": "5ffe699e51235395cc62078b07df27240af8c23b2820d6fb068f915cc39a8a37",
+            "bytes": 111490
+        },
+        "desktop-dual.webp": {
+            "sha256": "8aa90a6c793a4c55642ccb119309be945382d5704b0dbc17f2e5b0a74a678613",
+            "bytes": 94344
+        },
+        "desktop-light.webp": {
+            "sha256": "6a12fa1e69d0f762d138f360eab1a5a332b8e63fc488213c66e23e5be82a1aa6",
+            "bytes": 116614
+        },
+        "editor.webp": {
+            "sha256": "b9e7ceb78474ed14b42c02c920400edf7c374916eb26a08db711006646e16372",
+            "bytes": 72992
+        },
+        "launcher.webp": {
+            "sha256": "4ae45edfa81f6388fc0a87640902859578bf989253ebecc1718eef53d816805b",
+            "bytes": 67908
+        },
+        "lock.webp": {
+            "sha256": "a69f507bec0fa0ac96d999d13ca13667af3f89077ed09a42cf8a6b869c263dfe",
+            "bytes": 2372
+        },
+        "login.webp": {
+            "sha256": "8d743b231544892e3305186b393bbf9373511b0e91df26656a55a931228a4580",
+            "bytes": 67064
+        },
+        "notification.webp": {
+            "sha256": "67125d123c7e8d5836654ea1cd3b95d78a414c66145eabb167a595ed4680d772",
+            "bytes": 21978
+        },
+        "terminal.webp": {
+            "sha256": "9035c0093016e1512a6da6fe3181f2d7dfadbd9f88e5223541a69f573f66873d",
+            "bytes": 35438
+        }
+    }
+}

@@ -2,7 +2,9 @@
 
 Reads the latest entry from the ``claude_usage`` Redis stream and renders a robot glyph
 followed by two block bars — the five-hour session window and the overall weekly window —
-each coloured by the severity the backend service already computed. Hovering expands the
+each coloured by the severity the backend service already computed: ``notification_color``
+for a limit worth knowing about, ``highlight_color`` for one about to be hit. A sign-in that
+has stopped working is drawn in ``warning_color``, the one state here that is an error. Hovering expands the
 cell to percentages and reset countdowns; right-click sends the full breakdown to dunst.
 Polls every few seconds rather than every second like its siblings, because the producer
 only publishes every 30 seconds. ``BackgroundPoll`` based.
@@ -15,29 +17,33 @@ from typing import Any
 
 import libqtile.widget.base
 import redis
+import shared.hover
+import shared.measure
 import shared.stream
 import symbols as vocabulary
 
 
-class WidgetClaudeUsage(libqtile.widget.base.BackgroundPoll):
+class WidgetClaudeUsage(shared.hover.HoverExpand, libqtile.widget.base.BackgroundPoll):
     # The robot glyph's ink overruns its cell by 0.418em where the bluetooth headset only
     # overruns by 0.250em, so a single space leaves it visually glued to the bars. Iosevka
     # forces every space character to a full cell, so the shortfall is made up with a
     # fractionally sized second space — a percentage, so it tracks fontsize per monitor.
     ICON_GAP = ' <span size="34%"> </span>'
-    #: Shown instead of ICON when the backend cannot authenticate at all. The producer
-    #: reads ~/.claude/.credentials.json and deliberately never refreshes it, so an
-    #: expired token is a normal steady state, not a blip -- worth its own glyph.
-    #: ``reason`` values that mean "re-authenticate". Everything else (network_error,
-    #: bad_response, a non-auth http_*) is transient and keeps the live glyph, dimmed.
-    AUTH_FAILURES = frozenset({"no_credentials", "token_expired", "http_401", "http_403"})
+    #: The ``reason`` that means "sign in again", drawn with the ``claude.dead`` glyph at
+    #: full opacity because it needs acting on: yths.backend-service publishes it while the
+    #: usage endpoint refuses the token Claude Code holds and no reading is current. Its
+    #: other reasons -- ``no_config``, ``no_cache``, ``bad_response``, ``other_account`` --
+    #: mend themselves and keep the live glyph, dimmed, and a reading that has only grown
+    #: old arrives as ``stale`` rather than unavailable.
+    AUTH_FAILURES = frozenset({"token_rejected"})
     DIM_ALPHA = 24576
 
     def __init__(
         self,
         r: redis.Redis | None,
-        warning_color: str = "#ff0000",
         notification_color: str = "#ff0000",
+        highlight_color: str = "#ff0000",
+        warning_color: str = "#ff0000",
         warning_threshold: float = 75,
         critical_threshold: float = 90,
         symbols: dict[str, Any] | None = None,
@@ -48,11 +54,12 @@ class WidgetClaudeUsage(libqtile.widget.base.BackgroundPoll):
         self.r = r
         #: The active vocabulary, passed down from config.py the same way the colours are.
         #: Defaults to ASCII so a widget built without one still draws something.
-        self.symbols = symbols or vocabulary.SYMBOLS
+        self.symbols: dict[str, Any] = symbols or vocabulary.SYMBOLS
         self.strings = strings or vocabulary.STRINGS
 
-        self.warning_color = warning_color
         self.notification_color = notification_color
+        self.highlight_color = highlight_color
+        self.warning_color = warning_color
         # Consulted only when a payload arrives without its own precomputed severity.
         self.warning_threshold = warning_threshold
         self.critical_threshold = critical_threshold
@@ -74,25 +81,12 @@ class WidgetClaudeUsage(libqtile.widget.base.BackgroundPoll):
     def _dict(self, value: Any) -> dict[str, Any]:
         return value if isinstance(value, dict) else {}
 
-    def _number(self, value: Any) -> float | None:
-        if isinstance(value, bool) or value is None:
-            return None
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            return None
-
-    def _scale(
-        self, value: float, in_min: float, in_max: float, out_min: float, out_max: float
-    ) -> float:
-        return (value - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
-
     def _level(self, percent: float) -> str:
-        percent = min(max(percent, 0), 100)
-        return self.symbols['meter.ramp'][round(self._scale(percent, 0, 100, 0, len(self.symbols['meter.ramp']) - 1))]
+        ramp = self.symbols["meter.ramp"]
+        return ramp[shared.measure.rung(percent, len(ramp))]
 
     def _duration(self, seconds: Any) -> str:
-        seconds = self._number(seconds)
+        seconds = shared.measure.number(seconds)
         if seconds is None:
             return ""
         seconds = max(int(seconds), 0)
@@ -127,9 +121,9 @@ class WidgetClaudeUsage(libqtile.widget.base.BackgroundPoll):
         limit = self._dict(self._limit(measurement, kind))
         window = self._dict(measurement.get(window_key))
 
-        percent = self._number(limit.get("percent"))
+        percent = shared.measure.number(limit.get("percent"))
         if percent is None:
-            percent = self._number(window.get("utilization"))
+            percent = shared.measure.number(window.get("utilization"))
         if percent is None:
             return None
 
@@ -148,15 +142,21 @@ class WidgetClaudeUsage(libqtile.widget.base.BackgroundPoll):
         }
 
     def _colorize(self, text: str, severity: str) -> str:
+        """``text`` in the colour of a severity, which is the backend's word and not a token.
+
+        Its ``warning`` is a limit three quarters used: worth knowing, nothing to do yet, so
+        ``notification``. Its ``critical`` is one about to be hit, which is what ``highlight``
+        is for. Neither is the palette's ``warning``: nothing has failed.
+        """
         if severity == "critical":
-            return f"<span color='{self.notification_color}'>{text}</span>"
+            return f"<span color='{self.highlight_color}'>{text}</span>"
         if severity == "warning":
-            return f"<span color='{self.warning_color}'>{text}</span>"
+            return f"<span color='{self.notification_color}'>{text}</span>"
         return text
 
     def _scoped(self, measurement: dict[str, Any]) -> dict[str, Any] | None:
         scoped = self._dict(self._limit(measurement, "weekly_scoped"))
-        percent = self._number(scoped.get("percent"))
+        percent = shared.measure.number(scoped.get("percent"))
         model = self._dict(self._dict(scoped.get("scope")).get("model")).get("display_name")
         if percent is None or not model:
             return None
@@ -178,11 +178,13 @@ class WidgetClaudeUsage(libqtile.widget.base.BackgroundPoll):
         if not measurement.get("available"):
             reason = measurement.get("reason") or self.strings["claude.unavailable"]
             if reason in self.AUTH_FAILURES:
-                # Full opacity, unlike the transient states below: this one needs acting
-                # on, and the dim "no data right now" treatment would bury it.
+                # Full opacity and the error colour, unlike the transient states below: this
+                # one stays broken until somebody signs in again, and the dim "no data right
+                # now" treatment would bury it.
+                body = self._icon_only(self.symbols['claude.dead'])
                 if self.expanded:
-                    return f"{self.symbols['claude.dead']}{self.ICON_GAP}{reason}"
-                return self._icon_only(self.symbols['claude.dead'])
+                    body = f"{self.symbols['claude.dead']}{self.ICON_GAP}{reason}"
+                return f"<span color='{self.warning_color}'>{body}</span>"
             body = self._icon_only(self.symbols['claude.icon'])
             if self.expanded:
                 body = f"{self.symbols['claude.icon']}{self.ICON_GAP}{reason}"
@@ -271,66 +273,6 @@ class WidgetClaudeUsage(libqtile.widget.base.BackgroundPoll):
                 args=["notify-send", "-u", "low", self.strings["claude.notification_title"],
                       self._summary()]
             )
-
-    def mouse_enter(self, x: int, y: int) -> None:
-        self.expanded = True
-        self._refresh()
-
-    def mouse_leave(self, x: int, y: int) -> None:
-        self.expanded = False
-        self._refresh()
-
-    def _refresh(self) -> None:
-        """Re-render from the current state. Always called on the event loop."""
-        libqtile.widget.base.BackgroundPoll.update(self, self._render())
-
-    def _pointer_is_on_me(self) -> bool:
-        """Whether the pointer is inside this cell, asked of the pointer itself.
-
-        Hover is driven by enter and leave events, which arrive on every pointer motion and
-        are what makes the cell react immediately; see ``shared.hover_bar``. This is the
-        slow backstop for the one case no motion event covers: the cell changing width under
-        a pointer that has not moved, when new data arrives or the theme switches.
-
-        The rectangle has to be the one ``HoverBar.get_widget_in_position`` tests, or the
-        two disagree and each poll undoes what the last crossing did. Widgets span the bar
-        from ``offsety`` for ``bar.size`` across, which is not the same as ``0`` to
-        ``bar.size``: the window is taller than ``size`` by the width of the north border.
-
-        Returns the current flag when the position cannot be read, so an unavailable pointer
-        never forces a state change.
-        """
-        bar = getattr(self, "bar", None)
-        window = getattr(bar, "window", None)
-        core = getattr(getattr(self, "qtile", None), "core", None)
-        if window is None or core is None:
-            return self.expanded
-        try:
-            pointer_x, pointer_y = core.get_mouse_position()
-        except (AttributeError, TypeError, OSError):
-            return self.expanded
-        x = pointer_x - window.x
-        y = pointer_y - window.y
-        return (
-            self.offsetx <= x < self.offsetx + self.length
-            and self.offsety <= y < self.offsety + bar.size
-        )
-
-    def update(self, text: str) -> None:
-        """Apply the *current* state, not the text handed in.
-
-        ``poll()`` runs on a worker thread, so the string it produced can predate a pointer
-        that entered or left while the Redis read was still in flight. Applying that stale
-        snapshot made hover sometimes fail to expand, and sometimes fail to contract on
-        leave. Re-deriving the flag here costs one pointer query every five seconds and
-        makes the poll unable to contradict the pointer.
-
-        Only the poll path reconciles. The hover handlers call ``_refresh`` directly,
-        because they run before the pointer has settled and re-deriving there would fight
-        the very event being handled.
-        """
-        self.expanded = self._pointer_is_on_me()
-        self._refresh()
 
     def poll(self) -> str:
         # Assigned unconditionally: a failed read clears the cache so the cell blanks,

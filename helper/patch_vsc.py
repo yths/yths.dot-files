@@ -3,24 +3,29 @@
 Maps the active palette's semantic tokens to VSCode editor colors and token colors using
 perceptual nearest-color matching (``colour`` library, sRGB → XYZ → ΔE). Handles both
 light and dark variants from the active theme bundle.
+
+A match is of one colour at a time, so what is read is looked at again against what it
+is read on: a label against its background (:func:`color_match.with_legible_text`), a list
+row's label against the wash under it (:func:`with_legible_rows`), code against the editor
+(:func:`with_legible_code`).
+
+One thing is declared rather than matched: what is selected, where the selecting is
+happening (:func:`selection_settings`). The palette draws focus one way on every surface,
+and a stock theme's selection is as often a pale grey as its accent, so its nearest token
+says nothing about which it should be.
 """
 
 import argparse
 import json
 import os
-import pickle
 import re
 import sys
+from typing import TypeGuard
 
-try:
-    from helper import color_match
-    from helper.utils import logger, template_path
-except ImportError:
-    # Reached when this file runs as a script: sys.path[0] is then helper/, not the
-    # repository root, so the package-qualified form cannot resolve. Both branches land on
-    # the same loguru-or-stdlib fallback defined once in helper/utils.py.
-    import color_match
-    from utils import logger, template_path
+import color_match
+import palette_tokens
+from utils import logger, replace_file, template_path
+
 
 def dict_replace_value(d: dict, colors: list, lookup_colors: list | None = None) -> dict:
     if lookup_colors is None:
@@ -72,17 +77,12 @@ def list_replace_value(
 #: The two variants a bundle carries, and the order they are built in.
 MODES = ("dark", "light")
 
-#: Where VSCode reads the settings from. ``install.py`` symlinks the patcher's output here,
-#: so this is a fact about the install rather than a path anything below opens.
-USER_SETTINGS_PATH = os.path.join("~", ".config", "Code", "User", "settings.json")
-
-
 #: The built-in theme pinned underneath each template, by its file in VSCode's
-#: ``theme-defaults`` extension. The templates themselves are exports of the classic Dark+
-#: and Light+; these are their Modern successors. Pinned rather than left to VSCode's default:
-#: every colour the template does not name falls through to whatever theme is active, and
-#: VSCode 1.140 changed the default from Dark Modern to Dark 2026 -- whose grey workbench
-#: borders appeared around a palette that never asked for them.
+#: ``theme-defaults`` extension, and the theme the templates' colours are taken from: see
+#: ``refresh_vsc_templates``. Pinned rather than left to VSCode's default: every colour the
+#: template does not name falls through to whatever theme is active, and VSCode 1.140
+#: changed the default from Dark Modern to Dark 2026 -- whose grey workbench borders appeared
+#: around a palette that never asked for them.
 BASE_THEME_FILES = {"dark": "dark_modern.json", "light": "light_modern.json"}
 
 #: Where the packaged VSCode builds keep ``theme-defaults``. The first that exists wins.
@@ -93,12 +93,15 @@ THEME_DEFAULTS_DIRECTORIES = (
 )
 
 
-def _read_jsonc(path: str) -> dict:
-    """A VSCode theme file: JSON with ``//`` comments and trailing commas allowed."""
-    with open(path) as handle:
-        raw = handle.read()
+def parse_jsonc(raw: str) -> dict:
+    """A VSCode theme: JSON with ``//`` comment lines and trailing commas allowed."""
     raw = re.sub(r"^\s*//.*$", "", raw, flags=re.M)
     return json.loads(re.sub(r",(\s*[}\]])", r"\1", raw))
+
+
+def _read_jsonc(path: str) -> dict:
+    with open(path) as handle:
+        return parse_jsonc(handle.read())
 
 
 def base_theme(
@@ -134,42 +137,27 @@ def base_theme(
     return None
 
 
-#: Colour keys the base theme decides even where the template names them. Classic Light+
-#: drew the activity bar dark in light mode too -- white icons on #2c2c2c -- so a light
-#: palette mapped it to a near-black bar beside a light side bar. The Modern themes draw it
-#: as part of the surface, in both modes. ``activityBarBadge.*`` is not covered by the prefix.
-BASE_DECIDES = ("activityBar.",)
-
-
 def with_base_colors(defaults: dict[str, dict], bases: dict[str, dict | None]) -> dict[str, dict]:
     """Each template with its base theme's colours underneath, the template winning.
 
     A key the template does not name is one VSCode fills from the active theme, unmapped --
-    so it is mapped here instead, from the theme that would have filled it. The keys under
-    ``BASE_DECIDES`` go the other way: there the base theme wins.
+    so it is mapped here instead, from the theme that would have filled it. The templates
+    hold the base themes' colours as of their last refresh, so this adds what a VSCode
+    update has given the theme since.
     """
-    layered = {}
-    for mode, theme in defaults.items():
-        base = bases.get(mode) or {}
-        decided = {key: value for key, value in base.items() if key.startswith(BASE_DECIDES)}
-        layered[mode] = {
-            **theme, "colors": {**base, **theme.get("colors", {}), **decided}
-        }
-    return layered
-
-
-def build_palette_map(palette: dict) -> dict[str, list]:
-    """The palette's CAM16-UCS coordinates. Kept as a name here because
-    ``helper/list_palette.py`` and the tests reach for it through this module."""
-    return color_match.build_palette_map(palette)
+    return {
+        mode: {**theme, "colors": {**(bases.get(mode) or {}), **theme.get("colors", {})}}
+        for mode, theme in defaults.items()
+    }
 
 
 def load_default_themes(input_path: str | None) -> dict[str, dict]:
     """Read the stock VSCode themes this patcher recolours, one per mode.
 
-    These are what *Developer: Generate Color Theme From Current Settings* writes, so
-    refreshing them is a VSCode command rather than an edit here -- which is the point of
-    reading a theme file rather than a hand-maintained list of keys.
+    Their colours are what *Developer: Generate Color Theme From Current Settings* writes
+    for the base themes, so refreshing them is ``refresh_vsc_templates`` rather than an edit
+    here -- which is the point of reading a theme file rather than a hand-maintained list of
+    keys.
     """
     directory = input_path if input_path is not None else os.getcwd()
     themes = {}
@@ -195,11 +183,22 @@ def build_themes(
         theme["name"] = f"{name} ({mode})"
         lookup = palette_map["dark"] if method == "reference" and mode == "light" else None
         themes[mode] = dict_replace_value(theme, palette_map[mode], lookup)
-        themes[mode]["colors"] = with_legible_text(
-            themes[mode].get("colors", {}), theme.get("colors", {}),
-            lookup if lookup is not None else palette_map[mode],
+        candidates = lookup if lookup is not None else palette_map[mode]
+        themes[mode]["colors"] = with_legible_rows(
+            color_match.with_legible_text(
+                themes[mode].get("colors", {}), theme.get("colors", {}), candidates, _background_for
+            ),
+            candidates,
         )
+        themes[mode] = with_legible_code(themes[mode], theme, candidates)
+        # Last: nothing above may take a declared pair for a match to be repaired, and the
+        # wash under selected code is measured against the syntax colours as they end up.
+        themes[mode]["colors"].update(selection_settings(themes[mode], theme, candidates))
     return themes
+
+
+#: What code is drawn on, and so what a wash under selected code is laid over.
+CODE_SURFACE = "editor.background"
 
 
 def _background_for(key: str) -> str | None:
@@ -210,40 +209,284 @@ def _background_for(key: str) -> str | None:
     return None
 
 
-def with_legible_text(colors: dict, originals: dict, candidates: list) -> dict:
-    """``colors`` with every text colour that vanished into its own surface replaced.
+#: The washes a list or tree draws under a row whose label keeps its own colour. A row that
+#: is selected in the list holding focus is absent: there VSCode drops the label's colour for
+#: ``list.activeSelectionForeground``, and :func:`selection_settings` declares the pair.
+ROW_WASHES = (
+    "list.hoverBackground",
+    "list.focusBackground",
+    "list.inactiveSelectionBackground",
+    "list.inactiveFocusBackground",
+    "list.dropBackground",
+)
 
-    Each colour is matched on its own, so a text colour and the surface it sits on can land
-    on one token: with a light palette of three greys, the explorer's grey label and its pale
-    selection both became #717171. A ``...Foreground`` key whose ``...Background`` sibling it
-    no longer reads on is re-picked by ``color_match.legible``, starting from the colour the
-    template meant. Translucent values are left alone -- what they read against depends on
-    what is underneath, which a key pair cannot say.
+#: The colours a label in such a row may be drawn in, besides the ``gitDecoration.*`` ones:
+#: the plain label, and the states a tree marks by recolouring it.
+ROW_LABELS = (
+    "foreground",
+    "sideBar.foreground",
+    "list.hoverForeground",
+    "list.focusForeground",
+    "list.inactiveSelectionForeground",
+    "list.errorForeground",
+    "list.warningForeground",
+    "list.deemphasizedForeground",
+    "list.highlightForeground",
+    "list.invalidItemForeground",
+)
+
+#: What a label must keep against the wash under it. WCAG's floor for large text and
+#: interface components rather than body text's: an ignored file is drawn dim on purpose,
+#: and no wash can give it more than the bare side bar already does. A comment under a
+#: selection is held to the same, for the same reason.
+MIN_ROW_CONTRAST = 3.0
+
+
+def _opaque(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and value.startswith("#") and len(value) == 7
+
+
+def row_labels(colors: dict) -> dict[str, str]:
+    """Every opaque colour a list row's label may take, by the key that sets it."""
+    keys = [*ROW_LABELS, *(key for key in colors if key.startswith("gitDecoration."))]
+    return {key: colors[key] for key in keys if _opaque(colors.get(key))}
+
+
+def with_legible_rows(colors: dict, candidates: list) -> dict:
+    """``colors`` with every row wash that swallowed a label moved to a surface grey.
+
+    A label in the explorer is paired with no background by name: a file git ignores is
+    drawn in ``gitDecoration.ignoredResourceForeground`` on the side bar, and on
+    ``list.hoverBackground`` once the pointer is over it. Each is matched on its own, so the
+    grey meant for the label and the grey meant for the wash can be one token -- the file's
+    name then vanishes exactly while it is pointed at. A wash that leaves any label under
+    ``MIN_ROW_CONTRAST`` is replaced by whichever surface grey leaves the worst-off label best
+    off, if that is an improvement. Translucent washes are left alone, as in
+    :func:`with_legible_text`.
     """
+    labels = row_labels(colors)
+    surfaces = [c["hex"] for c in candidates if c["label"] in color_match.SURFACE_LABELS]
+    if not labels or not surfaces:
+        return colors
+
+    def worst(wash: str) -> float:
+        return min(color_match.contrast(label, wash) or 0 for label in labels.values())
+
     legible = dict(colors)
-    for key, value in colors.items():
-        surface = colors.get(_background_for(key) or "")
-        if not (isinstance(value, str) and isinstance(surface, str)):
+    for key in ROW_WASHES:
+        wash = colors.get(key)
+        if not _opaque(wash) or worst(wash) >= MIN_ROW_CONTRAST:
             continue
-        if len(value) != 7 or len(surface) != 7 or not value.startswith("#"):
-            continue
-        ratio = color_match.contrast(value, surface)
-        if ratio is None or ratio >= color_match.MIN_TEXT_CONTRAST:
-            continue
-        replacement = color_match.legible(originals.get(key, value), surface, candidates)
-        if replacement is not None:
-            legible[key] = replacement
+        best = max(surfaces, key=worst)
+        if worst(best) > worst(wash):
+            legible[key] = best
     return legible
+
+
+# ------------------------------------------------------------------------------ code
+#
+# A syntax rule has no background beside it to be paired with: every one is drawn on the
+# editor. And the syntax rules are a dark theme's in both templates, so on a light page the
+# nearest token to a pale yellow is the page itself -- a class's name, drawn in the colour
+# it is drawn on.
+
+
+def _foreground(rule: object) -> str | None:
+    """The colour a syntax or semantic rule draws in, if it is one this patcher sets."""
+    if isinstance(rule, dict):
+        rule = (rule.get("settings") or rule).get("foreground")
+    return rule if _opaque(rule) else None
+
+
+def _with_foreground(rule: object, colour: str) -> object:
+    if not isinstance(rule, dict):
+        return colour
+    if "settings" in rule:
+        return {**rule, "settings": {**rule["settings"], "foreground": colour}}
+    return {**rule, "foreground": colour}
+
+
+def syntax_colors(theme: dict) -> set[str]:
+    """Every opaque colour ``theme`` draws code in, by its syntax and its semantic rules."""
+    rules = [*theme.get("tokenColors", []), *theme.get("semanticTokenColors", {}).values()]
+    return {colour for colour in map(_foreground, rules) if colour is not None}
+
+
+def with_legible_code(theme: dict, stock: dict, candidates: list) -> dict:
+    """``theme`` with every syntax colour that does not read on the editor re-picked.
+
+    Code is body text, so it is held to ``color_match.MIN_TEXT_CONTRAST`` against
+    ``editor.background``. A rule that falls short is re-picked by
+    :func:`color_match.legible_colour`, starting from the colour ``stock`` gives it -- the
+    one the theme meant -- so it keeps its hue and gives up the lightness that cost it the
+    page. Translucent colours are left alone, and so is a theme with no editor in it.
+    """
+    surface = theme.get("colors", {}).get(CODE_SURFACE)
+    if not _opaque(surface):
+        return theme
+    candidates = color_match.filter_candidates("foreground", candidates)
+
+    def read(rule: object, meant: object) -> object:
+        colour = _foreground(rule)
+        if colour is None or (color_match.contrast(colour, surface) or 0) >= color_match.MIN_TEXT_CONTRAST:
+            return rule
+        chosen = color_match.legible_colour(_foreground(meant) or colour, surface, candidates)
+        return rule if chosen is None else _with_foreground(rule, chosen)
+
+    result = dict(theme)
+    if "tokenColors" in theme:
+        meant = stock.get("tokenColors", [])
+        result["tokenColors"] = [
+            read(rule, meant[index] if index < len(meant) else rule)
+            for index, rule in enumerate(theme["tokenColors"])
+        ]
+    if "semanticTokenColors" in theme:
+        meant_by_name = stock.get("semanticTokenColors", {})
+        result["semanticTokenColors"] = {
+            name: read(rule, meant_by_name.get(name, rule))
+            for name, rule in theme["semanticTokenColors"].items()
+        }
+    return result
+
+
+# ------------------------------------------------------------------ what is selected
+#
+# docs/palette-semantics.md: what has focus is a filled ``highlight`` block with ``background``
+# text. The focused window is drawn so, and the chosen launcher entry, and a selected row in
+# GTK. VSCode's keys do not say which of them are that -- ``tab.selectedBackground`` is one
+# tab of several picked together, ``notebook.selectedCellBackground`` a wash,
+# ``checkbox.selectBackground`` not a selection at all -- so they are named here, each with
+# the one fact that decides how it can be drawn: whether VSCode lets a theme set the colour
+# of what is on it.
+
+#: Selections VSCode draws in a colour a theme sets: each background, with everything drawn
+#: on it. These are the palette's block. The text keys are written whether or not the stock
+#: theme names them, so that none is left to a default derived from some other pair.
+SELECTED_BLOCKS: dict[str, tuple[str, ...]] = {
+    "list.activeSelectionBackground": (
+        "list.activeSelectionForeground",
+        "list.activeSelectionIconForeground",
+        "list.focusHighlightForeground",
+    ),
+    "quickInputList.focusBackground": (
+        "quickInputList.focusForeground",
+        "quickInputList.focusIconForeground",
+        "quickInputList.focusHighlightForeground",
+    ),
+    "editorSuggestWidget.selectedBackground": (
+        "editorSuggestWidget.selectedForeground",
+        "editorSuggestWidget.selectedIconForeground",
+        "editorSuggestWidget.focusHighlightForeground",
+    ),
+    "menu.selectionBackground": ("menu.selectionForeground",),
+    "menubar.selectionBackground": ("menubar.selectionForeground",),
+    "peekViewResult.selectionBackground": ("peekViewResult.selectionForeground",),
+    "terminal.selectionBackground": ("terminal.selectionForeground",),
+}
+
+#: Selections whose text keeps the colours it had, so a block under it would swallow it: code
+#: keeps its syntax colours, and ``editor.selectionForeground`` is applied by the
+#: high-contrast themes alone. These are ``highlight`` as a wash. The first is the one the
+#: wash is measured on; the others take the same, so a selection looks one way.
+SELECTED_WASHES = ("editor.selectionBackground", "selection.background")
+
+#: The body text read on that wash, over ``CODE_SURFACE``, and the selection the editor
+#: leaves behind when it loses focus: a wash too, and the one a live selection must outdo.
+WASHED_TEXT = ("editor.foreground", "foreground", "input.foreground")
+FADED_SELECTION = "editor.inactiveSelectionBackground"
+
+#: What marks a live selection and has nothing drawn on it: the outline of a selected row,
+#: which then is the block's own edge, and the selection's place in the minimap.
+SELECTION_MARKS = ("list.focusAndSelectionOutline", "minimap.selectionHighlight")
+
+
+def selection_tokens(colors: dict, candidates: list) -> dict[str, str]:
+    """The token each selection key of a theme takes, for the keys that are declared.
+
+    ``colors`` is the theme's, stock or recoloured: only which keys it names is read. A block
+    is ``highlight`` with ``background`` text, the pair every other surface uses. If the
+    palette's ``background`` does not read on its ``highlight``, the text is the grey that
+    does, or failing one the grey that reads best: :func:`color_match.legible`.
+
+    Only a selection the theme names is declared, and what is drawn on a block is declared
+    with it. Nothing is, for a palette without the two tokens: every key keeps its match.
+    """
+    greys = {
+        candidate["hex"]: candidate["label"]
+        for candidate in reversed(candidates)
+        if candidate["label"] in color_match.TEXT_LABELS
+    }
+    by_label = {candidate["label"]: candidate["hex"] for candidate in candidates}
+    if not {"highlight", "background"} <= set(by_label):
+        return {}
+    text = greys[color_match.legible(by_label["background"], by_label["highlight"], candidates)]
+    tokens: dict[str, str] = {}
+    for block, drawn in SELECTED_BLOCKS.items():
+        if block in colors:
+            tokens[block] = "highlight"
+            tokens.update(dict.fromkeys(drawn, text))
+    marks = [key for key in SELECTION_MARKS if key in colors]
+    if _opaque(colors.get(CODE_SURFACE)) and SELECTED_WASHES[0] in colors:
+        marks += [key for key in SELECTED_WASHES if key in colors]
+    tokens.update(dict.fromkeys(marks, "highlight"))
+    return tokens
+
+
+def selection_wash(theme: dict, stock: dict, accent: str) -> str | None:
+    """``accent`` as the wash under selected text in ``theme``, or ``None`` if it has no editor.
+
+    As visible as the stock selection is: it stands as far off the editor as ``stock``'s own
+    does off its own, so the theme's design decides the strength and the palette the colour.
+    Less where that would cost text its legibility -- body text keeps
+    ``color_match.MIN_TEXT_CONTRAST`` and every syntax colour ``MIN_ROW_CONTRAST`` -- and
+    never fainter than the theme's ``FADED_SELECTION``: what is being selected does not show
+    less than what was, and costs the text on it no more than that already does.
+    """
+    colors, stock_colors = theme.get("colors", {}), stock.get("colors", {})
+    surface = colors.get(CODE_SURFACE)
+    stock_surface = stock_colors.get(CODE_SURFACE, "")
+    stock_selection = color_match.over(stock_colors.get(SELECTED_WASHES[0], ""), stock_surface)
+    if not _opaque(surface) or stock_selection is None:
+        return None
+    body = [colors[key] for key in WASHED_TEXT if _opaque(colors.get(key))]
+    texts = [
+        *((text, color_match.MIN_TEXT_CONTRAST) for text in body),
+        *((text, MIN_ROW_CONTRAST) for text in [*body, *sorted(syntax_colors(theme))]),
+    ]
+    faded = color_match.over(colors.get(FADED_SELECTION, ""), surface)
+    return color_match.wash(
+        accent, surface,
+        step=color_match.contrast(stock_selection, stock_surface) or 1.0,
+        texts=texts,
+        least=(color_match.contrast(faded, surface) or 1.0) if faded else 1.0,
+    )
+
+
+def selection_settings(theme: dict, stock: dict, candidates: list) -> dict[str, str]:
+    """What is selected in ``theme``, where the selecting is happening, as the palette draws it.
+
+    ``theme`` is the recoloured theme and ``stock`` the one it was recoloured from. Each key
+    :func:`selection_tokens` declares gets its token's colour, whole -- except where the
+    text on a selection is not the theme's to set, which gets it as :func:`selection_wash`.
+    """
+    by_label = {candidate["label"]: candidate["hex"] for candidate in candidates}
+    tokens = selection_tokens(theme.get("colors", {}), candidates)
+    settings = {key: by_label[label] for key, label in tokens.items()}
+    washed = selection_wash(theme, stock, by_label.get("highlight", ""))
+    for key in SELECTED_WASHES:
+        if key in settings and washed is not None:
+            settings[key] = washed
+    return settings
 
 
 def apply_to_user_settings(theme: dict, base_theme_id: str | None = None) -> bool:
     """Write the recoloured theme into VSCode's settings. Returns whether it was written.
 
     Reads ``settings.json.template`` and writes the result beside it, the way every other
-    patcher that has hand-written settings alongside palette-derived ones works. It used to
-    read and rewrite its own output, which made one file both the source of six scalars and
-    the home of 487 generated colours -- on a tracked path, so every theme switch dirtied
-    76 KB of it, and a colour fixed by hand there was a fix the generator never learned.
+    patcher that has hand-written settings alongside palette-derived ones works. Reading and
+    rewriting its own output would make one file both the source of six scalars and the
+    home of 487 generated colours -- on a tracked path, where every theme switch dirties
+    76 KB of it and a colour fixed by hand is a fix the generator never learns.
 
     ``install.py`` symlinks the output to ``~/.config/Code/User/settings.json``, so writing
     here is what VSCode reads. A machine without VSCode simply has a file nothing opens.
@@ -270,8 +513,8 @@ def apply_to_user_settings(theme: dict, base_theme_id: str | None = None) -> boo
     user_settings["workbench.colorCustomizations"] = theme.get("colors", {})
     if base_theme_id is not None:
         user_settings["workbench.colorTheme"] = base_theme_id
-    with open(template_path("vscode", "settings.json"), "w") as handle:
-        json.dump(user_settings, handle, indent=4)
+    # Renamed into place: VSCode watches this file and reads it the moment it changes.
+    replace_file(template_path("vscode", "settings.json"), json.dumps(user_settings, indent=4))
     logger.info("Patched Visual Studio Code settings.")
     return True
 
@@ -338,10 +581,10 @@ def write_themes(themes: dict[str, dict], output_path: str) -> None:
 def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--theme-pickle-path",
+        "--palette-path",
         type=str,
-        default=os.path.join("~", ".config", "palette.pkl"),
-        help="Path to the theme pickle file.",
+        default=os.path.join("~", ".config", "palette.json"),
+        help="Path to the theme's palette.json.",
     )
     parser.add_argument(
         "--mode",
@@ -390,10 +633,12 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     arguments = parse_arguments(argv)
 
-    with open(os.path.expanduser(arguments.theme_pickle_path), "rb") as handle:
-        palette = pickle.load(handle)
+    with open(os.path.expanduser(arguments.palette_path), encoding="utf-8") as handle:
+        # Completed, because this reads the bundle's own file rather than the configuration
+        # install.py wrote: a bundle from before the surface greys has no wash to match onto.
+        palette = palette_tokens.complete(json.load(handle))
 
-    palette_map = build_palette_map(palette)
+    palette_map = color_match.build_palette_map(palette)
     bases = {mode: base_theme(mode) for mode in MODES}
     if bases[arguments.mode] is None:
         logger.warning(

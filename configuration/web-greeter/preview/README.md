@@ -2,7 +2,7 @@
 
 A dev server that:
 
-- serves both themes with mocked `window.lightdm` / `greeter_config` / `theme_config`
+- serves every theme under `themes/` with mocked `window.lightdm` / `greeter_config` / `theme_config`
 - exposes a side panel for theme switching, color overrides, layout / wallpaper / font edits, and event triggers
 - watches the theme tree and `~/.config/config.json`, regenerates each `theme.css` via `helper/patch_web_greeter.py`, and pushes a WebSocket reload to the open page
 
@@ -18,7 +18,7 @@ Then open `http://127.0.0.1:8765/`.
 
 | Change in panel              | Written to                                 |
 |------------------------------|--------------------------------------------|
-| Color override               | iframe `:root` CSS var only (ephemeral); "Copy diff" emits a JSON snippet to paste into `assets/theme-*/config.json` |
+| Color override               | iframe `:root` CSS var only (ephemeral); "Copy diff" puts the overrides on the clipboard as a `palette` fragment — a note of what was tried, since a bundle's `palette.json` is chromalytica's and is not edited by hand |
 | Wallpaper key                | `themes/<theme>/theme.json`                |
 | Layout dropdowns             | `themes/<theme>/theme.json`                |
 | Font family / size override  | `themes/<theme>/theme.json`                |
@@ -32,7 +32,7 @@ Symbols become CSS custom properties `--symbol-<key>` and are also assigned to a
 
 Defaults shipped with the bundled theme:
 
-- `standard`: Nerd Font glyphs mirroring the qtile bar and rofi run prompt (`monitor`, `run_prompt`, `password_prompt`, `submit`, `shutdown`/`restart`/`suspend`/`hibernate`, `brightness`, `battery_charging`/`battery_discharging`, `updates`, `vpn_on`/`vpn_off`). Assumes Iosevka NF; replace with whatever glyphs your font supports.
+- `standard`: Nerd Font glyphs mirroring the qtile bar and rofi run prompt (`monitor`, `password_prompt`, `submit`, `shutdown`/`restart`/`suspend`/`hibernate`, `brightness`, `battery_charging`/`battery_discharging`, `updates`, `vpn_on`/`vpn_off`). Assumes a Nerd Font; replace with whatever glyphs your font supports.
 
 Generated files (`theme.css`, `wallpaper.<ext>`, per-theme `_shared/` copies) are gitignored — the patch step rewrites them on every run.
 

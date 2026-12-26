@@ -1,7 +1,7 @@
 """Map every third-party Python import in this repo to the Arch package providing it.
 
 Which files import what is derivable from the code, so it is derived here rather than
-maintained by hand -- that column drifted twice before this existed. What is *not* derivable
+maintained by hand, where it drifts. What is *not* derivable
 is the Arch package name: ``import PIL`` comes from ``python-pillow``, and nothing in the
 source says so. That mapping is the one hand-maintained table below.
 
@@ -33,8 +33,12 @@ EXCLUDED_DIRECTORIES = ("tests/",)
 #: The only thing here that the code cannot tell us: which Arch package provides an import,
 #: and anything a reader needs to know before installing it. Everything else is derived.
 ARCH_PACKAGES: dict[str, tuple[str, str]] = {
-    "PIL": ("python-pillow", "renders the boot background"),
-    "cairo": ("python-cairo", "draws the boot background and the README preview"),
+    "PIL": ("python-pillow", "renders the boot background; encodes the README's screenshots"),
+    "cairo": ("python-cairo", "draws the boot background"),
+    "cairocffi": (
+        "python-cairocffi",
+        "measures an icon's ink off screen, and draws the desktop widgets; qtile already requires it",
+    ),
     "colour": (
         "python-colour-science",
         "perceptual nearest-colour matching, sRGB → XYZ → ΔE",
@@ -44,16 +48,20 @@ ARCH_PACKAGES: dict[str, tuple[str, str]] = {
     "numpy": ("python-numpy", "level-meter maths"),
     "redis": ("python-redis", "optional at run time; cells render empty if Redis is unreachable"),
     "screeninfo": ("python-screeninfo", "detects monitor geometry, at install and on hotplug"),
-    "sounddevice": ("python-sounddevice", "live audio sampling"),
     "toml": ("python-toml", "reads and rewrites `~/.config/starship.toml`"),
     "websockets": ("python-websockets", "live theme editing and reload broadcast"),
+    "xcffib": (
+        "python-xcffib",
+        "makes the desktop widgets' windows, and the windows and key presses of the README's screenshots; "
+        "qtile already requires it",
+    ),
 }
 
 #: Packages that live in the AUR rather than the main repositories, so `yay -S` is required
 #: rather than merely convenient -- or, for python-colour-science, where the AUR build is
 #: broken and ``packages/`` carries the fixed PKGBUILD. Kept as data so the marker lands outside the code span,
 #: where it renders as bold rather than as literal asterisks.
-AUR_PACKAGES = frozenset({"python-colour-science", "python-screeninfo", "python-sounddevice"})
+AUR_PACKAGES = frozenset({"python-colour-science", "python-screeninfo"})
 
 #: Above this many files, the column names directories instead of every path.
 MAX_LISTED_FILES = 3
@@ -74,7 +82,7 @@ def tracked_modules() -> list[pathlib.Path]:
 
 def first_party_names() -> set[str]:
     """Module names this repository defines, which are never dependencies."""
-    return {path.stem for path in REPO_ROOT.rglob("*.py")} | {"helper", "widgets", "shared"}
+    return {path.stem for path in REPO_ROOT.rglob("*.py")} | {"helper", "widgets", "shared", "desktop"}
 
 
 def third_party_imports() -> dict[str, list[str]]:

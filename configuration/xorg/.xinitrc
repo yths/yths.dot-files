@@ -43,24 +43,12 @@ if [ -f "$DOTFILES_ROOT/configuration/hardware/hosts/$host.sh" ]; then
 fi
 
 # Apply display colour profiles. helper/apply_icc.py reads
-# configuration/hardware/icc/displays.json, matches each connected output against this
-# machine's entry, and hands the profile to dispwin. It exits 0 in every failure case --
+# configuration/hardware/icc/displays.json, finds each connected monitor's profile there,
+# and hands it to dispwin. It exits 0 in every failure case --
 # no displaycal installed, no entry for this host, a missing profile, or
 # ~/.config/icc/disabled present -- so an uncalibrated display never blocks the session.
 if [ -f "$DOTFILES_ROOT/helper/apply_icc.py" ]; then
     python "$DOTFILES_ROOT/helper/apply_icc.py"
-fi
-
-# https://shallowsky.com/linux/x-screen-blanking.html
-xset s 512 512
-xset dpms 512 512 1024
-
-# Lock on idle, on `loginctl lock-session`, and before suspend. xss-lock watches all three
-# and runs the locker; the timer it obeys is the `xset s` above. --transfer-sleep-lock holds
-# systemd's sleep inhibitor until the locker is actually up, so the machine cannot suspend
-# to a state where it wakes unlocked.
-if command -v xss-lock >/dev/null 2>&1; then
-    xss-lock --transfer-sleep-lock -- "$HOME/.config/lock/lock.sh" &
 fi
 
 # The polkit authentication agent: the password dialog for privileged actions a program
@@ -70,5 +58,4 @@ if [ -x "$POLKIT_AGENT" ]; then
     "$POLKIT_AGENT" &
 fi
 
-# picom -b
 qtile start

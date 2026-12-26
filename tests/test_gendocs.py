@@ -84,6 +84,26 @@ def test_unmaintained_directories_are_skipped(docs: pathlib.Path) -> None:
     assert gendocs.broken_documentation_links() == []
 
 
+@pytest.mark.parametrize("build_directory", ["src", "pkg"])
+def test_makepkg_build_documentation_is_not_maintained(
+    docs: pathlib.Path, build_directory: str,
+) -> None:
+    recipe = docs / "configuration" / "lock" / "pam"
+    generated = recipe / build_directory / "upstream"
+    generated.mkdir(parents=True)
+    (recipe / "PKGBUILD").write_text("pkgname=xsecurelock-pam-feedback\n")
+    (generated / "README.md").write_text("[upstream](not-shipped.md)\n")
+    (recipe / "README.md").write_text("[ours](missing.md)\n")
+    assert gendocs.broken_documentation_links() == ["configuration/lock/pam/README.md — missing.md"]
+
+
+def test_source_directories_without_a_pkgbuild_are_still_checked(docs: pathlib.Path) -> None:
+    source = docs / "src"
+    source.mkdir()
+    (source / "README.md").write_text("[ours](missing.md)\n")
+    assert gendocs.broken_documentation_links() == ["src/README.md — missing.md"]
+
+
 def test_the_real_documentation_has_no_broken_links() -> None:
     """The check, against the tree it guards."""
     assert gendocs.broken_documentation_links() == []
@@ -159,9 +179,9 @@ def test_the_gate_passes_while_the_real_documentation_is_stale() -> None:
 # pre-commit hook with it. A contributor's first commit failed on a repository they had only
 # cloned to edit.
 #
-# Asserted by doing it rather than by reading the source. A first attempt scanned for
-# `"configuration/..."` literals and passed while the bug was still present, because
-# `list_keybindings` builds its paths one path component at a time and the pattern matched
+# Asserted by doing it rather than by reading the source. A scan for
+# `"configuration/..."` literals passes with the bug present, because
+# `list_keybindings` builds its paths one path component at a time and the pattern matches
 # none of them. Copying the tracked files out and running the real script cannot be fooled
 # that way.
 
@@ -189,6 +209,7 @@ def _tracked_checkout(destination: pathlib.Path) -> pathlib.Path:
     return destination
 
 
+@pytest.mark.slow
 def test_gendocs_runs_on_a_checkout_the_installer_has_never_touched(
     tmp_path: pathlib.Path,
 ) -> None:

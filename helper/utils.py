@@ -1,9 +1,8 @@
 """Common helpers shared by ``install.py`` and the patchers.
 
-Exports the install helpers -- ``install_file``, ``install_folder``, ``install_files``,
-``install_folders``, ``install_credentials`` -- plus ``monitor_average`` for the patchers
-that scale to the display, and the ``logger`` every one of them reports through. Each
-install helper logs a one-line status via loguru, or stdlib logging if loguru is absent.
+Exports the install helpers -- ``install_link`` and ``install_credentials`` -- plus
+``monitor_average`` for the patchers that scale to the display, and the ``logger`` every one
+of them reports through. Each install helper logs a one-line status via loguru, or stdlib logging if loguru is absent.
 
 Nothing here copies. Every install path ends in ``os.symlink``, so an installed file *is*
 the repository file -- which is what lets a theme switch and a hand edit under
@@ -11,6 +10,9 @@ the repository file -- which is what lets a theme switch and a hand edit under
 lands on a tracked file.
 """
 
+import contextlib
+import getpass
+import glob
 import json
 import os
 import re
@@ -178,7 +180,7 @@ def tracked_bundles() -> list[str]:
 def monitor_average(configuration: dict[str, Any], key: str) -> float | None:
     """Mean of ``key`` across the detected monitors, or ``None`` when there are none.
 
-    Three patchers scale something to the display: rofi's width, xorg's DPI, dunst's offset.
+    Two patchers scale something to the display: xorg's DPI and dunst's offset.
     ``None`` rather than a zero or a raise, because with no monitors there is no meaningful
     average and the caller's right move is to leave its app alone -- computing one anyway
     divides by zero, in the middle of a patcher that may already have opened its target for
@@ -191,119 +193,106 @@ def monitor_average(configuration: dict[str, Any], key: str) -> float | None:
     return sum(values) / len(values)
 
 
-def install_folders(folders_paths: dict[str, str], name: str | None = None) -> None:
-    logger.info(f"Installing {name if name is not None else 'folders'}...")
-    for source_folder_path, destination_folder_path in folders_paths.items():
-        install_folder(source_folder_path, destination_folder_path, name)
+def replace_file(path: str, text: str) -> None:
+    """Write ``text`` to ``path`` so that a reader finds the old file or the new one.
+
+    For the files a running program reads while they are written: qtile's widgets read and
+    rewrite ``~/.config/config.json`` many times a minute, and VSCode watches its settings.
+    Opened for writing in place, such a file is empty and then partial for as long as the
+    write takes, and a reader in that moment gets nothing it can parse. So the text goes to
+    a file beside it and is renamed over it, which the reader sees as one step. Beside it,
+    because a rename is only that within one filesystem; through any link, because the name
+    a program reads may be a link to the file, and renaming over the link would cut it.
+    """
+    target = os.path.realpath(path)
+    temporary = f"{target}.{os.getpid()}.tmp"
+    try:
+        with open(temporary, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, target)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(temporary)
+        raise
 
 
-def install_files(files_paths: dict[str, str], name: str | None = None) -> None:
-    logger.info(f"Installing {name if name is not None else 'files'}...")
-    for source_file_path, destination_file_path in files_paths.items():
-        install_file(source_file_path, destination_file_path, name)
+def install_link(source_path: str, destination_path: str, name: str | None = None) -> None:
+    """Symlink ``destination_path`` to ``source_path``, a file or a directory alike.
 
-
-def install_file(source_path: str, destination_path: str, name: str | None = None) -> None:
+    An existing link is replaced -- dangling or not, which is what a link left by a moved
+    repository is. Anything else at the destination is renamed to ``<path>.<timestamp>.bak``
+    first, so nothing a user had there is lost.
+    """
     source_path = os.path.expanduser(source_path)
     destination_path = os.path.expanduser(destination_path)
-    # check if file exists
-    if os.path.exists(destination_path) or os.path.islink(destination_path):
-        logger.info(f"File {destination_path} already exists.")
-        # check if it is a symlink
-        if os.path.islink(destination_path):
-            logger.info(f"File {destination_path} is already linked.")
-            os.unlink(destination_path)
-            os.symlink(source_path, destination_path)
-        else:
-            logger.info(f"Backing up existing file {destination_path}.")
-            timestamp = int(time.time())
-            os.rename(
-                destination_path,
-                f"{destination_path}.{timestamp}.bak",
-            )
-            logger.info(
-                f"Backed up existing file to {destination_path}.{timestamp}.bak."
-            )
-            logger.info(f"Linking {source_path} to {destination_path}.")
-            os.symlink(source_path, destination_path)
+    if os.path.islink(destination_path):
+        logger.info(f"{destination_path} is already linked; relinking.")
+        os.unlink(destination_path)
+    elif os.path.exists(destination_path):
+        backup_path = f"{destination_path}.{int(time.time())}.bak"
+        os.rename(destination_path, backup_path)
+        logger.info(f"Backed up existing {destination_path} to {backup_path}.")
     else:
-        # check if parent folder exists
-        parent_destination_folder = os.path.dirname(destination_path)
-        if not os.path.exists(parent_destination_folder):
-            logger.info(f"Creating parent folder {parent_destination_folder}.")
-            os.makedirs(parent_destination_folder, exist_ok=True)
-        logger.info(f"Linking {source_path} to {destination_path}.")
-        os.symlink(source_path, destination_path)
+        os.makedirs(os.path.dirname(destination_path), exist_ok=True)
+    logger.info(f"Linking {source_path} to {destination_path}.")
+    os.symlink(source_path, destination_path, target_is_directory=os.path.isdir(source_path))
     if name is not None:
         logger.info(f"Installed {name} configuration.")
 
 
-def install_folder(source_path: str, destination_path: str, name: str | None = None) -> None:
-    source_path = os.path.expanduser(source_path)
-    destination_path = os.path.expanduser(destination_path)
-    # check if folder exists
-    if os.path.exists(destination_path):
-        logger.info(f"Folder {destination_path} already exists.")
-        # check if it is a symlink
-        if os.path.islink(destination_path):
-            logger.info(f"Folder {destination_path} is already linked.")
-            os.unlink(destination_path)
-            os.symlink(source_path, destination_path, target_is_directory=True)
-        else:
-            logger.info(f"Backing up existing folder {destination_path}.")
-            timestamp = int(time.time())
-            os.rename(
-                destination_path,
-                f"{destination_path}.{timestamp}.bak",
-            )
-            logger.info(
-                f"Backed up existing folder to {destination_path}.{timestamp}.bak."
-            )
-            logger.info(f"Linking {source_path} to {destination_path}.")
-            os.symlink(source_path, destination_path, target_is_directory=True)
-    else:
-        # check if parent folder exists
-        parent_destination_folder = os.path.dirname(destination_path)
-        if not os.path.exists(parent_destination_folder):
-            logger.info(f"Creating parent folder {parent_destination_folder}.")
-            os.makedirs(parent_destination_folder, exist_ok=True)
-        logger.info(f"Linking {source_path} to {destination_path}.")
-        os.symlink(source_path, destination_path, target_is_directory=True)
-    if name is not None:
-        logger.info(f"Installed {name} configuration.")
+CREDENTIALS_PATH = os.path.join("~", ".config", "credentials.json")
+
+
+def read_credentials(path: str | None = None) -> dict[str, Any]:
+    """The credentials file as a dict; empty when it is absent or is not a JSON object."""
+    try:
+        with open(os.path.expanduser(path or CREDENTIALS_PATH), encoding="utf-8") as handle:
+            credentials = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return credentials if isinstance(credentials, dict) else {}
+
+
+def missing_credentials(credentials: list[str], path: str | None = None) -> list[str]:
+    """The names in ``credentials`` that the credentials file does not hold yet."""
+    present = read_credentials(path)
+    return [name for name in credentials if name not in present]
 
 
 def install_credentials(
     credentials: list[str],
     destination_path: str | None = None,
 ) -> None:
-    if destination_path is None:
-        destination_path = os.path.join("~", ".config", "credentials.json")
-    secrets = {}
+    """Prompt for each of ``credentials`` and merge them into the credentials file.
+
+    Merged, not written afresh: the file is shared with yths.backend-service, whose
+    installer stores keys this one never asks for (``OBS_PASSWORD``), and rewriting it with
+    only the names asked for here dropped those.
+    """
+    destination_path = os.path.expanduser(destination_path or CREDENTIALS_PATH)
+    secrets = read_credentials(destination_path)
     logger.info("Installing credentials...")
     for credential in credentials:
-        secret = input(f"Enter the value for {credential}: ")
-        secrets[credential] = secret
-    destination_path = os.path.expanduser(destination_path)
+        # getpass rather than input: a token typed at an echoing prompt stays in the
+        # terminal's scrollback long after the file holding it is chmod 0600.
+        secrets[credential] = getpass.getpass(f"Enter the value for {credential}: ")
     if os.path.exists(destination_path):
         logger.info(f"Credentials file {destination_path} already exists.")
+        # One backup is enough to undo a mistyped re-run; every older one is a stale copy
+        # of secrets nothing reads, so it goes before the new backup is made.
+        for stale in glob.glob(f"{glob.escape(destination_path)}.*.bak"):
+            os.remove(stale)
+            logger.info(f"Removed older credentials backup {stale}.")
         timestamp = int(time.time())
-        os.rename(
-            destination_path,
-            f"{destination_path}.{timestamp}.bak",
-        )
-        # change file permissions of the backup file to read only for the user
-        os.chmod(f"{destination_path}.{timestamp}.bak", 0o600)
-        logger.info(
-            f"Backed up existing credentials file to {destination_path}.{timestamp}.bak."
-        )
+        backup_path = f"{destination_path}.{timestamp}.bak"
+        os.rename(destination_path, backup_path)
+        os.chmod(backup_path, 0o600)
+        logger.info(f"Backed up existing credentials file to {backup_path}.")
     # Create with 0600 already set rather than chmod'ing afterwards: the previous order
     # left the API token on disk world-readable for the window between write and chmod.
     descriptor = os.open(destination_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         json.dump(secrets, handle, indent=4)
     logger.info(f"Installed credentials to {destination_path}.")
-
-
-if __name__ == "__main__":
-    pass

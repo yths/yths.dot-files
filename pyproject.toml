@@ -6,14 +6,9 @@
 line-length = 120
 target-version = "py314"
 extend-exclude = [
-    # Both are qutebrowser's own, not this repository's, and are written in its conventions
-    # rather than these: `c = c`, `# noqa: F821`, and documentation lines far past the column
-    # limit. Linting them would be asking upstream to adopt a style it has never had.
-    #
-    # `config.py` is the live configuration, edited here. `template_config.py` is the stock
-    # dump `qutebrowser --config-py` writes, kept beside it as the reference for what the
-    # defaults are and what a setting is called -- every line of it is commented out.
-    "configuration/qutebrowser/config.py",
+    # The stock dump `qutebrowser --config-py` writes, kept as the reference for what the
+    # defaults are and what a setting is called. It is upstream's, in upstream's conventions,
+    # and every line of it is commented out; `config.py` beside it is ours and is linted.
     "configuration/qutebrowser/template_config.py",
 ]
 
@@ -41,7 +36,6 @@ select = [
 ignore = [
     "PLR2004",  # thresholds such as `>= 90` read better inline than as constants
     "G004",     # f-strings in logging are the repo-wide idiom
-    "S301",     # palette.pkl is a trusted local artifact
     "S603",     # see the note below
     "S607",     # notify-send/python are invoked by name, not absolute path
     "RUF001",   # the bar deliberately uses nerd-font and block-element glyphs
@@ -60,7 +54,12 @@ ignore = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Quiet by default: the gate prints one line per check, and a wall of dots buries it.
-addopts = "--quiet --no-header"
+addopts = "--quiet --no-header --strict-markers"
+# A commit runs everything but these, and a push runs these too: see helper/hooks/.
+markers = [
+    "slow: takes seconds, where the rest of the suite takes none",
+    "network: asks a package repository, so it needs one in reach",
+]
 
 [tool.ruff.lint.pylint]
 # The web-greeter preview server dispatches URLs with one `return` per route, which reads
@@ -68,8 +67,8 @@ addopts = "--quiet --no-header"
 max-returns = 12
 
 [tool.ruff.lint.per-file-ignores]
-# Two places must survive a failure they cannot enumerate, and in both the breadth is the
-# design rather than a lapse. Neither swallows anything: the failure is logged with its
+# Three places must survive a failure they cannot enumerate, and in each the breadth is the
+# design rather than a lapse. None swallows anything: the failure is logged with its
 # traceback and surfaced to the caller, which is the substance BLE001 protects.
 #
 # A long-running preview server has to answer the next request even when one route raised;
@@ -80,18 +79,42 @@ max-returns = 12
 # missing font, a read-only config -- so narrowing the catch would reinstate the cascade
 # the isolation exists to prevent. Failures are logged and returned as a list of names.
 "helper/patch_configurations.py" = ["BLE001"]
+# A reload of qtile that stops halfway leaves it without key bindings, whatever stopped it:
+# an index error in libqtile is the one seen, and the X errors a vanishing output can raise
+# are the ones expected. Each is logged with its traceback and the reload tried again.
+"configuration/qtile/shared/screens.py" = ["BLE001"]
 # S101 flags `assert`, which is how a test states its expectation -- the rule exists because
-# asserts vanish under `python -O`, which is not how pytest runs. SLF001 flags reaching into a
-# module's private helpers, which is what a unit test does; routing every one through a public
-# wrapper that exists only for the test would be worse than the rule it satisfies.
-"tests/*" = ["S101", "SLF001"]
+# asserts vanish under `python -O`, which is not how pytest runs.
+"tests/*" = ["S101"]
 # qtile loads this file through a symlink, so helper/ has to go on sys.path before the widget
 # modules are imported -- several of them read the symbol vocabulary that lives there. That
 # one statement makes every import after it "out of order" as far as E402 is concerned, and
-# the alternative is a `# noqa: E402` on each of the fourteen. The imports are in fact
+# the alternative is a `# noqa: E402` on each of them. The imports are in fact
 # ordered; what precedes them is the path they need to resolve against.
 "configuration/qtile/config.py" = ["E402"]
 # Widgets are constructed from config.py with one keyword per themeable thing -- the colours,
-# the font size, the update interval and now the symbol vocabulary. That is the widget
+# the font size, the update interval and the symbol vocabulary. That is the widget
 # contract rather than a signature that grew: every one of them is passed by name.
 "configuration/qtile/widgets/*.py" = ["PLR0913", "PLR0917"]
+
+[tool.ty.environment]
+# Nothing here is a package: qtile puts configuration/qtile on sys.path, and the helpers run
+# as scripts from helper/. The checker resolves imports the way they resolve when run.
+extra-paths = ["helper", "configuration/qtile"]
+# The system interpreter, whose site-packages hold libqtile, redis and the rest: there is no
+# virtual environment to find them in.
+python = "/usr"
+
+[tool.ty.src]
+exclude = [
+    # Upstream's stock dump; see the note on ruff's exclude above.
+    "configuration/qutebrowser/template_config.py",
+]
+
+# qutebrowser hands `c` and `config` to its config file as globals, which nothing can see
+# from the file alone.
+[[tool.ty.overrides]]
+include = ["configuration/qutebrowser/config.py"]
+
+[tool.ty.overrides.rules]
+unresolved-reference = "ignore"

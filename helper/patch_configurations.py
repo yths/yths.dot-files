@@ -17,84 +17,72 @@ import sys
 from collections.abc import Callable
 from typing import Any
 
+import palette_tokens
+from patch_btop import patch_btop
+from patch_dunst import patch_dunst
+from patch_gtk import patch_gtk
+from patch_kitty import patch_kitty
+from patch_lock import patch_lock
+from patch_plymouth import install_system as install_boot_splash
+from patch_qutebrowser import patch_qutebrowser
+from patch_rofi import patch_rofi
+from patch_starship import patch_starship
+from patch_timezone import install_system as install_timezone_rule
+from patch_tmux import patch_tmux
+from patch_web_greeter import install_system as install_login_screen
+from patch_web_greeter import patch_web_greeter
+from patch_xorg import patch_xorg
+from utils import logger
+
 #: This file's repository, resolved through any symlink used to invoke it.
 _REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
-try:
-    from helper.patch_dunst import patch_dunst
-    from helper.patch_gtk import patch_gtk
-    from helper.patch_kitty import patch_kitty
-    from helper.patch_lock import patch_lock
-    from helper.patch_plymouth import install_system as install_boot_splash
-    from helper.patch_qutebrowser import patch_qutebrowser
-    from helper.patch_rofi import patch_rofi
-    from helper.patch_starship import patch_starship
-    from helper.patch_tmux import patch_tmux
-    from helper.patch_web_greeter import install_system as install_login_screen
-    from helper.patch_web_greeter import patch_web_greeter
-    from helper.patch_xorg import patch_xorg
-    from helper.utils import logger
-except ImportError as error:
-    # Reached when this file runs as a script: sys.path[0] is then helper/, not the
-    # repository root, so the package-qualified form cannot resolve. Both branches land on
-    # the same modules; see helper/README.md.
-    #
-    # Only that case, though. The patchers above import cairo, PIL, numpy; a machine missing
-    # one of those raises ImportError too, and letting it fall through here made the second
-    # branch fail on its first name -- "No module named 'patch_dunst'" -- with the dependency
-    # that was actually missing two tracebacks up. Anything but the package itself re-raises.
-    if error.name != "helper":
-        raise
-    from patch_dunst import patch_dunst
-    from patch_gtk import patch_gtk
-    from patch_kitty import patch_kitty
-    from patch_lock import patch_lock
-    from patch_plymouth import install_system as install_boot_splash
-    from patch_qutebrowser import patch_qutebrowser
-    from patch_rofi import patch_rofi
-    from patch_starship import patch_starship
-    from patch_tmux import patch_tmux
-    from patch_web_greeter import install_system as install_login_screen
-    from patch_web_greeter import patch_web_greeter
-    from patch_xorg import patch_xorg
-    from utils import logger
+
+def signal_every(process: str, signum: signal.Signals) -> None:
+    """Send ``signum`` to every running process named exactly ``process``.
+
+    Nothing running is not an error: the program is simply not open, and picks up the new
+    configuration when it next starts.
+    """
+    try:
+        result = subprocess.run(
+            ["pgrep", "-x", process], capture_output=True, text=True, check=False
+        )
+    except OSError:
+        logger.info(f"pgrep is unavailable; {process} was not reloaded ...")
+        return
+    for pid in result.stdout.split():
+        if pid.isdigit():
+            with contextlib.suppress(OSError, ValueError):
+                os.kill(int(pid), signum)
 
 
 def reload_kitty() -> None:
     """Make every running kitty re-read the configuration just written.
 
     ``patch_kitty`` sets ``auto_reload_config``, and kitty does watch the file -- but a theme
-    switch that relied on that alone left terminals on the previous palette often enough to be
-    reported as "the migration did not refresh kitty". SIGUSR1 is what kitty's own
-    ``reload_conf_in_all_kitties()`` sends, so this is the mechanism rather than a nudge.
+    switch that relies on that alone leaves terminals on the previous palette often enough to
+    notice. SIGUSR1 is what kitty's own ``reload_conf_in_all_kitties()`` sends, so this is the
+    mechanism rather than a nudge.
 
     Not `kitty +kitten themes --reload-in=all`, which reloads but also rewrites kitty.conf to
     add an ``include`` and leaves a kitty.conf.bak beside it -- inside the repository, since
     ~/.config/kitty is a symlink to it.
     """
-    try:
-        result = subprocess.run(
-            ["pgrep", "-x", "kitty"], capture_output=True, text=True, check=False
-        )
-    except OSError:
-        logger.info("pgrep is unavailable; kitty was not reloaded ...")
-        return
-    pids = [pid for pid in result.stdout.split() if pid.isdigit()]
-    if not pids:
-        return
-    for pid in pids:
-        with contextlib.suppress(OSError, ValueError):
-            os.kill(int(pid), signal.SIGUSR1)
+    signal_every("kitty", signal.SIGUSR1)
+
+
+def reload_btop() -> None:
+    """Make every running btop re-read btop.conf, and with it the theme file it names.
+
+    btop watches neither file. SIGUSR2 is its own "reload config from disk", and the theme is
+    re-read with the configuration even though its name has not changed.
+    """
+    signal_every("btop", signal.SIGUSR2)
 
 
 def reload_qutebrowser() -> None:
-    """Send SIGHUP to every running qutebrowser so it picks up the new palette.
-
-    This used to be ``subprocess.call(["kill", "-1", "`pgrep qutebrowser`"])``. With a list
-    argument there is no shell, so the backticks were passed to ``kill`` literally rather
-    than being command-substituted; the call failed every time and its non-zero exit was
-    discarded, so qutebrowser was never actually reloaded on a theme change.
-    """
+    """Send SIGHUP to every running qutebrowser so it picks up the new palette."""
     try:
         result = subprocess.run(
             ["pgrep", "qutebrowser"], capture_output=True, text=True, check=False
@@ -115,6 +103,7 @@ PATCHERS: tuple[tuple[str, Callable[[dict[str, Any]], None]], ...] = (
     ("rofi", patch_rofi),
     ("xorg", patch_xorg),
     ("kitty", patch_kitty),
+    ("btop", patch_btop),
     ("lock", patch_lock),
     ("tmux", patch_tmux),
     ("starship", patch_starship),
@@ -133,6 +122,7 @@ PATCHERS: tuple[tuple[str, Callable[[dict[str, Any]], None]], ...] = (
 SYSTEM_PATCHERS: tuple[tuple[str, Callable[..., bool]], ...] = (
     ("login screen", install_login_screen),
     ("boot splash", install_boot_splash),
+    ("timezone rule", install_timezone_rule),
 )
 
 
@@ -163,6 +153,14 @@ def patch_all(configuration: dict[str, Any]) -> list[str]:
     broken app must not block the others. Nothing is swallowed: each failure is logged with
     its traceback and named in the return value.
     """
+    # A configuration installed before the palette gained its surface greys lacks tokens
+    # the patchers now read, and this runs unattended at every sunrise and sunset: without
+    # the stand-ins each patcher would raise KeyError until somebody ran `--migrate`.
+    # One with no palette at all is left for the patchers to report, each under its own name.
+    if isinstance(configuration.get("palette"), dict):
+        configuration = {
+            **configuration, "palette": palette_tokens.complete(configuration["palette"])
+        }
     failed = []
     for name, patch in PATCHERS:
         try:
@@ -179,13 +177,12 @@ def patch_vsc_subprocess(configuration: dict[str, Any]) -> bool:
     """Patch VSCode, which runs as a subprocess rather than a registry entry.
 
     It takes CLI arguments, and keeping it out of ``PATCHERS`` keeps the heavyweight ``colour``
-    import off the path of the nine patchers that do not need it.
+    import off the path of the patchers that do not need it.
 
-    Called from ``patch_all`` rather than from ``reload_applications``, where it used to live.
-    That put it on the one path ``install.py`` does not take: installing and migrating both call
-    ``patch_all`` alone, so VSCode kept the palette of whatever theme had been installed before
-    -- visibly, and only in VSCode, which reads as an application problem rather than a missing
-    step. Patching is also the right phase for it: it writes a file, it does not reload anything.
+    Called from ``patch_all`` rather than from ``reload_applications``, which is the one path
+    ``install.py`` does not take: installing and migrating both call ``patch_all`` alone, and
+    VSCode would keep the palette of whatever theme was installed before. Patching is also the
+    right phase for it: it writes a file, it does not reload anything.
     """
     result = subprocess.call(
         args=[
@@ -202,6 +199,18 @@ def patch_vsc_subprocess(configuration: dict[str, Any]) -> bool:
     return result == 0
 
 
+def tell(command: list[str]) -> None:
+    """Run one program's reload command, and carry on if the program is not installed.
+
+    tmux is optional, and a machine without it has nothing to reload; raising here left
+    every program after it on the previous theme and qtile not restarted.
+    """
+    try:
+        subprocess.call(args=command)
+    except OSError:
+        logger.info(f"{command[0]} is unavailable; it was not reloaded ...")
+
+
 def reload_applications(configuration: dict[str, Any]) -> None:
     """Make the running programs pick up what the patchers just wrote.
 
@@ -209,17 +218,29 @@ def reload_applications(configuration: dict[str, Any]) -> None:
     anywhere, while this restarts qtile and kills dunst. Anything that only wants the files
     updated calls ``patch_all`` alone.
     """
-    subprocess.call(args=["killall", "dunst"])
-    subprocess.call(
-        args=[
-            "tmux",
-            "source-file",
-            os.path.expanduser(os.path.join("~", ".config", "tmux", "tmux.conf")),
-        ]
-    )
+    tell(["killall", "dunst"])
+    tell(["tmux", "source-file", os.path.expanduser(os.path.join("~", ".config", "tmux", "tmux.conf"))])
     reload_kitty()
+    reload_btop()
     reload_qutebrowser()
-    subprocess.call(args=["qtile", "cmd-obj", "-o", "cmd", "-f", "restart"])
+    tell(["qtile", "cmd-obj", "-o", "cmd", "-f", "restart"])
+
+
+def load_x_resources() -> None:
+    """Hand the running X server the resources ``patch_xorg`` wrote: the DPI.
+
+    X reads ``~/.Xresources`` when a session starts, so a DPI written when a monitor is
+    plugged in or removed reached nothing until the next login. Merged, it is what every
+    program started from then on is told. Nothing is restarted, which is why this is not
+    part of ``reload_applications``: the hotplug hook wants it too.
+    """
+    path = os.path.expanduser(os.path.join("~", ".Xresources"))
+    if not os.environ.get("DISPLAY") or not os.path.isfile(path):
+        return
+    try:
+        subprocess.call(args=["xrdb", "-merge", path])
+    except OSError:
+        logger.info("xrdb is unavailable; the X server keeps its resources until the next login.")
 
 
 def report(failed: list[str]) -> None:
@@ -254,6 +275,7 @@ def main(argv: list[str] | None = None) -> int:
     with open(os.path.expanduser("~/.config/config.json")) as input_handle:
         configuration = json.load(input_handle)
     failed = patch_all(configuration)
+    load_x_resources()
     if not arguments.no_reload:
         reload_applications(configuration)
         report(failed)

@@ -14,7 +14,6 @@ the theme on a machine that was deliberately pinned.
 
 import json
 import pathlib
-import pickle
 
 import pytest
 import symbols
@@ -35,8 +34,7 @@ def bundle(tmp_path: pathlib.Path) -> str:
     )
     # The bundle carries its own palette, because that is where a migration reads it from --
     # reading the installed symlink instead is what made switching bundles silently wrong.
-    with (directory / "palette.pkl").open("wb") as handle:
-        pickle.dump(PALETTE, handle)
+    (directory / "palette.json").write_text(json.dumps(PALETTE))
     return str(directory)
 
 
@@ -44,9 +42,9 @@ def bundle(tmp_path: pathlib.Path) -> str:
 def installed(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> dict:
     """A configuration as an older install left it: no vocabulary, and a state to protect."""
     monkeypatch.setenv("HOME", str(tmp_path))
-    palette = tmp_path / ".config" / "palette.pkl"
+    palette = tmp_path / ".config" / "palette.json"
     palette.parent.mkdir(parents=True, exist_ok=True)
-    palette.write_bytes(pickle.dumps(PALETTE))
+    palette.write_text(json.dumps(PALETTE))
     return {
         "name": "abundle",
         "palette": {"dark": {}, "light": {}},
@@ -146,8 +144,7 @@ def test_the_installed_theme_is_migrated_when_none_is_named(
     (assets / "abundle" / "config.json").write_text(
         json.dumps({"name": "abundle", "font": BUNDLE_FONT, "symbols": {"vpn.off": "GONE"}})
     )
-    with (assets / "abundle" / "palette.pkl").open("wb") as handle:
-        pickle.dump(PALETTE, handle)
+    (assets / "abundle" / "palette.json").write_text(json.dumps(PALETTE))
     (tmp_path / ".config" / "config.json").write_text(json.dumps(installed))
     monkeypatch.setattr(install, "generate_application_configuration", lambda _c: None)
 
@@ -161,9 +158,9 @@ def test_the_installed_theme_is_migrated_when_none_is_named(
 # --------------------------------------------------------------- switching bundles, not just
 #
 # `--migrate --theme other` is how a personal bundle gets applied without resetting the state a
-# full install would. It shipped broken: `migrate_configuration` read the palette from
-# `~/.config/palette.pkl`, which points at whichever bundle was installed *last*, so the result
-# was a configuration named for the new theme wearing the old one's colours. Silently, because
+# full install would. The palette has to come from the bundle asked for: read from
+# `~/.config/palette.json`, which points at whichever bundle was installed *last*, the result
+# is a configuration named for the new theme wearing the old one's colours. Silently, because
 # both are valid palettes and nothing downstream can tell which was asked for.
 
 
@@ -175,8 +172,9 @@ def two_bundles(tmp_path: pathlib.Path) -> pathlib.Path:
         directory = assets / name
         (directory / "wallpapers").mkdir(parents=True)
         (directory / "config.json").write_text(json.dumps({"name": name}))
-        with (directory / "palette.pkl").open("wb") as handle:
-            pickle.dump({"dark": {"background": colour}, "light": {"background": colour}}, handle)
+        (directory / "palette.json").write_text(
+            json.dumps({"dark": {"background": colour}, "light": {"background": colour}})
+        )
         for filename in ("wallpaper-dark.png", "wallpaper-light.png",
                          "wallpaper-dark-highlight.png", "wallpaper-light-highlight.png"):
             (directory / "wallpapers" / filename).write_bytes(b"png")
@@ -197,9 +195,8 @@ def test_the_palette_is_read_from_the_bundle_not_the_installed_symlink(
     two_bundles: pathlib.Path, installed: dict, tmp_path: pathlib.Path
 ) -> None:
     """The symlink points at whichever bundle went in last; the bundle is the truth."""
-    stale = tmp_path / ".config" / "palette.pkl"
-    with stale.open("wb") as handle:
-        pickle.dump({"dark": {"background": "#deadbe"}, "light": {}}, handle)
+    stale = tmp_path / ".config" / "palette.json"
+    stale.write_text(json.dumps({"dark": {"background": "#deadbe"}, "light": {}}))
     migrated, _ = install.migrate_configuration(str(two_bundles / "wanted"), installed)
     assert migrated["palette"]["dark"]["background"] != "#deadbe"
 
@@ -216,18 +213,17 @@ def test_switching_relinks_the_palette_and_the_wallpapers(
 
     assert install.run_migration(str(two_bundles), "wanted") == 0
 
-    palette = tmp_path / ".config" / "palette.pkl"
+    palette = tmp_path / ".config" / "palette.json"
     assert palette.is_symlink()
-    assert palette.resolve() == (two_bundles / "wanted" / "palette.pkl").resolve()
+    assert palette.resolve() == (two_bundles / "wanted" / "palette.json").resolve()
     wallpaper = tmp_path / ".config" / "qtile" / "wallpaper-dark.png"
     assert wallpaper.resolve() == (two_bundles / "wanted" / "wallpapers"
                                    / "wallpaper-dark.png").resolve()
 
 
 # A migration runs against a desktop that is already up, which is the whole difference from an
-# install. Writing the files and reloading nothing left dunst on the old colours, tmux on the old
-# status line and qtile on the old bar -- reported as "the migration did not refresh kitty",
-# which was the visible half of a switch that refreshed nothing you could see.
+# install. Writing the files and reloading nothing leaves dunst on the old colours, tmux on
+# the old status line, qtile on the old bar and kitty on the old palette.
 def test_migrating_reloads_the_running_programs(
     two_bundles: pathlib.Path, installed: dict, tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -238,7 +234,7 @@ def test_migrating_reloads_the_running_programs(
     monkeypatch.setattr(install, "generate_application_configuration", lambda _c: None)
 
     reloaded = []
-    monkeypatch.setattr(install.helper.patch_configurations, "reload_applications",
+    monkeypatch.setattr(install.patch_configurations, "reload_applications",
                         reloaded.append)
     assert install.run_migration(str(two_bundles), "wanted") == 0
     assert reloaded, "a migration that reloads nothing refreshes nothing you can see"
@@ -255,7 +251,7 @@ def test_no_reload_leaves_the_running_programs_alone(
     monkeypatch.setattr(install, "generate_application_configuration", lambda _c: None)
 
     reloaded = []
-    monkeypatch.setattr(install.helper.patch_configurations, "reload_applications",
+    monkeypatch.setattr(install.patch_configurations, "reload_applications",
                         reloaded.append)
     assert install.run_migration(str(two_bundles), "wanted", reload_applications=False) == 0
     assert reloaded == []
@@ -269,3 +265,69 @@ def test_reloading_signals_kitty_rather_than_trusting_its_watcher() -> None:
     assert "signal.SIGUSR1" in source
     body = source[source.index("def reload_applications("):source.index("def main(")]
     assert "reload_kitty()" in body
+
+
+# An install from before the palette became JSON has a `palette.pkl` link and no
+# `palette.json`, and `--migrate` on the same theme is how such a machine catches up.
+def test_migrating_in_place_replaces_the_legacy_palette_link(
+    two_bundles: pathlib.Path, installed: dict, tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    installed["name"] = "wanted"
+    (tmp_path / ".config" / "config.json").write_text(json.dumps(installed))
+    legacy = tmp_path / ".config" / "palette.pkl"
+    legacy.symlink_to(two_bundles / "wanted" / "config.json")
+    (tmp_path / ".config" / "palette.json").unlink()
+    monkeypatch.setattr(install, "generate_application_configuration", lambda _c: None)
+
+    assert install.run_migration(str(two_bundles), "wanted") == 0
+
+    assert not legacy.is_symlink()
+    palette = tmp_path / ".config" / "palette.json"
+    assert palette.resolve() == (two_bundles / "wanted" / "palette.json").resolve()
+
+
+# A migration reads the file, works for seconds, and writes it back. A widget that recorded
+# a state in between -- the theme at sunset, a pinned audio mode -- had it overwritten with
+# what the migration read before.
+def test_a_state_recorded_while_migrating_is_not_overwritten(
+    two_bundles: pathlib.Path, installed: dict, tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    installed["name"] = "wanted"
+    path = tmp_path / ".config" / "config.json"
+    path.write_text(json.dumps(installed))
+    monkeypatch.setattr(install, "generate_application_configuration", lambda _c: None)
+    migrate = install.migrate_configuration
+
+    def migrate_while_a_widget_writes(bundle_path: str, existing: dict) -> tuple[dict, list[str]]:
+        current = json.loads(path.read_text())
+        current["state"]["theme"] = "recorded-meanwhile"
+        path.write_text(json.dumps(current))
+        return migrate(bundle_path, existing)
+
+    monkeypatch.setattr(install, "migrate_configuration", migrate_while_a_widget_writes)
+    assert install.run_migration(str(two_bundles), "wanted") == 0
+    assert json.loads(path.read_text())["state"]["theme"] == "recorded-meanwhile"
+
+
+def test_the_configuration_is_backed_up_by_copy_and_never_absent(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    path = tmp_path / ".config" / "config.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"name": "before"}')
+    seen = []
+    replace = install.replace_file
+
+    def replace_and_look(target: str, text: str) -> None:
+        seen.append(json.loads(path.read_text())["name"])
+        replace(target, text)
+
+    monkeypatch.setattr(install, "replace_file", replace_and_look)
+    install.write_configuration({"name": "after"})
+    assert seen == ["before"], "the old file has to be there until the new one replaces it"
+    assert json.loads(path.read_text())["name"] == "after"
+    (backup,) = path.parent.glob("config.json.*.bak")
+    assert json.loads(backup.read_text())["name"] == "before"

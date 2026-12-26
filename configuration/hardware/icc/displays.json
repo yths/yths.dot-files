@@ -1,12 +1,19 @@
 {
-    "assur": {
-        "HDMI-1": "u28d590",
-        "HDMI-0": "monitor-2-2-2026-10-07-18-44-srgb-f-s-xyzlut-mtx"
+    "monitors": {
+        "U28D590": "u28d590",
+        "S27B550": "s27b550",
+        "LGD0521": "lenovo"
     },
-    "nippur": {
-        "1": "hp"
-    },
-    "shuruppak": {
-        "1": "lenovo"
+    "hosts": {
+        "assur": {
+            "HDMI-1": "u28d590",
+            "HDMI-0": "s27b550"
+        },
+        "nippur": {
+            "1": "hp"
+        },
+        "shuruppak": {
+            "1": "lenovo"
+        }
     }
 }

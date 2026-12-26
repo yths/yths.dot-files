@@ -16,7 +16,7 @@ case "$1" in
         loginctl lock-session
         ;;
     "suspend")
-        # xss-lock locks before the machine sleeps (--transfer-sleep-lock in ~/.xinitrc).
+        # xss-lock locks before the machine sleeps (--transfer-sleep-lock, where qtile starts it: shared/session.py).
         systemctl suspend
         ;;
     "log out" | "reboot" | "shut down")

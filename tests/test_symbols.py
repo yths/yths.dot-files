@@ -13,8 +13,8 @@ font size without also naming the family.
 
 import json
 import pathlib
-import pickle
 
+import list_symbols
 import pytest
 import symbols
 from utils import merge_overrides
@@ -65,7 +65,7 @@ def test_an_override_replaces_only_what_it_names() -> None:
 
 
 def test_a_configuration_with_neither_block_still_resolves() -> None:
-    """A ~/.config/config.json written before this existed has to keep working."""
+    """A ~/.config/config.json written by an older install has to keep working."""
     resolved, strings = symbols.resolve({})
     assert resolved == symbols.SYMBOLS
     assert strings == symbols.STRINGS
@@ -126,10 +126,10 @@ def test_the_installer_merges_both_blocks_over_the_defaults(
     (bundle / "config.json").write_text(
         json.dumps({"name": "bundle", "symbols": {"vpn.on": "VPN"}})
     )
-    monkeypatch.setattr(install.helper.screen_configuration, "get", dict)
-    palette = tmp_path / ".config" / "palette.pkl"
+    monkeypatch.setattr(install.screen_configuration, "get", dict)
+    palette = tmp_path / ".config" / "palette.json"
     palette.parent.mkdir(parents=True)
-    palette.write_bytes(pickle.dumps({"dark": {}, "light": {}}))
+    palette.write_text(json.dumps({"dark": {}, "light": {}}))
     monkeypatch.setenv("HOME", str(tmp_path))
 
     configuration = install.assemble_configuration(str(bundle), {})
@@ -144,3 +144,17 @@ def test_the_shipped_bundle_declares_nothing_the_vocabulary_has_not() -> None:
         bundle = json.loads(manifest.read_text())
         assert symbols.undeclared(bundle) == [], f"{manifest}: overrides nothing declares"
         assert symbols.malformed(bundle.get("symbols") or {}) == [], f"{manifest}: bad ramp"
+
+
+# The greeter spells its keys without the namespace, and `"brightness"` or `"session"` is
+# also a stream field in a bar widget. Counting that as a read of the greeter's key put the
+# widget in the greeter's row of docs/symbols.md.
+def test_a_bare_greeter_key_counts_only_in_the_greeters_own_sources() -> None:
+    sources = {
+        "configuration/qtile/widgets/backlight.py": 'state.get("brightness")',
+        "configuration/web-greeter/preview/panel/panel.js": "symbols['brightness']",
+    }
+    assert list_symbols.consumers(sources)["greeter.brightness"] == [
+        "configuration/web-greeter/preview/panel/panel.js",
+        "helper/patch_web_greeter.py",
+    ]

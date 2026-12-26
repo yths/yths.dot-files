@@ -12,6 +12,7 @@ import json
 import pathlib
 
 import pytest
+import shared.measure
 import symbols
 from widgets.bluetooth import WidgetBluetooth
 from widgets.power_supply import WidgetPowerSupply
@@ -19,7 +20,7 @@ from widgets.power_supply import WidgetPowerSupply
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def _vocabularies() -> list[pytest.param]:
+def _vocabularies() -> list:
     bundle = json.loads((REPO_ROOT / "assets/default/config.json").read_text())
     ascii_only, _ = symbols.resolve({})
     shipped, _ = symbols.resolve(bundle)
@@ -41,15 +42,15 @@ def power(vocabulary: dict) -> WidgetPowerSupply:
     return WidgetPowerSupply(r=None, symbols=vocabulary)
 
 
-# The scale used integer division, so round() below it never did anything: the full block
-# appeared only at exactly 100 and everything from 86 up collapsed into one level.
+# With integer division the full block appeared only at exactly 100 and everything from 86
+# up collapsed into one level.
 def test_bluetooth_capacity_uses_the_whole_ladder(bluetooth: WidgetBluetooth) -> None:
-    reached = {bluetooth._level_index(capacity) for capacity in range(101)}
+    reached = {shared.measure.rung(capacity, len(bluetooth.symbols["meter.ramp"])) for capacity in range(101)}
     assert reached == set(range(len(bluetooth.symbols["meter.ramp"])))
 
 
 def test_bluetooth_capacity_is_monotonic(bluetooth: WidgetBluetooth) -> None:
-    indices = [bluetooth._level_index(capacity) for capacity in range(101)]
+    indices = [shared.measure.rung(capacity, len(bluetooth.symbols["meter.ramp"])) for capacity in range(101)]
     assert indices == sorted(indices)
 
 
@@ -57,12 +58,13 @@ def test_bluetooth_capacity_is_monotonic(bluetooth: WidgetBluetooth) -> None:
 def test_bluetooth_capacity_endpoints(
     bluetooth: WidgetBluetooth, capacity: int, index: int
 ) -> None:
-    assert bluetooth._level_index(capacity) == index
+    assert shared.measure.rung(capacity, len(bluetooth.symbols["meter.ramp"])) == index
 
 
 @pytest.mark.parametrize("capacity", [-50, -1, 101, 1000])
 def test_bluetooth_capacity_clamps(bluetooth: WidgetBluetooth, capacity: int) -> None:
-    assert 0 <= bluetooth._level_index(capacity) < len(bluetooth.symbols["meter.ramp"])
+    rungs = len(bluetooth.symbols["meter.ramp"])
+    assert 0 <= shared.measure.rung(capacity, rungs) < rungs
 
 
 # Both ladders once had duplicate *branches*: charging mapped 50 % and 30 % to one symbol and
@@ -102,6 +104,21 @@ def test_a_low_battery_is_marked_only_while_discharging(power: WidgetPowerSupply
     assert power._symbol(5, charging=False).startswith("<span color=")
     assert not power._symbol(5, charging=True).startswith("<span")
     assert not power._symbol(95, charging=False).startswith("<span")
+
+
+def test_shipped_battery_ramps_match_the_material_design_capacity_labels() -> None:
+    bundle = json.loads((REPO_ROOT / "assets/default/config.json").read_text())
+    charging = bundle["symbols"]["battery.charging"]
+    discharging = bundle["symbols"]["battery.discharging"]
+    assert [ord(glyph) for glyph in charging] == [
+        0xF089C, 0xF089C, 0xF0086, 0xF0087, 0xF0088, 0xF089D,
+        0xF0089, 0xF089E, 0xF008A, 0xF008B, 0xF0085,
+    ]
+    assert [ord(glyph) for glyph in discharging] == [
+        0xF007A, 0xF007A, 0xF007B, 0xF007C, 0xF007D, 0xF007E,
+        0xF007F, 0xF0080, 0xF0081, 0xF0082, 0xF0079,
+    ]
+    assert all(charged != discharged for charged, discharged in zip(charging, discharging, strict=True))
 
 
 # A ramp one rung short is an IndexError inside poll(), which stops qtile rescheduling that

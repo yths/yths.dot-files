@@ -1,0 +1,55 @@
+# chromalytica configuration.
+# Each value is a decision that you make. The colour model cannot make it.
+# The report shows each value and its effect.
+
+# RGB space of the display.
+# The colours are integer codes of this space.
+# Permitted values: sRGB.
+# Proposed value: "sRGB"
+space = "sRGB"
+
+# Luminance of the adapting field in cd/m² (CIECAM16 L_A).
+# The proposed value is the sRGB reference room: 64 lx on a 20 % grey, 64 / π × 0.2.
+# Proposed value: 4.0744
+adapting_luminance = 4.0744
+
+# Surround of the display.
+# Average is a lit room. Dim is a dim room. Dark is a dark room.
+# Permitted values: Average, Dim, Dark.
+# Proposed value: "Average"
+surround = "Average"
+
+# Assume that the eye adapts fully to the display white.
+# If no, the model calculates the adaptation and the display white is not fully neutral. If yes, equal codes (r = g = b) are neutral.
+# Proposed value: false
+discount_illuminant = false
+
+# Include the Helmholtz-Kohlrausch effect in the lightness.
+# If yes, a colourful colour counts as lighter than a grey of the same J. If no, the lightness is J only.
+# Proposed value: true
+helmholtz_kohlrausch = true
+
+# WCAG contrast ratio for text.
+# The foreground and the six base hues get this ratio or more. 7 is WCAG level AAA, 4.5 is level AA.
+# Proposed value: 7.0
+text_contrast = 7.0
+
+# WCAG contrast ratio for muted text.
+# The muted foreground gets this ratio or more. 4.5 is WCAG level AA.
+# Proposed value: 4.5
+muted_text_contrast = 4.5
+
+# WCAG contrast ratio for accents and borders.
+# The hue variants, the warning colour and the neutral get this ratio or more. 3 is the WCAG level for interface components.
+# Proposed value: 3.0
+accent_contrast = 3.0
+
+# Smallest colour difference between two colours of the palette (CAM16-SCD).
+# Two colours with this difference or more count as distinct. A larger value gives a smaller palette with colours that are easier to tell apart.
+# Proposed value: 8.0
+distinct_distance = 8.0
+
+# Permitted difference between the two modes, as a fraction.
+# The saliency of a palette colour can differ by this fraction between the light mode and the dark mode. Integer codes cause a small difference.
+# Proposed value: 0.1
+tolerance = 0.1

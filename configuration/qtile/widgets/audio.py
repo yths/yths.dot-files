@@ -1,43 +1,26 @@
 """Qtile widget: audio level visualisation.
 
-Renders a bar-style level meter sampled live from ``sounddevice`` and overlays a
+Renders a bar-style level meter sampled by an isolated capture process and overlays a
 notification colour when the system mute state (read from the ``audio`` Redis stream)
 is active. Implements ``libqtile.widget.base.InLoopPollText``.
+
+In automatic mode the meter follows the default output. Middle-click makes it manual, and
+it then stays on the output it shows; the wheel steps to the next one. The output chosen
+is kept in ``state.audio_output``, by the sink's name, so manual mode is on the same output
+after a restart.
 """
 
 import time
 from typing import Any
 
-import libqtile.log_utils
 import libqtile.widget.base
 import numpy
 import redis
+import shared.audio_capture
 import shared.spectrum
 import shared.state
 import shared.stream
 import symbols as vocabulary
-
-try:
-    import sounddevice
-except ImportError:
-    libqtile.log_utils.logger.warning(
-        "sounddevice module not found. Audio widget will not function."
-    )
-    sounddevice = None
-
-#: What the PortAudio calls below can actually raise. ``PortAudioError`` covers a device
-#: that has vanished or was never valid; the builtins cover a missing ``sounddevice``
-#: module, an out-of-range index, and a device whose properties came back incomplete.
-#: Named here rather than caught as a bare ``Exception`` so an unexpected failure still
-#: surfaces instead of being silently swallowed by the bar.
-AUDIO_ERRORS: tuple[type[BaseException], ...] = (
-    (sounddevice.PortAudioError,) if sounddevice is not None else ()
-) + (AttributeError, KeyError, OSError, TypeError, ValueError)
-
-#: Weight of the previous frame in the displayed meter. PortAudio delivers capture blocks
-#: far faster than the eye resolves, so each frame is mixed into the last rather than
-#: replacing it; without this the bars flicker rather than move.
-SMOOTHING = 0.8
 
 
 class WidgetAudio(libqtile.widget.base.InLoopPollText):
@@ -45,7 +28,6 @@ class WidgetAudio(libqtile.widget.base.InLoopPollText):
         self,
         r: redis.Redis | None,
         num_bars: int = 16,
-        device_id: int | None = None,
         notification_color: str = "#ff0000",
         configuration_file_path: str | None = None,
         symbols: dict[str, Any] | None = None,
@@ -61,30 +43,26 @@ class WidgetAudio(libqtile.widget.base.InLoopPollText):
             else shared.state.CONFIGURATION_FILE_PATH
         )
 
-        #: The capture device, or ``None`` until one is chosen. No stream is opened here: this
-        #: runs whenever config.py is evaluated, and a stream opened then was opened on the old
-        #: default of device 31 -- a JACK input -- only to be closed a moment later when
-        #: automatic mode moved to ``default``. Two of those per config load, one per screen,
-        #: and closing a PortAudio JACK stream mid-callback under PipeWire is a use-after-free:
-        #: it took qtile, and with it the session, down on a config reload. The stream opens on
-        #: the first poll instead, once the widget is in a bar, on the device it will keep.
-        self.device_id = max(device_id, 0) if device_id is not None else None
-        self.device_properties = None
-        self.stream = None
-
         self.MAX_DECAY = 32
 
         self.NUM_BARS = num_bars
         self.visualization = shared.spectrum.SILENCE * self.NUM_BARS
+        self.last_frame_at = time.monotonic()
         #: The active vocabulary, passed down from config.py the same way the colours are.
         #: Defaults to ASCII so a widget built without one still draws a meter.
-        self.symbols = symbols or vocabulary.SYMBOLS
-        self.past_values = numpy.zeros(self.NUM_BARS, dtype=float)
-
-        self.mode = self._load_mode()
-        self.last_active_sink = None
-        self._last_reenum = 0.0
-        self.REENUM_INTERVAL = 5.0
+        self.symbols: dict[str, Any] = symbols or vocabulary.SYMBOLS
+        state = shared.state.read_state(self.configuration_file_path).get("state", {})
+        self.mode = state.get("audio_mode", "automatic")
+        #: The output the meter shows: the sink's index for the marker, and its name. Both
+        #: come with the first frame.
+        self.device_id: int | None = None
+        self.output: str | None = None
+        #: Set while manual mode has no output yet: the next frame's is the one to stay on.
+        self.choosing = False
+        chosen = state.get("audio_output")
+        self.capture = shared.audio_capture.AudioCapture(
+            self.NUM_BARS, chosen if self.mode == "manual" and isinstance(chosen, str) else None,
+        )
 
         self.add_callbacks({
             "Button2": self.toggle_mode,
@@ -93,157 +71,62 @@ class WidgetAudio(libqtile.widget.base.InLoopPollText):
         })
         self.decay = 0
 
-    def _load_mode(self) -> str:
-        state = shared.state.read_state(self.configuration_file_path).get("state", {})
-        return state.get("audio_mode", "automatic")
-
-    def _save_mode(self, mode: str) -> None:
-        shared.state.update_state(self.configuration_file_path, audio_mode=mode)
-
     def _set_mode(self, mode: str) -> None:
         if mode == self.mode:
             return
         self.mode = mode
-        self._save_mode(mode)
+        shared.state.update_state(self.configuration_file_path, audio_mode=mode)
+
+    def _stay_on(self, output: str) -> None:
+        """Record ``output`` as the one manual mode stays on, also after a restart."""
+        self.choosing = False
+        shared.state.update_state(self.configuration_file_path, audio_output=output)
 
     def toggle_mode(self) -> None:
         self.decay = self.MAX_DECAY
-        target = "manual" if self.mode == "automatic" else "automatic"
-        self._set_mode(target)
-        self.last_active_sink = None
-        if target == "automatic":
-            # User-initiated refresh — bypass throttle so a freshly connected
-            # bluetooth headset can be picked up immediately on middle-click.
-            self._reenumerate_devices(force=True)
-
-    def _auto_device_index(self) -> int | None:
-        # The ALSA 'default' device is the alsa-pulse bridge — PipeWire/Pulse
-        # routes whatever is currently playing through it, so capturing from
-        # it tracks the active sink without per-sink mapping. The pulse-hostapi
-        # entries for individual sinks (e.g. bluez_output monitors) often
-        # don't deliver a usable input stream.
-        if sounddevice is None:
-            return None
-        try:
-            devices = sounddevice.query_devices()
-        except AUDIO_ERRORS:
-            return None
-        for index, device in enumerate(devices):
-            if device.get("name") == "default" and device.get("max_input_channels", 0) > 0:
-                return index
-        return None
-
-    def _reenumerate_devices(self, force: bool = False) -> None:
-        # PortAudio caches its device list at init; bluetooth headsets and
-        # other hot-plugged sinks aren't visible until we terminate and
-        # re-initialise. Throttled so a sink description that never resolves
-        # doesn't cause a re-init storm.
-        if sounddevice is None:
+        if self.mode == "manual":
+            self._set_mode("automatic")
+            self.choosing = False
+            self.capture.select(None)
             return
-        if not force and time.monotonic() - self._last_reenum < self.REENUM_INTERVAL:
+        self._set_mode("manual")
+        if self.output is None:
+            # No frame has arrived yet, so there is nothing to stay on until one does.
+            self.choosing = True
             return
-        self._last_reenum = time.monotonic()
-        if self.stream is not None:
-            try:
-                self.stream.stop()
-                self.stream.close()
-            except AUDIO_ERRORS:
-                libqtile.log_utils.logger.exception("stopping the audio stream failed")
-            self.stream = None
-        try:
-            sounddevice._terminate()
-            sounddevice._initialize()
-        except AUDIO_ERRORS:
-            libqtile.log_utils.logger.exception("sounddevice re-init failed")
+        self._stay_on(self.output)
+        self.capture.select(self.output)
+
+    def _step(self, direction: int) -> None:
+        self.decay = self.MAX_DECAY
+        self._set_mode("manual")
+        # The worker takes the step, on a list of outputs it reads itself. Which output
+        # that is comes back with its first frame.
+        self.choosing = True
+        self.capture.select(self.output, direction=direction)
 
     def device_up(self) -> None:
-        self.decay = self.MAX_DECAY
-        self._set_mode("manual")
-        available_devices = len(sounddevice.query_devices())
-        self.update_device(((self.device_id or 0) + 1) % available_devices)
+        self._step(1)
 
     def device_down(self) -> None:
-        self.decay = self.MAX_DECAY
-        self._set_mode("manual")
-        if self.device_id:
-            available_devices = len(sounddevice.query_devices())
-            self.update_device((self.device_id - 1) % available_devices)
-
-    def _close_stream(self) -> None:
-        """Tear the input stream down, tolerating a device that has already gone away.
-
-        Unguarded, a disconnected device raises PortAudioError out of ``poll()`` (via the
-        auto-follow path) which permanently freezes the cell, and leaves ``self.stream``
-        non-None so the reopen guard never fires and the stream is genuinely leaked.
-        """
-        if self.stream is None:
-            return
-        try:
-            self.stream.stop()
-            self.stream.close()
-        except AUDIO_ERRORS:
-            libqtile.log_utils.logger.exception("closing the audio stream failed")
-        finally:
-            self.stream = None
-
-    def _open_stream(self) -> None:
-        """Open and start the capture stream on ``self.device_id``; ``None`` if it fails."""
-        try:
-            sounddevice.default.device = self.device_id
-            self.device_properties = sounddevice.query_devices(self.device_id)
-            self.stream = sounddevice.InputStream(
-                channels=2,
-                samplerate=self.device_properties['default_samplerate'],
-                callback=self.callback_spectrum,
-            )
-            self.stream.start()
-        except AUDIO_ERRORS:
-            self.device_properties = None
-            self.stream = None
-
-    def update_device(self, device_id: int) -> None:
-        self.device_id = device_id
-        self._close_stream()
-        self._open_stream()
-
-    def callback_spectrum(
-        self, in_data: numpy.ndarray, frame_count: int, time_info: Any, status: Any
-    ) -> None:
-        """Fold one capture block into the displayed meter.
-
-        Runs on the PortAudio callback thread, not qtile's event loop, so it only assigns to
-        two attributes and never touches the drawer.
-        """
-        try:
-            current = shared.spectrum.levels(in_data, self.NUM_BARS)
-        except ValueError:
-            # Capture too short to fill the bars; keep the previous frame on screen.
-            return
-        self.past_values = SMOOTHING * self.past_values + (1 - SMOOTHING) * current
-        self.visualization = shared.spectrum.render(self.past_values, self.symbols["meter.ramp"])
-
-    def _follow_default(self) -> None:
-        """In automatic mode, move to ``default`` before -- not after -- opening anything."""
-        target = self._auto_device_index()
-        if target is None:
-            self._reenumerate_devices()
-            target = self._auto_device_index()
-        if target is not None and target != self.device_id:
-            self.update_device(target)
+        self._step(-1)
 
     def poll(self) -> str:
-        if sounddevice is not None:
-            if self.mode == "automatic" or self.device_id is None:
-                self._follow_default()
-            if self.stream is None and self.device_id is not None:
-                self._open_stream()
+        frame = self.capture.read()
+        if frame is not None:
+            self.device_id, self.output, levels = frame
+            if self.choosing:
+                self._stay_on(self.output)
+                if self.capture.output != self.output:
+                    self.capture.select(self.output)
+            self.visualization = shared.spectrum.render(levels, self.symbols["meter.ramp"])
+            self.last_frame_at = time.monotonic()
+        elif time.monotonic() - self.last_frame_at >= 1.0:
+            self.visualization = shared.spectrum.SILENCE * self.NUM_BARS
 
         measurement = shared.stream.read_measurement(self.r, "audio")
         if measurement is None:
             return ""
-
-        if self.mode == "automatic":
-            self.last_active_sink = measurement.get("active_sink")
 
         output = f"<span letter_spacing='1024'>|{self.visualization}|</span>"
 
@@ -264,5 +147,5 @@ class WidgetAudio(libqtile.widget.base.InLoopPollText):
 
 
     def finalize(self) -> None:
-        self._close_stream()
+        self.capture.close()
         libqtile.widget.base.InLoopPollText.finalize(self)

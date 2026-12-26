@@ -44,8 +44,12 @@ prompt = ["IPINFO_TOKEN"]
 # The desktop itself. Without these there is nothing to log into.
 core = [
     "xorg-server", "xorg-xinit", "xinit-xsession",
+    # The monitor layout each machine's configuration/hardware/hosts/<hostname>.sh sets, and
+    # how helper/apply_icc.py learns a monitor's own name to find its colour profile by.
+    "xorg-xrandr",
     "qtile", "python-dbus-fast",
-    "kitty", "rofi", "dunst", "picom",
+    "kitty", "rofi", "dunst",
+    "pipewire", "pipewire-audio", "pipewire-pulse", "wireplumber", "libpulse",
     # Where GTK keeps the preferences that are not files -- the file chooser showing
     # hidden entries, and the light/dark scheme GTK 4 follows. helper/patch_gtk.py
     # writes them through gsettings, which needs this backend to make them persist.
@@ -53,7 +57,7 @@ core = [
     # The screen lock, and the daemon that fires it on idle, on suspend, and when systemd
     # asks for a session lock. xsecurelock fails closed: if it cannot grab the screen it
     # refuses to exit, rather than leaving an unlocked desktop behind.
-    "xsecurelock", "xss-lock",
+    "xsecurelock", "xss-lock", "xorg-xset",
     # Without this, xss-lock locks the screen during a film. Browsers and video players ask
     # for a D-Bus screensaver inhibit; logind, which xss-lock obeys, never hears about it.
     # inhibit-bridge is what carries the one to the other. qtile starts it -- it docks in the
@@ -79,37 +83,44 @@ core = [
 # these are in place. Anything under packages/ is installed that way and belongs in no group.
 boot = ["lightdm", "plymouth"]
 
-# The metrics service the bar reads from: the store, the client the bar reads it through, and
-# what the service itself imports -- it is its own repository, which ./bootstrap.sh clones and
-# enables, so its dependencies are installed from here. The list is the one in its
-# docs/install.md; pacman-contrib is for its pacman hook.
-backend = [
-    "valkey", "python-redis", "pacman-contrib",
-    "python-schedule", "python-requests", "python-rich", "python-gobject", "python-obsws",
-]
-
-# Imported by the helper scripts. helper/list_dependencies.py checks this list against what
-# the code actually imports, and the pre-commit gate fails if they disagree.
+# Imported by the helper scripts and the bar. helper/list_dependencies.py checks this list
+# against what the code actually imports, and the pre-commit gate fails if they disagree.
 # python-colour-science is under packages/, not here: see there.
+#
+# The metrics service the bar reads from -- valkey, yths.backend-service and its pacman hook
+# -- is not here either: ./bootstrap.sh runs that repository's own ./install.sh, which
+# installs from its own setup.toml. Only the bar's Redis client is this repository's.
 python = [
+    "python-redis",
     "python-numpy", "python-screeninfo", "python-loguru", "python-toml",
-    "python-pillow", "python-cairo", "python-websockets",
-    "python-sounddevice",
+    "python-pillow", "python-cairo", "python-cairocffi", "python-websockets",
+    "python-xcffib",
 ]
 
 # Everything still works without these; each one buys a specific thing.
 optional = [
     "displaycal",   # display colour calibration; without it, screens run uncalibrated
+    "tlp",          # laptop power management; the battery cell's hover shows its profile
     "mpv",          # video playback, bound to `,m` in qutebrowser
     "qutebrowser",  # the browser the palette is mapped for
     "tmux",
+    "btop",         # the system monitor, themed from the palette
     "starship",
-    "vim",
+    "rate-mirrors-bin",  # ranks the mirrors for the `yay-update-all` alias in ~/.bashrc
+    "vim",         # the editor in the scratchpad on mod+F1
+    "pulsemixer",  # the mixer in the scratchpad on mod+F2
+    "nordvpn-bin",
+    "visual-studio-code-bin",
 ]
 
-# Needed only to change this repository, not to run it. ./bootstrap.sh --dev installs them.
+# Needed only to change this repository, not to run it. ./bootstrap.sh --dev installs them;
+# CONTRIBUTING.md has the command for a machine that already runs the desktop.
 development = [
+    # The pre-commit gate: ruff lints, ty checks the types, pytest runs the tests.
+    # yths.backend-service's own development packages come from its ./install.sh, which
+    # ./bootstrap.sh --dev runs with --dev.
     "ruff",
+    "ty",
     "python-pytest",
     # tests/test_lock_pam.py exercises the lock screen's PAM stack by compiling a small client
     # against libpam and running it in a sandbox with a fake /etc/pam.d -- which is how the
@@ -118,4 +129,8 @@ development = [
     # configuration/lock/pam/. Absent, that one test skips rather than fails.
     "base-devel",
     "bubblewrap",
+    # helper/capture_tour.py takes the README's screenshots from the real programs, on a
+    # virtual display inside that same sandbox. helper/refresh_vsc_templates.py runs a
+    # VSCode of its own on one.
+    "xorg-server-xvfb",
 ]

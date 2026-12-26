@@ -2,9 +2,13 @@
 # Install this desktop on a fresh Arch system, in one command.
 #
 #     ./bootstrap.sh                  from a clone
-#     ./bootstrap.sh --dev            also install ruff and pytest, for changing the repository
+#     ./bootstrap.sh --dev            also install the development packages (ruff, pytest and
+#                                     the test tools), for changing the repository
 #     ./bootstrap.sh --dry-run        print what would happen and stop
 #     ./bootstrap.sh --skip-system    leave the boot splash and login screen alone
+#     ./bootstrap.sh --blacklist-nouveau
+#                                     keep nouveau off a laptop's secondary NVIDIA GPU,
+#                                     where it hangs the boot (configuration/hardware/)
 #
 # From a console on a machine that has nothing yet, it is the whole install: packages, the
 # ones under packages/ that the AUR cannot build, the services, the configuration, the login
@@ -27,12 +31,14 @@ DEFAULT_CLONE_PATH="$HOME/repositories/yths.dot-files"
 dry_run=false
 development=false
 system=true
+blacklist_nouveau=false
 for argument in "$@"; do
     case "$argument" in
         --dry-run) dry_run=true ;;
         --dev) development=true ;;
         --skip-system) system=false ;;
-        -h|--help) sed -n '2,19p' "$0" | sed 's/^# \?//'; exit 0 ;;
+        --blacklist-nouveau) blacklist_nouveau=true ;;
+        -h|--help) sed -n '2,23p' "$0" | sed 's/^# \?//'; exit 0 ;;
         *) printf 'unknown option: %s\n' "$argument" >&2; exit 2 ;;
     esac
 done
@@ -81,7 +87,7 @@ fi
 # --- packages, read from setup.toml so this script holds no list of its own --------------
 # The fallback font goes in with them: it has to be on the machine before the theme's own
 # font is attempted below, so that attempt failing leaves a desktop that still renders.
-groups="core boot backend python optional"
+groups="core boot python optional"
 $development && groups="$groups development"
 packages="$(python - "$REPOSITORY_PATH/setup.toml" $groups <<'PYEOF'
 import sys, tomllib
@@ -93,8 +99,32 @@ print(" ".join(dict.fromkeys(names)))
 PYEOF
 )"
 say "Installing $(printf '%s' "$packages" | wc -w) packages"
+if ! $development; then
+    printf '    %s\n' "Leaving out the development packages (ruff, pytest, test tools)." \
+        "Re-run with --dev to include them, or see CONTRIBUTING.md once installed."
+fi
 # shellcheck disable=SC2086 -- the list is deliberately word-split into arguments.
 run yay -S --needed --noconfirm $packages
+
+console_keymap_to_convert="$(python - <<'PYEOF'
+import json, subprocess
+
+def locale_property(name):
+    result = subprocess.run(
+        ["busctl", "--json=short", "get-property", "org.freedesktop.locale1",
+         "/org/freedesktop/locale1", "org.freedesktop.locale1", name],
+        capture_output=True, text=True, check=True,
+    )
+    return json.loads(result.stdout)["data"]
+
+if not locale_property("X11Layout"):
+    print(locale_property("VConsoleKeymap"))
+PYEOF
+)"
+if [[ -n "$console_keymap_to_convert" ]]; then
+    say "Configuring X11 from the OS console keymap: $console_keymap_to_convert"
+    run sudo localectl set-keymap "$console_keymap_to_convert"
+fi
 
 # --- the packages this repository builds itself ---------------------------------------------
 # packages/<pkgname>/PKGBUILD, one directory per package whose AUR build is broken: nody-greeter
@@ -140,13 +170,31 @@ if [ -n "$theme_font" ]; then
         || printf 'Could not install %s; the desktop falls back to the font in setup.toml.\n' "$theme_font" >&2
 fi
 
-# --- the services the bar reads from -------------------------------------------------------
-# valkey is the store; the backend service, its own repository, is what writes into it. Both
-# are enabled now so the bar has numbers at the first login. The backend is a user unit, so no
-# root; a failure here costs the bar its metrics and nothing else, hence not fatal.
-say "Enabling valkey"
-run sudo systemctl enable --now valkey.service
+# --- nouveau, only when asked: whether it breaks the boot depends on the GPU ---------------
+# On a laptop whose NVIDIA chip only renders (an MX150 in a ThinkPad T480), nouveau's probe in
+# the initramfs hangs for a minute and then oopses, and typing the LUKS password inside that
+# minute stalls the boot behind it -- after a full battery drain, for good. The modconf hook
+# copies /etc/modprobe.d into the initramfs, so the rebuild is what keeps it out of early boot.
+if $blacklist_nouveau; then
+    say "Blacklisting nouveau and rebuilding the initramfs"
+    run sudo install -m 0644 "$REPOSITORY_PATH/configuration/hardware/modprobe/blacklist-nouveau.conf" \
+        /etc/modprobe.d/blacklist-nouveau.conf
+    run sudo mkinitcpio -P
+fi
 
+say "Enabling PipeWire audio"
+run systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service \
+    || printf 'Could not enable PipeWire audio; retry from a logged-in user session.\n' >&2
+run pactl info \
+    || printf 'Could not contact the audio server; check PipeWire after logging in.\n' >&2
+
+# --- the services the bar reads from -------------------------------------------------------
+# valkey is the store and yths.backend-service, its own repository, is what writes into it.
+# Its ./install.sh installs both, the service's packages, its credentials and its pacman hook,
+# from that repository's setup.toml, so none of it is repeated here. It runs now so the bar
+# has numbers at the first login; a failure costs the bar its metrics and nothing else, hence
+# not fatal. It asks for the credentials the backend needs first, and install.py below only
+# for what is still missing.
 backend_path="$(dirname "$REPOSITORY_PATH")/yths.backend-service"
 if [ -d "$backend_path/.git" ]; then
     say "Updating the backend service in $backend_path"
@@ -155,14 +203,17 @@ else
     say "Cloning the backend service into $backend_path"
     run git clone "$BACKEND_URL" "$backend_path" || true
 fi
-if [ -f "$backend_path/backend.service" ]; then
-    run mkdir -p "$HOME/.local/share/systemd/user"
-    run cp "$backend_path/backend.service" "$HOME/.local/share/systemd/user/"
-    run systemctl --user daemon-reload || true
-    run systemctl --user enable --now backend.service \
-        || printf 'Could not enable the backend service; the bar runs without its metrics.\n' >&2
+backend_flags=()
+$dry_run && backend_flags+=(--dry-run)
+$development && backend_flags+=(--dev)
+if [ -x "$backend_path/install.sh" ]; then
+    say "Installing the backend service with its own installer"
+    "$backend_path/install.sh" "${backend_flags[@]}" \
+        || printf 'The backend service did not install; the bar runs without its metrics.\n' >&2
+elif $dry_run; then
+    printf '    would run: %s/install.sh %s\n' "$backend_path" "${backend_flags[*]}"
 else
-    printf 'No backend.service in %s; the bar runs without its metrics.\n' "$backend_path" >&2
+    printf 'No install.sh in %s; update that clone. The bar runs without its metrics.\n' "$backend_path" >&2
 fi
 
 # --- the dot files, and with --system the two that write outside $HOME ---------------------
@@ -174,6 +225,27 @@ fi
 if $system; then
     say "Installing the configuration, the login screen and the boot splash"
     run python "$REPOSITORY_PATH/install.py" --system
+    if ! $dry_run; then
+        expected_plymouth_theme="$(python - "$REPOSITORY_PATH" "$HOME/.config/config.json" <<'PYEOF'
+import json, sys
+sys.path.insert(0, sys.argv[1] + "/helper")
+from patch_plymouth import plymouth_theme_name
+with open(sys.argv[2], encoding="utf-8") as handle:
+    print(plymouth_theme_name(json.load(handle)))
+PYEOF
+)"
+        active_plymouth_theme="$(plymouth-set-default-theme)"
+        if [[ "$active_plymouth_theme" != "$expected_plymouth_theme" ]]; then
+            say "Correcting the default Plymouth theme to $expected_plymouth_theme"
+            run python "$REPOSITORY_PATH/helper/patch_plymouth.py" --install --rebuild
+            active_plymouth_theme="$(plymouth-set-default-theme)"
+        fi
+        if [[ "$active_plymouth_theme" != "$expected_plymouth_theme" ]]; then
+            printf 'Plymouth still selects %s, expected %s.\n' \
+                "$active_plymouth_theme" "$expected_plymouth_theme" >&2
+            exit 1
+        fi
+    fi
 else
     say "Installing the configuration (--skip-system: no login screen or boot splash)"
     run python "$REPOSITORY_PATH/install.py"
@@ -186,5 +258,16 @@ cat <<'EOF'
     Left for later, from the desktop -- none of it is needed to log in:
       - the boot splash: add `plymouth` to HOOKS in /etc/mkinitcpio.conf and `splash` to the
         kernel command line, then `python install.py --migrate --system`
+      - lock-screen failure messages and clean redrawing:
+        `python helper/patch_lock.py --install-pam` (optional package; asks for sudo)
       - display calibration, credentials, a different theme: docs/install.md
 EOF
+if ! $development; then
+    cat <<'EOF'
+
+    To change this repository, install the development packages (ruff, pytest, the test
+    tools). From the clone, without re-running the bootstrap:
+      yay -S --needed $(python -c 'import tomllib; print(" ".join(tomllib.load(open("setup.toml", "rb"))["packages"]["development"]))')
+    See CONTRIBUTING.md.
+EOF
+fi

@@ -17,10 +17,8 @@ import json
 import re
 from pathlib import Path
 
-try:
-    from helper import symbols
-except ImportError:
-    import symbols
+import symbols
+from markdown_table import cell
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -32,10 +30,6 @@ SEARCH_ROOTS = ("configuration", "helper", "install.py")
 #: and the bundle overrides them all, so counting either as a consumer would make the
 #: "read by nothing" check unable to fire.
 NOT_CONSUMERS = ("helper/symbols.py", "helper/list_symbols.py")
-
-
-def _escape(text: str) -> str:
-    return str(text).replace("|", "\\|").replace("\n", " ").strip()
 
 
 def _printable(value: str | tuple[str, ...]) -> str:
@@ -79,18 +73,29 @@ NAMESPACE_CONSUMERS = {
 }
 
 
+#: Where the greeter's un-namespaced keys are read: its own scripts, never a bar widget.
+GREETER_SOURCES = "configuration/web-greeter/"
+
+
+def _quoted(needle: str, body: str) -> bool:
+    return re.search(rf"""['"]{re.escape(needle)}['"]""", body) is not None
+
+
 def consumers(sources: dict[str, str] | None = None) -> dict[str, list[str]]:
     """Which files read each key, by grepping for the quoted key."""
     sources = sources if sources is not None else _sources()
     found: dict[str, list[str]] = {}
     for key in list(symbols.SYMBOLS) + list(symbols.STRINGS):
         # The greeter spells its keys without the namespace, because its theme.json always
-        # has; patch_web_greeter strips the prefix on the way out.
-        needles = {key, key.removeprefix("greeter.")} if key.startswith("greeter.") else {key}
+        # has; patch_web_greeter strips the prefix on the way out. The bare spelling counts
+        # only in the greeter's own sources: elsewhere ``"brightness"`` or ``"session"`` is
+        # a stream field or a mode name, and matching it there credited unrelated files.
+        bare = key.removeprefix("greeter.") if key.startswith("greeter.") else None
         paths = {
             path
             for path, body in sources.items()
-            if any(re.search(rf"""['"]{re.escape(n)}['"]""", body) for n in needles)
+            if _quoted(key, body)
+            or (bare is not None and path.startswith(GREETER_SOURCES) and _quoted(bare, body))
         }
         paths.update(
             path
@@ -125,7 +130,7 @@ def _table(vocabulary: dict, overrides: dict, found: dict[str, list[str]]) -> li
             if override is not None else "_the default_"
         read_by = ", ".join(f"`{path}`" for path in found[key]) or "—"
         lines.append(
-            f"| `{_escape(key)}` | {_printable(default)} | {shipped} | {read_by} |"
+            f"| `{cell(key)}` | {_printable(default)} | {shipped} | {read_by} |"
         )
     return lines
 
@@ -145,8 +150,8 @@ def generate_markdown() -> str:
         "",
         f"### Strings ({len(symbols.STRINGS)})",
         "",
-        "The boot splash's messages are the ones worth knowing about: they were the only part "
-        "of the splash a theme could not reach until the vocabulary existed.",
+        "The boot splash's messages are the ones worth knowing about: this is where a theme "
+        "changes what the splash says.",
         "",
         *_table(symbols.STRINGS, overrides["strings"], found),
     ]

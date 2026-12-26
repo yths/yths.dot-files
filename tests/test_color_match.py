@@ -7,6 +7,7 @@ the search because it needed the label and the distance the first computed and d
 come from one comparison rather than two that agree by luck.
 """
 
+import checked
 import color_match
 import pytest
 
@@ -69,24 +70,24 @@ def test_every_css_name_qt_understands_is_known() -> None:
 
 
 def test_a_colour_matches_the_nearest_token(palette_map: dict) -> None:
-    assert color_match.nearest("#fe0101", palette_map["dark"]).label == "red"
-    assert color_match.nearest("#010199", palette_map["dark"]).label == "blue"
+    assert checked.nearest("#fe0101", palette_map["dark"]).label == "red"
+    assert checked.nearest("#010199", palette_map["dark"]).label == "blue"
 
 
 def test_a_named_colour_matches_too(palette_map: dict) -> None:
     """The reason qutebrowser can be themed at all: 62 of its defaults are names."""
-    assert color_match.nearest("red", palette_map["dark"]).label == "red"
-    assert color_match.nearest("black", palette_map["dark"]).label == "background"
+    assert checked.nearest("red", palette_map["dark"]).label == "red"
+    assert checked.nearest("black", palette_map["dark"]).label == "background"
 
 
 def test_the_distance_is_zero_for_an_exact_hit(palette_map: dict) -> None:
-    assert color_match.nearest("#ff0000", palette_map["dark"]).delta == pytest.approx(0, abs=1e-6)
+    assert checked.nearest("#ff0000", palette_map["dark"]).delta == pytest.approx(0, abs=1e-6)
 
 
 def test_a_far_colour_reports_a_large_distance(palette_map: dict) -> None:
     """The number the report is built on: a big ΔE is a visibly different colour."""
-    near = color_match.nearest("#fe0101", palette_map["dark"]).delta
-    far = color_match.nearest("#808080", palette_map["dark"]).delta
+    near = checked.nearest("#fe0101", palette_map["dark"]).delta
+    far = checked.nearest("#808080", palette_map["dark"]).delta
     assert far > near
 
 
@@ -110,7 +111,7 @@ def test_replacing_leaves_a_non_colour_alone(palette_map: dict) -> None:
 # The indirection behind patch_vsc's `reference` method: choose in one palette, write from
 # another, keyed by label.
 def test_a_lookup_writes_the_other_palettes_colour(palette_map: dict) -> None:
-    found = color_match.nearest("#fe0101", palette_map["light"], palette_map["dark"])
+    found = checked.nearest("#fe0101", palette_map["light"], palette_map["dark"])
     assert found.label == "red"
     assert found.hex == "#ff0000", "matched in light, written from dark"
 
@@ -121,13 +122,13 @@ def test_a_lookup_writes_the_other_palettes_colour(palette_map: dict) -> None:
 def test_a_highlight_background_never_matches_the_editor_background(palette_map: dict) -> None:
     """Painting a selection in the colour it is selecting against makes it invisible."""
     candidates = color_match.filter_candidates("editor.selectionBackground", palette_map["dark"])
-    assert color_match.nearest("#010101", candidates).label != "background"
+    assert checked.nearest("#010101", candidates).label != "background"
 
 
 def test_an_ordinary_background_still_matches_the_background(palette_map: dict) -> None:
     """The exclusion is scoped to highlight-ish keys; widening it would flatten the theme."""
     candidates = color_match.filter_candidates("editor.background", palette_map["dark"])
-    assert color_match.nearest("#010101", candidates).label == "background"
+    assert checked.nearest("#010101", candidates).label == "background"
 
 
 @pytest.mark.parametrize(
@@ -185,7 +186,7 @@ def test_contrast_is_the_wcag_ratio() -> None:
 def test_text_on_its_own_colour_is_re_picked_to_the_most_readable_grey() -> None:
     picked = color_match.legible("#616161", "#717171", LIGHT)
     assert picked == "#000000"
-    assert color_match.contrast(picked, "#717171") > 4
+    assert checked.contrast(picked, "#717171") > 4
 
 
 # The nearest readable token to a mid-grey label on the light surface is a dark teal; a grey
@@ -197,3 +198,173 @@ def test_a_chromatic_token_is_never_picked_for_text() -> None:
 def test_when_nothing_reaches_the_threshold_the_most_contrasting_wins() -> None:
     greys = color_match.build_palette_map({"m": {"neutral": "#777777", "foreground": "#888888"}})["m"]
     assert color_match.legible("#808080", "#7a7a7a", greys) == "#888888"
+
+
+# ----------------------------------------------------------------- the surface greys
+#
+# `surface` and `surface_variant` sit a step off the background so that a wash can be seen
+# without being a colour. Matched freely they were the nearest token for half a stock theme:
+# a git-ignored file's grey label became a surface grey, a step off the side bar it is drawn
+# on, and a selected row lost its colour to one.
+
+GREYS = color_match.build_palette_map({"light": {
+    "background": "#e3e3e3", "surface": "#c6c6c6", "surface_variant": "#aaaaaa",
+    "neutral": "#717171", "foreground_muted": "#404040", "foreground": "#0f0f0f",
+    "highlight": "#007c9a",
+}})["light"]
+
+
+def _labels(key: str) -> set[str]:
+    return {candidate["label"] for candidate in color_match.filter_candidates(key, GREYS)}
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["gitDecoration.ignoredResourceForeground", "sideBar.foreground", "foreground",
+     "c.colors.tabs.even.fg", "editorLineNumber.foreground"],
+)
+def test_text_is_never_matched_to_a_surface_grey(key: str) -> None:
+    assert not _labels(key) & color_match.SURFACE_LABELS
+    found = checked.nearest("#aaaaaa", color_match.filter_candidates(key, GREYS))
+    assert found.label not in color_match.SURFACE_LABELS, "#aaaaaa is surface_variant itself"
+
+
+# A side bar a step off the editor is a different design from the flat one this palette draws.
+@pytest.mark.parametrize("key", ["sideBar.background", "statusBar.background", "editor.background"])
+def test_a_structural_background_is_never_matched_to_a_surface_grey(key: str) -> None:
+    assert not _labels(key) & color_match.SURFACE_LABELS
+    assert checked.nearest("#d0d0d0", color_match.filter_candidates(key, GREYS)).label == "background"
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["list.hoverBackground", "list.inactiveSelectionBackground", "list.focusBackground",
+     "editor.lineHighlightBackground", "editor.inactiveSelectionBackground"],
+)
+def test_a_wash_may_be_a_surface_grey_and_not_the_background(key: str) -> None:
+    labels = _labels(key)
+    assert labels >= color_match.SURFACE_LABELS
+    assert "background" not in labels
+    assert checked.nearest("#e8e8e8", color_match.filter_candidates(key, GREYS)).label == "surface"
+
+
+# What is selected, where the selecting is happening, is the focal accent -- the same block
+# the focused window and the chosen launcher entry get -- and stays a colour.
+@pytest.mark.parametrize(
+    "key",
+    ["list.activeSelectionBackground", "editor.selectionBackground", "selection.background",
+     "menu.selectionBackground"],
+)
+def test_a_live_selection_is_neither_the_background_nor_a_surface_grey(key: str) -> None:
+    assert color_match.is_selection(key)
+    assert not _labels(key) & (color_match.SURFACE_LABELS | {"background"})
+
+
+def test_a_selection_that_lost_focus_is_a_wash_again() -> None:
+    assert not color_match.is_selection("list.inactiveSelectionBackground")
+    assert not color_match.is_selection("list.hoverBackground")
+    assert not color_match.is_selection(None)
+
+
+def test_muted_text_is_a_grey_text_may_be_re_picked_from() -> None:
+    assert "foreground_muted" in color_match.TEXT_LABELS
+    assert color_match.legible("#616161", "#e3e3e3", GREYS) == "#404040"
+
+
+# ------------------------------------------------------------ a colour that must read
+#
+# One Dark's pale yellow, on a light page whose yellows are olives. The nearest token is a
+# grey or the page itself; the nearest *yellow* is dark, and dark is what the page needs.
+
+ON_A_LIGHT_PAGE = color_match.build_palette_map({"light": {
+    "background": "#fffaf9", "neutral": "#83807f", "foreground_muted": "#6b6969",
+    "foreground": "#383737", "yellow": "#505100", "green": "#015223", "blue": "#00455d",
+}})["light"]
+
+
+def test_the_nearest_colour_to_a_pale_one_is_not_its_hue() -> None:
+    """What the hue-keeping search is for: the plain one answers with the page."""
+    assert checked.nearest("#e5c07b", ON_A_LIGHT_PAGE).label == "background"
+    found = color_match.nearest_in_hue("#e5c07b", ON_A_LIGHT_PAGE)
+    assert found is not None
+    assert found.label == "yellow"
+
+
+def test_a_grey_is_nearest_in_hue_to_the_grey_most_like_it() -> None:
+    """The greys are one hue, so lightness decides among them."""
+    found = color_match.nearest_in_hue("#7f848e", ON_A_LIGHT_PAGE)
+    assert found is not None
+    assert found.label == "neutral"
+    assert color_match.nearest_in_hue("not a colour", ON_A_LIGHT_PAGE) is None
+
+
+def test_a_colour_that_must_read_keeps_its_hue_and_gives_up_its_lightness() -> None:
+    assert color_match.legible_colour("#e5c07b", "#fffaf9", ON_A_LIGHT_PAGE) == "#505100"
+    assert color_match.legible_colour("#98c379", "#fffaf9", ON_A_LIGHT_PAGE) == "#015223"
+
+
+def test_a_grey_that_must_read_is_the_nearest_grey_that_does() -> None:
+    """`neutral` is the grey most like a comment's and is 3.8:1 on this page."""
+    assert color_match.legible_colour("#7f848e", "#fffaf9", ON_A_LIGHT_PAGE) == "#6b6969"
+
+
+def test_when_no_colour_reads_the_most_contrasting_one_is_taken() -> None:
+    pale = [c for c in ON_A_LIGHT_PAGE if c["label"] in ("background", "neutral")]
+    assert color_match.legible_colour("#e5c07b", "#fffaf9", pale) == "#83807f"
+    assert color_match.legible_colour("not a colour", "#fffaf9", pale) is None
+
+
+# ---------------------------------------------------------------------------- washes
+#
+# A highlight under text that keeps its own colours cannot be the full colour: selected code
+# stays in its syntax colours, and a block of the accent under them swallows half of them.
+
+
+def test_a_translucent_colour_is_seen_mixed_with_what_is_under_it() -> None:
+    assert color_match.over("#000000", "#ffffff") == "#000000", "an opaque colour hides it"
+    assert color_match.over("#00000080", "#ffffff") == "#7f7f7f"
+    assert color_match.over("#00000000", "#ffffff") == "#ffffff"
+    assert color_match.over("not a colour", "#ffffff") is None
+    assert color_match.over("#000000", "") is None
+
+
+def _step(washed: str | None, surface: str) -> float:
+    assert washed is not None
+    seen = color_match.over(washed, surface)
+    assert seen is not None
+    return checked.contrast(seen, surface)
+
+
+def test_a_wash_stands_the_step_it_is_asked_for_off_its_surface() -> None:
+    washed = color_match.wash("#0000ff", "#ffffff", 1.5)
+    assert washed is not None
+    assert washed.startswith("#0000ff") and len(washed) == 9, "the colour, thinned"
+    assert 1.45 < _step(washed, "#ffffff") <= 1.5
+
+
+def test_a_wash_stops_where_text_on_it_would_stop_reading() -> None:
+    """Grey text at 5.3:1 on white has little to give before it is under body text's 4.5."""
+    free = _step(color_match.wash("#0000ff", "#ffffff", 1.5), "#ffffff")
+    washed = color_match.wash("#0000ff", "#ffffff", 1.5, [("#6a6a6a", 4.5)])
+    assert washed is not None
+    seen = color_match.over(washed, "#ffffff")
+    assert seen is not None
+    assert checked.contrast("#6a6a6a", seen) >= 4.5
+    assert 1.0 < _step(washed, "#ffffff") < free
+
+
+def test_text_that_never_read_on_the_surface_does_not_hold_the_wash_back() -> None:
+    """No wash took its contrast, and holding out for it would leave no wash at all."""
+    free = color_match.wash("#0000ff", "#ffffff", 1.5)
+    assert color_match.wash("#0000ff", "#ffffff", 1.5, [("#eeeeee", 3.0)]) == free
+
+
+def test_a_wash_is_never_fainter_than_the_least_it_may_be() -> None:
+    """Text a hair over its floor would otherwise thin the wash to nothing."""
+    washed = color_match.wash("#0000ff", "#ffffff", 1.5, [("#949494", 3.0)], least=1.3)
+    assert 1.3 <= _step(washed, "#ffffff") < 1.35
+
+
+def test_a_colour_too_near_its_surface_to_stand_off_it_comes_back_whole() -> None:
+    assert color_match.wash("#eeeeee", "#ffffff", 1.5, least=1.3) == "#eeeeee"
+    assert color_match.wash("not a colour", "#ffffff", 1.5) is None

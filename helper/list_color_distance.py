@@ -3,7 +3,7 @@
 Most patchers are told which palette token to use. Two are not: VSCode and qutebrowser both
 take a stock theme and replace every colour in it with the nearest one the palette has. That
 is only a good idea while "nearest" is actually near -- a token 25 ΔE away in CAM16-UCS is a
-visibly different colour, and until now nothing said so. A palette that has drifted, lost a
+visibly different colour, and nothing else says so. A palette that has drifted, lost a
 token, or was never meant for a dense editor theme looks exactly like one that fits.
 
 So this reports the distribution rather than a verdict. A large distance means the palette
@@ -12,26 +12,21 @@ it would be this repository having an opinion about a theme it did not write. Th
 evidence to read when something looks wrong.
 
 The palette is read from the bundle under ``assets/`` rather than from
-``~/.config/config.json``, the way ``helper/render_preview.py`` already does, so the generated
+``~/.config/config.json``, the way ``helper/list_tour.py`` does, so the generated
 block is the same on every machine and changes only when the bundle does.
 """
 
 import argparse
 import json
-import pickle
 import statistics
 import sys
 from pathlib import Path
 from typing import Any, NamedTuple
 
-try:
-    from helper import color_match, patch_qutebrowser, patch_vsc
-    from helper.utils import read_setup
-except ImportError:
-    import color_match
-    import patch_qutebrowser
-    import patch_vsc
-    from utils import read_setup
+import color_match
+import patch_qutebrowser
+import patch_vsc
+from utils import read_setup
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -51,10 +46,9 @@ class Replacement(NamedTuple):
 
 def _bundle_palette() -> dict[str, dict[str, str]] | None:
     setup = read_setup()
-    path = REPO_ROOT / "assets" / setup["desktop"]["theme"] / "palette.pkl"
+    path = REPO_ROOT / "assets" / setup["desktop"]["theme"] / "palette.json"
     try:
-        with path.open("rb") as handle:
-            return pickle.load(handle)
+        return json.loads(path.read_text(encoding="utf-8"))
     except OSError:
         return None
 
@@ -67,8 +61,12 @@ def vscode_replacements(palette: dict, mode: str) -> list[Replacement]:
     except OSError:
         return []
     candidates = color_match.build_palette_map(palette)[mode]
+    # What is selected is declared as the palette's focus pair, not matched: it moved by design.
+    declared = patch_vsc.selection_tokens(theme.get("colors", {}), candidates)
     found = []
     for key, value in sorted(theme.get("colors", {}).items()):
+        if key in declared:
+            continue
         match = color_match.nearest(value, color_match.filter_candidates(key, candidates))
         if match is not None:
             found.append(Replacement(key, value, match.label, match.delta))
@@ -82,12 +80,14 @@ def qutebrowser_replacements(palette: dict, mode: str) -> list[Replacement]:
     except OSError:
         return []
     candidates = color_match.build_palette_map(palette)[mode]
+    # The tabs are declared from the task list's scheme, not matched, so they moved by design.
+    declared = patch_qutebrowser.tab_settings(candidates)
     found = []
     for key, value in sorted(defaults.items()):
+        if key in declared:
+            continue
         for index, entry in enumerate(value if isinstance(value, list) else [value]):
-            match = color_match.nearest(
-                entry, color_match.filter_candidates(key, candidates)
-            )
+            match = color_match.nearest(entry, color_match.filter_candidates(key, candidates))
             if match is None:
                 continue
             name = f"{key}[{index}]" if isinstance(value, list) else key

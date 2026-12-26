@@ -3,9 +3,8 @@
 Writes ``~/.config/rofi/theme_config.rasi``, which the checked-in rofi theme ``@import``s,
 and ``~/.config/rofi/config.rasi``. Geometry is not written here: the qtile key bindings
 pass each launch the focused screen's exact width and offset
-(``configuration/qtile/shared/launcher.py``). This used to write an average across
-monitors as well, which was right for none of them when they differed, and kept rofi
-unthemed on a machine with no monitors recorded.
+(``configuration/qtile/shared/launcher.py``). One width written here would be right for
+none of the monitors when they differ.
 """
 
 import json
@@ -13,13 +12,13 @@ import os
 import re
 from typing import Any
 
-# Resolves whether this runs as ``helper.patch_rofi`` or as a script; see helper/README.md.
-try:
-    from helper import symbols
-    from helper.utils import logger, template_path
-except ImportError:
-    import symbols
-    from utils import logger, template_path
+import symbols
+from utils import logger, template_path
+
+#: rofi's font size is in points against the configured size, which is in pixels: the same
+#: ratio kitty uses for the same reason. This is the size a launch from anywhere else gets;
+#: the qtile key bindings pass each launch the focused screen's own, in pixels.
+FONT_SIZE_RATIO = 0.714
 
 
 def patch_rofi_configuration(configuration: dict[str, Any]) -> None:
@@ -54,7 +53,7 @@ def patch_rofi(configuration: dict[str, Any]) -> None:
     patch_rofi_configuration(configuration)
 
     patched_configuration = {
-        "FONT": f'"{configuration["font"]["family"]} {round(configuration["font"]["size"] * 1.214)}"',
+        "FONT": f'"{configuration["font"]["family"]} {configuration["font"]["size"] * FONT_SIZE_RATIO:g}"',
         "COLOR0": f"{configuration['palette'][theme]['background']}",
         "COLOR1": f"{configuration['palette'][theme]['neutral']}",
         "COLOR2": f"{configuration['palette'][theme]['failure']}",

@@ -28,30 +28,45 @@ get there.
 To change the theme, the fallback font or the package list, edit
 [../setup.toml](../setup.toml) between the `cd` and the `./bootstrap.sh`; it is the one file
 the whole install reads. `./bootstrap.sh --dry-run` prints what would happen and stops;
-`--skip-system` leaves the login screen and boot splash alone; `--dev` adds the linter and
-test runner. It is safe to re-run.
+`--skip-system` leaves the login screen and boot splash alone; `--blacklist-nouveau` keeps
+the `nouveau` driver off a laptop's secondary NVIDIA GPU (see
+[NVIDIA Laptop GPU](#nvidia-laptop-gpu)); `--dev` adds the development
+packages (ruff, pytest and the test tools; see
+[CONTRIBUTING.md](../CONTRIBUTING.md#setup) to add them later). NordVPN and Visual Studio
+Code are installed by default. It is safe to re-run.
 
 ### What it does
 
 In order, so a failure is easy to place:
 
 1. Installs `yay`, then every package in `[packages]` of `setup.toml` plus the fallback font.
-2. Checks that `python` can import what step 1 installed, and stops if not, naming the
-   import and its package. A virtualenv or `pyenv` shim on `PATH` is the usual reason;
-   `deactivate`, or make sure `python` is `/usr/bin/python`, and re-run.
-3. Installs the theme's own font, if `helper/fonts.py` knows the package for it -- see
-   [Fonts](#fonts). Failing here is reported and not fatal.
-4. Builds the packages under [../packages/](../packages/README.md), whose AUR builds are
+   If X11 has no configured keyboard layout, derives it from the OS console keymap with
+   `localectl`. An explicitly configured X11 layout is left unchanged.
+2. Builds the packages under [../packages/](../packages/README.md), whose AUR builds are
    broken: `nody-greeter` (the login screen's greeter; minutes of npm) and
    `python-colour-science` (with its hidden `openimageio` dependency). Each is skipped when
    already installed.
-5. Enables `valkey`, clones [yths.backend-service](https://github.com/yths/yths.backend-service)
-   beside this repository and enables it as a user service. The bar's metrics; not fatal.
-6. Runs `python install.py --system`: symlinks the configuration into `~/.config`, writes
+3. Checks that `python` can import what steps 1 and 2 installed, and stops if not, naming
+   the import and its package. A virtualenv or `pyenv` shim on `PATH` is the usual reason;
+   `deactivate`, or make sure `python` is `/usr/bin/python`, and re-run.
+4. Installs the theme's own font, if `helper/fonts.py` knows the package for it -- see
+   [Fonts](#fonts). Failing here is reported and not fatal.
+5. With `--blacklist-nouveau` only, installs
+   [configuration/hardware/modprobe/blacklist-nouveau.conf](../configuration/hardware/modprobe/blacklist-nouveau.conf)
+   to `/etc/modprobe.d/` and rebuilds the initramfs with `mkinitcpio -P`.
+6. Enables the PipeWire and PulseAudio-compatible sockets and WirePlumber user service,
+   then checks the audio server with `pactl info`. Clones
+   [yths.backend-service](https://github.com/yths/yths.backend-service) beside this
+   repository, or updates that clone, and runs its `./install.sh`: valkey, the service's
+   packages, the credentials it needs, the user service and its pacman hook. Re-running
+   bootstrap re-runs it, which is how the backend is updated. Backend setup failures are not
+   fatal; the bar runs without its metrics.
+7. Runs `python install.py --system`: symlinks the configuration into `~/.config`, writes
    `~/.config/config.json` from the theme bundle, patches every application, then -- as root,
    asked for once -- installs the login screen, points LightDM at `nody-greeter`, enables
    `lightdm.service` *without starting it* (started from the console it would take the console
-   over), and installs the boot splash.
+   over), installs the boot splash, and installs the polkit rule that lets the system timezone
+   follow the machine's location ([configuration/timezone/](../configuration/timezone/README.md)).
 
 The one thing it does not do is make the boot splash draw: that needs two edits to files that
 decide whether the machine boots, and it says so at the end. See [Boot Splash](#boot-splash).
@@ -60,24 +75,93 @@ decide whether the machine boots, and it says so at the end. See [Boot Splash](#
 
 Optional, and in no particular order.
 
+### Keyboard Layout
+
+The console and X11 have separate keyboard settings. A `KEYMAP=de` in `/etc/vconsole.conf`
+configures the console; it does not by itself configure the graphical login screen or desktop.
+Bootstrap uses `localectl set-keymap` to convert the OS console keymap into X11 settings when
+the X11 layout is unset. `XKBLAYOUT` and `XKBVARIANT` entries in `/etc/vconsole.conf` are not a
+substitute for the system X11 configuration.
+
+On an existing machine whose console uses German but whose desktop still uses US, run:
+
+```bash
+sudo localectl set-keymap de
+```
+
+Log out and back in afterward. `localectl status` reports the saved settings; `setxkbmap -query`
+reports the active X session's layout. For a deliberately different X11 layout, set it with
+`localectl --no-convert set-x11-keymap` before running bootstrap.
+
 ### Boot Splash
 
-Installed by the bootstrap, but Plymouth only draws it once it is in the initramfs and asked
-for on the kernel command line. Add the `plymouth` hook to `/etc/mkinitcpio.conf`, after
-`systemd` and before `sd-encrypt`:
+Bootstrap installs and selects the configured Plymouth theme, and rebuilds the initramfs.
+The `default` bundle installs as `dot-files-default`: Plymouth treats the literal name
+`default` as a command to reset to the distribution's theme, not as a selectable theme name.
+It deliberately does not edit the boot-critical initramfs hooks or kernel command line, so
+the splash remains invisible until both are configured. Add `plymouth` to `HOOKS` in
+`/etc/mkinitcpio.conf`, after `systemd` and before `sd-encrypt`:
 
 ```bash
 HOOKS=(... systemd ... plymouth sd-encrypt ...)
 ```
 
-Append `splash` to the `options` line of `/boot/loader/entries/arch.conf`, then rebuild:
+Append `splash` to the `options` line of the active systemd-boot entry, normally
+`/boot/loader/entries/arch.conf`. Then install/select the theme and rebuild the initramfs:
 
 ```bash
 python helper/patch_plymouth.py --install --rebuild
 ```
 
-The installer warns about the missing hook every time it installs the splash, until it is
-there.
+The installer warns if the hook is missing. Bootstrap also verifies that the configured theme
+is selected and retries the theme install if needed. Reboot for the changes to take effect.
+
+### NVIDIA Laptop GPU
+
+On a laptop with a render-only NVIDIA chip -- a GeForce MX150 in a ThinkPad T480 is the known
+case -- `nouveau` can hang in the initramfs for about a minute and then crash. A LUKS password
+typed within that minute of power-on appears to do nothing, and after a low-battery shutdown
+the boot can stay stuck until a power cycle. `journalctl -b -k | grep -E 'nouveau|Oops'`
+shows it as an `Oops` with `gp102_acr_wpr_patch` in the trace.
+
+Blacklisting the driver fixes it; such a chip has no display outputs, so nothing is lost:
+
+```bash
+sudo install -m 0644 configuration/hardware/modprobe/blacklist-nouveau.conf /etc/modprobe.d/
+sudo mkinitcpio -P
+```
+
+`./bootstrap.sh --blacklist-nouveau` does the same during the install. Details, and how to
+undo it, are in [configuration/hardware/](../configuration/hardware/README.md#modprobe).
+
+### Screen Lock Feedback
+
+The standard locker is installed by bootstrap. Its optional local feedback package is a
+separate, explicit install; neither bootstrap nor `install.py --system` changes the lock
+screen's PAM service automatically:
+
+```bash
+python helper/patch_lock.py --install-pam
+```
+
+Run this as your own user. `makepkg` installs build/test dependencies and asks for sudo when
+needed. The command builds or upgrades `xsecurelock-pam-feedback` in a temporary directory,
+runs its isolated Xvfb rendering checks, installs it through pacman, then regenerates the
+lock environment.
+
+The package supplies a separate PAM service for wrong-password messages and a patched display
+helper that clears old text and removes "PAM says". The system locker, authentication
+protocol and account-lockout policy are unchanged. The next lock uses the helper unless
+`XSECURELOCK_AUTH` is explicitly set; no session restart is needed.
+
+On Arch the Screen Saver extension library is `libxss`, not `libxscrnsaver`. Dependencies
+belong in the [package recipe](../configuration/lock/pam/PKGBUILD), not `setup.toml`.
+After pulling renderer updates, rerun the command above to rebuild or upgrade the package;
+theme regeneration alone does not update the installed binary.
+
+Verify a correct unlock and one wrong-password message, without intentionally triggering
+account lockout. See [the lock documentation](../configuration/lock/README.md) for renderer
+selection and [recovery steps](architecture.md#the-lock-screens-pam-service) if unlocking fails.
 
 ### Credentials
 
@@ -90,19 +174,22 @@ with them the automatic light/dark switch. Declined at install, it is collected 
 python install.py --credentials
 ```
 
-That writes the file and touches nothing else; a plain `python install.py` would also reset
-the machine's `state`.
+That writes the named keys and touches nothing else — not the other keys in the file, which
+it shares with the backend service's `OBS_PASSWORD`, and not the machine's `state`, which a
+plain `python install.py` would reset. A plain install asks only for keys the file does not
+hold yet.
 
 ### Fonts
 
 The font is the theme's: each bundle's `config.json` names the family the whole desktop
 derives from, and every other size is computed from its size. Which Arch package provides
-that family is recorded in `FONT_PACKAGES` in [../helper/fonts.py](../helper/fonts.py), and a
-bundle naming a plain family that has a Nerd Font build -- `Atkinson Hyperlegible Mono` for
-`AtkynsonMono NF` -- gets the Nerd Font build, since that is the one with the glyphs the bar
+that family is the bundle's own `font.package` where it names one -- the shipped theme does --
+and otherwise `FONT_PACKAGES` in [../helper/fonts.py](../helper/fonts.py). A bundle naming a
+plain family that has a Nerd Font build -- `Atkinson Hyperlegible Mono` for
+`Atkinson Mono NF` -- gets the Nerd Font build, since that is the one with the glyphs the bar
 draws.
 
-If the theme's font did not install, or the table has no package for it, the desktop is
+If the theme's font did not install, or neither names a package for it, the desktop is
 running in the fallback -- `[desktop] fallback_font_family` in `setup.toml`, `Iosevka NF`
 from `ttf-iosevka-nerd`, always installed -- and `install.py` said so. Install the font
 (extending the table if it is new) and switch:
@@ -143,16 +230,17 @@ The installer reads configuration and themes from the clone it is run from, wher
 **The AUR helper.**
 
 ```bash
-git clone https://aur.archlinux.org/yay-bin.git
-cd yay-bin && makepkg -si && cd .. && rm -rf yay-bin
+git clone https://aur.archlinux.org/yay.git
+cd yay && makepkg -si && cd .. && rm -rf yay
 ```
 
 **The packages**, from the `[packages]` groups of `setup.toml` with the fallback font ahead
 of them. Drop a group to leave it out -- `boot` for no login screen or splash, `optional` for
-the browser, media player and shell tools:
+the browser, media player and shell tools -- or add `development` for the packages
+[CONTRIBUTING.md](../CONTRIBUTING.md#setup) needs:
 
 ```bash
-yay -S --needed $(python - setup.toml core boot backend python optional <<'PYEOF'
+yay -S --needed $(python - setup.toml core boot python optional <<'PYEOF'
 import sys, tomllib
 with open(sys.argv[1], "rb") as handle:
     setup = tomllib.load(handle)
@@ -183,14 +271,11 @@ done
 **The services.**
 
 ```bash
-sudo systemctl enable --now valkey.service
 git clone https://github.com/yths/yths.backend-service.git ~/repositories/yths.backend-service
-mkdir -p ~/.local/share/systemd/user
-cp ~/repositories/yths.backend-service/backend.service ~/.local/share/systemd/user/
-systemctl --user enable --now backend.service
+~/repositories/yths.backend-service/install.sh
 ```
 
-**The dot files**, with the login screen and boot splash. Without `--system` they are left
+**The dot files**, with the login screen, the boot splash and the timezone rule. Without `--system` they are left
 alone, which is what `./bootstrap.sh --skip-system` does:
 
 ```bash
@@ -199,7 +284,7 @@ python install.py --system
 
 The theme is `[desktop] theme` in `setup.toml`; `--theme <name>` overrides it, and an empty
 value there restores an interactive prompt. Bundles are discovered under `assets/`, one
-directory per preset. The installer also arms this clone's pre-commit gate (`ruff`, `pytest`,
+directory per preset. The installer also arms this clone's pre-commit gate (`ruff`, `ty`, `pytest`,
 `helper/gendocs.py --check`), reported and never prompted; see
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
@@ -214,8 +299,8 @@ Then `reboot`, or `startx` to try the session without the display manager first.
 ## Updating
 
 Pull, then migrate. A migration refreshes `~/.config/config.json` against the repository
-and re-runs every patcher, but keeps this machine's `state`, monitors and wallpapers, and
-symlinks nothing new. Without `--theme` it stays on the installed bundle:
+and re-runs every patcher, but keeps this machine's `state`, monitors and wallpapers. The
+only links it touches are the palette's and, on a theme switch, the wallpapers'. Without `--theme` it stays on the installed bundle:
 
 ```bash
 git pull
@@ -260,17 +345,20 @@ the generated profile, naming the display it belongs to:
 python helper/apply_icc.py --import-profile ~/.local/share/icc/<profile>.icc --display HDMI-1
 ```
 
-That copies it into `configuration/hardware/icc/` under a canonical name and records the
-mapping for this machine in `configuration/hardware/icc/displays.json`. Commit both: the
+That copies it into `configuration/hardware/icc/` under a canonical name and records in
+`configuration/hardware/icc/displays.json` which monitor it belongs to, by the name the
+monitor gives in its EDID, so the profile follows that monitor to any machine and any
+output. Commit both: the
 profile keeps a stable filename, so recalibrating the same panel later overwrites it and git
 carries the history rather than the directory accumulating `_v2`, `_v3` files.
 
-`--display` takes the xrandr output name (`HDMI-1`, `eDP-1`) — `python helper/apply_icc.py
---list` shows what is connected and which profile each display resolves to. A display index
-works too, if the output name is not stable on that machine.
+`--display` takes the xrandr output name (`HDMI-1`, `eDP-1`) or a display index — `python
+helper/apply_icc.py --list` shows what is connected, what each monitor is called and which
+profile it resolves to. A display that gives no name is recorded for this machine, under
+the output or index named.
 
-Re-run `python install.py` to link the new profile into `~/.config/icc/`. From then on
-`~/.xinitrc` applies it at every session start.
+`~/.config/icc/` is a link to that directory, so the profile is installed as soon as it is
+imported: `python helper/apply_icc.py` applies it now, and `~/.xinitrc` at every session start.
 
 ### Running uncalibrated
 

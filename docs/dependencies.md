@@ -20,17 +20,18 @@ entry there and running `python helper/gendocs.py`; nothing else needs editing.
 
 | Import | Arch package | Used by | Notes |
 |---|---|---|---|
-| `PIL` | `python-pillow` | `helper/patch_plymouth.py` | renders the boot background |
-| `cairo` | `python-cairo` | `helper/patch_plymouth.py`, `helper/render_preview.py` | draws the boot background and the README preview |
+| `PIL` | `python-pillow` | `helper/capture_tour.py`, `helper/patch_plymouth.py` | renders the boot background; encodes the README's screenshots |
+| `cairo` | `python-cairo` | `helper/patch_plymouth.py` | draws the boot background |
+| `cairocffi` | `python-cairocffi` | `configuration/qtile/desktop/` (4 files), `configuration/qtile/shared/` (3 files) | measures an icon's ink off screen, and draws the desktop widgets; qtile already requires it |
 | `colour` | `python-colour-science` **(AUR)** | `helper/color_match.py` | perceptual nearest-colour matching, sRGB → XYZ → ΔE |
-| `libqtile` | `qtile` | `configuration/qtile/config.py`, `configuration/qtile/shared/` (2 files), `configuration/qtile/widgets/` (9 files) | the window manager package provides the library |
+| `libqtile` | `qtile` | `configuration/qtile/config.py`, `configuration/qtile/shared/` (6 files), `configuration/qtile/widgets/` (10 files), `helper/capture_tour.py` | the window manager package provides the library |
 | `loguru` | `python-loguru` | `helper/utils.py`, `install.py` | optional; `helper/utils.py` falls back to stdlib `logging` |
-| `numpy` | `python-numpy` | `configuration/qtile/shared/spectrum.py`, `configuration/qtile/widgets/audio.py`, `helper/preview_audio.py` | level-meter maths |
-| `redis` | `python-redis` | `configuration/qtile/config.py`, `configuration/qtile/shared/stream.py`, `configuration/qtile/widgets/` (8 files) | optional at run time; cells render empty if Redis is unreachable |
-| `screeninfo` | `python-screeninfo` **(AUR)** | `configuration/qtile/shared/monitors.py` | detects monitor geometry, at install and on hotplug |
-| `sounddevice` | `python-sounddevice` **(AUR)** | `configuration/qtile/widgets/audio.py`, `helper/preview_audio.py` | live audio sampling |
+| `numpy` | `python-numpy` | `configuration/qtile/shared/` (2 files), `configuration/qtile/widgets/audio.py`, `helper/preview_audio.py` | level-meter maths |
+| `redis` | `python-redis` | `configuration/qtile/config.py`, `configuration/qtile/shared/stream.py`, `configuration/qtile/widgets/` (9 files), `helper/capture_tour.py` | optional at run time; cells render empty if Redis is unreachable |
+| `screeninfo` | `python-screeninfo` **(AUR)** | `configuration/qtile/shared/monitors.py`, `helper/capture_tour.py` | detects monitor geometry, at install and on hotplug |
 | `toml` | `python-toml` | `helper/patch_starship.py` | reads and rewrites `~/.config/starship.toml` |
 | `websockets` | `python-websockets` | `configuration/web-greeter/preview/server.py` | live theme editing and reload broadcast |
+| `xcffib` | `python-xcffib` | `configuration/qtile/shared/desktop_window.py`, `helper/capture_tour.py` | makes the desktop widgets' windows, and the windows and key presses of the README's screenshots; qtile already requires it |
 <!-- END: DEPENDENCIES -->
 
 There is deliberately no `[project]` table in `pyproject.toml` and no `requirements.txt`:
@@ -45,16 +46,16 @@ working without them; this table says what each group's less obvious members are
 
 | Arch package | Role |
 |---|---|
-| `valkey` | Redis-compatible server; the backend service publishes to it and the bar reads from it |
-| `python-schedule`, `python-requests`, `python-rich`, `python-gobject`, `python-obsws` | imported by [yths.backend-service](https://github.com/yths/yths.backend-service), which `./bootstrap.sh` clones and enables; the list is that repository's `docs/install.md` and is not derived here |
+| `valkey`, and the backend service's packages | the Redis-compatible server the bar reads from, and what writes into it. Not in this `setup.toml`: `./bootstrap.sh` runs [yths.backend-service](https://github.com/yths/yths.backend-service)'s own `./install.sh`, which installs them from that repository's `setup.toml` |
 | `xorg-server`, `xorg-xinit` | X11 |
 | `qtile` | window manager (also provides `libqtile`) |
-| `ttf-iosevka-nerd` | `Iosevka NF`, the fallback font `[desktop] fallback_font_package` names in `setup.toml`. The theme's own font is installed from the bundle's `font.family` through `FONT_PACKAGES` in [../helper/fonts.py](../helper/fonts.py), and is not in `[packages]` at all |
+| `ttf-iosevka-nerd` | `Iosevka NF`, the fallback font `[desktop] fallback_font_package` names in `setup.toml`. The theme's own font is installed from the bundle's `font.package`, or failing that from its `font.family` through `FONT_PACKAGES` in [../helper/fonts.py](../helper/fonts.py), and is not in `[packages]` at all |
 | `lightdm` | login screen |
 | `nody-greeter` | the web-greeter runtime LightDM renders the login screen with. Not a `[packages]` entry: `./bootstrap.sh` builds it from [../packages/nody-greeter/](../packages/nody-greeter/), since the AUR package no longer builds |
 | `python-colour-science`, `openimageio` | perceptual colour matching, and the image library `colour` imports when it is present. Also built from [../packages/](../packages/README.md): the AUR PKGBUILD leaves `openimageio` out of `depends` and has a test that fails against the current one |
 | `plymouth` | boot splash |
-| `pacman-contrib`, `yay` | required by the backend service's pacman post-transaction hook |
+| `ruff`, `ty`, `python-pytest`, `base-devel`, `bubblewrap`, `xorg-server-xvfb` | the `development` group: the pre-commit gate, the lock screen's PAM test and the README's screenshots. Not installed by default; see [../CONTRIBUTING.md](../CONTRIBUTING.md#setup) |
+| `tlp` | **optional** — laptop power management and charge thresholds. The backend runs `tlp-stat -s` once a minute for the active profile, which the battery cell shows on hover; without it the profile is left out and the rest of the cell is unchanged. Battery health, cycles and thresholds are read from `/sys/class/power_supply` either way, since `tlp-stat -b` needs root |
 | `displaycal` | **optional** — provides `dispwin`, which `~/.xinitrc` uses to load display colour profiles. Without it the desktop runs uncalibrated and nothing fails |
 
 ## Checking a Machine

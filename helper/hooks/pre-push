@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Pre-push gate for yths.dot-files: the whole test suite, including the tests the pre-commit
+# gate leaves out for being slow or for needing the network.
+#
+# Armed with the pre-commit gate, by helper/hooks/enable. Bypass a single push with
+# `git push --no-verify`.
+
+set -uo pipefail
+
+repository_root="$(git rev-parse --show-toplevel)"
+cd "$repository_root" || exit 1
+
+printf '  tests    '
+if ! command -v pytest >/dev/null 2>&1; then
+    printf 'SKIP  pytest is not installed (yay -S python-pytest)\n'
+    exit 1
+elif output="$(pytest 2>&1)"; then
+    printf 'ok\n'
+else
+    printf 'FAIL\n%s\n\n' "$output"
+    printf 'push refused. fix the above, or use --no-verify to bypass.\n'
+    exit 1
+fi

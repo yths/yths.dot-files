@@ -19,11 +19,12 @@ import ast
 import configparser
 import json
 import pathlib
-import pickle
 import re
 import shutil
 
 import list_palette
+import palette_tokens
+import patch_btop
 import patch_dunst
 import patch_gtk
 import patch_kitty
@@ -39,21 +40,16 @@ from patch_configurations import PATCHERS
 from utils import read_setup
 
 #: One distinct colour per token, so finding a hex in a file identifies which token wrote it.
-#: The shipped palettes reuse a hex across tokens (`red_variant` and `failure` are the same
+#: The shipped palettes reuse a hex across tokens (`green_variant` and `success` are the same
 #: colour), which would make every cross-check below ambiguous.
 PALETTE = {
-    token: f"#{index:02x}00{index:02x}"
-    for index, token in enumerate(
-        (
-            "background", "foreground", "foreground_variant", "neutral", "highlight",
-            "notification", "warning", "success", "failure",
-            "red", "green", "yellow", "blue", "magenta", "cyan",
-            "red_variant", "green_variant", "yellow_variant", "blue_variant",
-            "magenta_variant", "cyan_variant",
-        ),
-        start=1,
-    )
+    token: f"#{index:02x}00{index:02x}" for index, token in enumerate(palette_tokens.TOKENS, start=1)
 }
+
+#: Tokens no patcher names: they reach an application only through the two that resolve
+#: their colours, VSCode and qutebrowser, which take whichever token is nearest. The second
+#: surface grey is the stronger of the two washes, and nothing declared draws a wash on a wash.
+MATCHED_ONLY = {"surface_variant"}
 
 MONITORS = {"HDMI-0": {"diagonal_dpi": 160.0, "width": 3840, "scaling_factor": 1.6}}
 
@@ -77,7 +73,7 @@ def configuration() -> dict:
 def home(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Path:
     """A HOME the patchers can write into, with the directories they do not create."""
     monkeypatch.setenv("HOME", str(tmp_path))
-    for directory in ("kitty", "rofi", "tmux", "dunst", "lock"):
+    for directory in ("kitty", "btop", "rofi", "tmux", "dunst", "lock"):
         (tmp_path / ".config" / directory).mkdir(parents=True, exist_ok=True)
     return tmp_path
 
@@ -92,6 +88,11 @@ def _plain(text: str, separator: str) -> dict[str, str]:
             key, _, value = line.partition(separator)
             fields[key.strip().strip(";").strip()] = value.strip().strip(";").strip()
     return fields
+
+
+def _btop(text: str) -> dict[str, str]:
+    """btop's theme file: ``theme[key]="value"``, keyed by what is inside the brackets."""
+    return dict(re.findall(r'^theme\[(\w+)\]="([^"]*)"$', text, flags=re.MULTILINE))
 
 
 def _ini(text: str) -> dict[str, str]:
@@ -127,6 +128,7 @@ def written_fields(configuration: dict, home: pathlib.Path) -> dict[str, dict[st
     generates into this repository and would leave the login screen showing the fixture.
     """
     patch_kitty.patch_kitty(configuration)
+    patch_btop.patch_btop(configuration)
     patch_tmux.patch_tmux(configuration)
     patch_starship.patch_starship(configuration)
     patch_dunst.patch_dunst(configuration)
@@ -138,6 +140,9 @@ def written_fields(configuration: dict, home: pathlib.Path) -> dict[str, dict[st
     return {
         "_gtk_css_raw": {"": stylesheet},
         "~/.config/kitty/kitty.conf": _plain(read("kitty/kitty.conf").read_text(), " "),
+        "~/.config/btop/themes/palette.theme": _btop(
+            read("btop/themes/palette.theme").read_text()
+        ),
         "~/.config/tmux/tmux.conf": _plain(read("tmux/tmux.conf").read_text(), "="),
         "~/.config/starship.toml": _flat_toml(read("starship.toml").read_text()),
         "~/.config/dunst/dunstrc": _ini(read("dunst/dunstrc").read_text()),
@@ -252,6 +257,28 @@ def test_the_login_screen_font_size_is_reported_as_pinned(configuration: dict) -
     assert variables["--font-size"] != f"{configuration['font']['size']}px"
 
 
+# The login screen pins its variant the same way, and the map has to say so rather than let
+# a reader expect it to follow the light/dark switch.
+def test_the_login_screen_is_reported_as_always_dark(configuration: dict) -> None:
+    variant = patch_web_greeter.PALETTE_VARIANT
+    assert list_palette.PINNED_VARIANT["patch_web_greeter"] == variant
+    records = [
+        r for r in list_palette.usages()
+        if r.app == "web-greeter" and r.value.startswith("palette.")
+    ]
+    assert records
+    assert all(f"always {variant}" in record.how for record in records)
+
+    light = dict(configuration, state={"theme": "light"})
+    light["palette"] = {variant: PALETTE, "light": dict.fromkeys(PALETTE, "#ffffff")}
+    variables = patch_web_greeter.theme_variables(
+        light, {"role_map": {"surface": "background"}}, "wallpaper.png"
+    )
+    assert variables["--surface"] == PALETTE["background"], (
+        "the login screen followed state.theme; the map says it cannot"
+    )
+
+
 # `PALETTE_VARIANT` is passed to render_theme unconditionally, so state.theme never reaches
 # the boot splash. Reporting it as following the active theme would be a lie about a screen
 # nobody sees often enough to notice.
@@ -266,7 +293,7 @@ def test_plymouth_is_reported_as_always_dark(
     staged = tmp_path / "staged"
     # `background-tile.png` in that directory is a tracked symlink to a wallpaper the
     # installer materialises, and wallpapers are gitignored -- so in a fresh clone it dangles
-    # and a plain copytree raises. The INI is all render_configuration reads.
+    # and a plain copytree raises. Rendering only needs the INI and script template.
     shutil.copytree(source, staged, ignore_dangling_symlinks=True)
     light = dict(configuration, state={"theme": "light"})
     light["palette"] = {"dark": PALETTE, "light": dict.fromkeys(PALETTE, "#ffffff")}
@@ -274,7 +301,7 @@ def test_plymouth_is_reported_as_always_dark(
 
     parser = configparser.ConfigParser(interpolation=None)
     parser.read(str(staged / "d.plymouth"))
-    written = parser["two-step"]["BackgroundStartColor"]
+    written = parser["script"]["BackgroundStartColor"]
     assert written == PALETTE["background"].replace("#", "0x"), (
         "the splash followed state.theme; the map says it cannot"
     )
@@ -283,8 +310,8 @@ def test_plymouth_is_reported_as_always_dark(
 # --------------------------------------------------------------------------- the map itself
 
 
-# TARGETS is the one hand-written table left. A path that names a file its patcher does not
-# write is the failure mode the curated PLYMOUTH_ROLES constant had before this replaced it.
+# TARGETS is the one hand-written table. A path that names a file its patcher does not
+# write is the way a hand-written table fails.
 def test_every_declared_target_appears_in_the_source_it_is_claimed_for() -> None:
     for (stem, function), target in list_palette.TARGETS.items():
         source = (list_palette.REPO_ROOT / "helper" / f"{stem}.py").read_text()
@@ -325,16 +352,30 @@ def test_the_patchers_that_declare_no_token_really_declare_none() -> None:
 def test_every_palette_token_reaches_at_least_one_consumer() -> None:
     used = {r.value.removeprefix("palette.") for r in list_palette.usages()
             if r.value.startswith("palette.")}
-    assert set(PALETTE) == used, (
-        f"tokens no consumer reads: {sorted(set(PALETTE) - used)}; "
+    assert set(PALETTE) - MATCHED_ONLY == used, (
+        f"tokens no consumer reads: {sorted(set(PALETTE) - MATCHED_ONLY - used)}; "
         f"consumed but not in the vocabulary: {sorted(used - set(PALETTE))}"
     )
 
 
+@pytest.mark.slow
+@pytest.mark.skipif(not list_palette._HAVE_COLOUR, reason="needs the colour library")
+def test_a_token_no_patcher_names_is_still_one_the_matchers_use() -> None:
+    """Otherwise ``MATCHED_ONLY`` is a place to park a token nothing reads at all."""
+    bundle = pathlib.Path(list_palette.REPO_ROOT) / "assets" / read_setup()["desktop"]["theme"]
+    palette = json.loads((bundle / "palette.json").read_text(encoding="utf-8"))
+    matched = {
+        token
+        for rows in list_palette._vsc_matches({"palette": palette}).values()
+        for _, token, _ in rows
+    }
+    assert matched >= MATCHED_ONLY
+
+
 # What justifies registering this block with gendocs at all: if any of it varied per machine,
 # the pre-commit hook would refuse a commit on every install but the one that generated it --
-# which is exactly what switching themes used to do, back when the hex values were read from
-# `~/.config/config.json`.
+# which is what hex values read from `~/.config/config.json` would do at every theme switch.
+@pytest.mark.slow
 def test_nothing_in_the_block_reads_the_active_install(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -348,12 +389,15 @@ def test_nothing_in_the_block_reads_the_active_install(
 def test_the_palette_shown_is_the_configured_bundles() -> None:
     """Named rather than inferred: the document says which bundle it is describing."""
     configured = read_setup()["desktop"]["theme"]
-    with (list_palette.REPO_ROOT / "assets" / configured / "palette.pkl").open("rb") as handle:
-        shipped = pickle.load(handle)
+    shipped = json.loads(
+        (list_palette.REPO_ROOT / "assets" / configured / "palette.json").read_text()
+    )
     config = list_palette._load_active_config()
+    assert config is not None
     assert config["palette"] == shipped
 
 
+@pytest.mark.slow
 def test_the_markdown_is_the_same_on_a_second_run() -> None:
     assert list_palette.generate_markdown() == list_palette.generate_markdown()
 

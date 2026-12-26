@@ -32,26 +32,30 @@ import subprocess
 import sys
 from typing import Any
 
-try:
-    from helper.utils import REPOSITORY_ROOT, logger, read_setup
-except ImportError:
-    from utils import REPOSITORY_ROOT, logger, read_setup
+from utils import REPOSITORY_ROOT, logger, read_setup
 
 #: The Nerd Font build of a plain family, under the short name fontconfig reports for it.
 #: A bundle naming the left-hand side is installed with the right-hand side.
 NERD_FONT_BUILDS = {
     "Iosevka": "Iosevka NF",
     "Iosevka Nerd Font": "Iosevka NF",
-    "Atkinson Hyperlegible Mono": "AtkynsonMono NF",
-    "AtkynsonMono Nerd Font": "AtkynsonMono NF",
+    "Atkinson Hyperlegible Mono": "Atkinson Mono NF",
+    "Atkinson Mono Nerd Font": "Atkinson Mono NF",
+    "AtkynsonMono Nerd Font": "Atkinson Mono NF",
+    "AtkynsonMono NF": "Atkinson Mono NF",
 }
 
 #: Which Arch package provides a family a bundle may name, after ``NERD_FONT_BUILDS`` has
 #: had its say. Extend this when a theme arrives in a font not listed; until then
 #: ``bootstrap.sh`` installs only the fallback for it.
+#:
+#: The package has to ship the family under the very name on the left, because ``resolve``
+#: looks for that name and falls back without it. ``Atkinson Mono NF`` is the AUR build's
+#: name; the similarly named ``otf-atkinsonhyperlegiblemono-nerd`` in ``extra`` ships the
+#: same face as ``AtkynsonMono NF``, which nothing here would find.
 FONT_PACKAGES = {
     "Iosevka NF": "ttf-iosevka-nerd",
-    "AtkynsonMono NF": "otf-atkinsonhyperlegiblemono-nerd",
+    "Atkinson Mono NF": "otf-atkinson-hyperlegible-nerd",
 }
 
 #: What a bundle that names no size gets. Bundles always carry one; this is for the fallback

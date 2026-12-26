@@ -17,7 +17,6 @@ import argparse
 import ast
 import datetime
 import json
-import pickle
 import re
 import sys
 from pathlib import Path
@@ -28,7 +27,7 @@ import list_dependencies
 import list_keybindings
 import list_palette
 import list_symbols
-import render_preview
+import list_tour
 import symbols
 from utils import read_setup, tracked_bundles
 
@@ -78,8 +77,8 @@ def stray_widget_modules() -> list[Path]:
 DEPENDENCIES_DOC = REPO_ROOT / "docs" / "dependencies.md"
 
 #: A backticked token naming a Python file, or a bare identifier that happens to be one of
-#: this repository's module names. Both forms were used in the tables, along with paths
-#: rooted at three different directories; none of them resolved.
+#: this repository's module names. Tables written by hand use both, and neither resolves
+#: to a file unless something checks.
 MODULE_PATH_REFERENCE = re.compile(r"`([\w./-]+\.py)`")
 BARE_NAME_REFERENCE = re.compile(r"`([a-z_][a-z0-9_]*)`")
 
@@ -135,6 +134,10 @@ def documentation_files() -> list[Path]:
         path
         for path in REPO_ROOT.rglob("*.md")
         if not UNMAINTAINED & set(path.parts)
+        and not any(
+            parent.name in {"src", "pkg"} and (parent.parent / "PKGBUILD").is_file()
+            for parent in path.parents
+        )
     )
 
 
@@ -167,28 +170,23 @@ def broken_documentation_links() -> list[str]:
     return sorted(problems)
 
 
-def stale_preview() -> list[str]:
-    """Whether docs/preview/ was rendered from the palette that ships today.
+def stale_tour() -> list[str]:
+    """Whether the README's screenshots were taken from the palette that ships today.
 
     The images are tracked, unlike everything else generated here, because GitHub has to
-    serve them from the README. That is only defensible while they change when the theme
-    does and at no other time -- so the digest they were drawn from is compared, and a
-    forgotten re-render fails the commit instead of leaving the README showing an old theme.
+    serve them from the README. They are captured from the running programs, which takes a
+    display and half a minute, so this cannot re-take them and does not refuse a commit over
+    them: it says so, the way ``stale_verification_markers`` does and for its reason -- a gate
+    that fails on something the committer cannot fix from where they are teaches people to
+    bypass the gate. A screenshot that is *missing* is different, and is refused: the README
+    links it, and ``broken_documentation_links`` finds the dead link.
     """
-    setup = read_setup()
-    bundle = REPO_ROOT / "assets" / setup["desktop"]["theme"]
-    digest_path = REPO_ROOT / "docs" / "preview" / "rendered-from.txt"
-    if not digest_path.is_file():
-        return ["docs/preview/ has never been rendered"]
-    with (bundle / "palette.pkl").open("rb") as handle:
-        palette = pickle.load(handle)
-    # The bundle's symbols are part of the picture too: the bar in the preview draws them,
-    # so a bundle that changes a glyph changes the image the README serves. So is its font.
-    manifest = json.loads((bundle / "config.json").read_text())
-    glyphs, _ = symbols.resolve(manifest)
-    expected = render_preview.palette_digest(palette, manifest["font"]["family"], glyphs)
-    if digest_path.read_text().strip() != expected:
-        return [f"rendered from a different palette than assets/{setup['desktop']['theme']}/"]
+    manifest = list_tour.read_manifest()
+    if not manifest:
+        return ["docs/preview/ has never been captured"]
+    if manifest.get("inputs") != list_tour.inputs_digest():
+        theme = read_setup()["desktop"]["theme"]
+        return [f"captured from a different palette than assets/{theme}/ now holds"]
     return []
 
 
@@ -213,7 +211,7 @@ def stale_verification_markers(today: datetime.date | None = None) -> list[str]:
     overnight, with the only available remedy being to edit the date -- which is worse than
     saying nothing, because it teaches the marker to lie.
     """
-    # UTC rather than local: the threshold is six months, so which side of midnight the
+    # UTC rather than local: the threshold is a quarter, so which side of midnight the
     # machine is on cannot change the answer, and an aware clock keeps ruff's DTZ rules
     # meaningful everywhere else in this file.
     today = today or datetime.datetime.now(tz=datetime.UTC).date()
@@ -239,7 +237,7 @@ def invariants() -> list[tuple[str, list[str], str]]:
     """Every structural rule this script refuses to generate documentation around.
 
     Each is (what is wrong, what is wrong with it, what to do). Kept together because they
-    are checked and reported the same way; the alternative was near-identical blocks in
+    are checked and reported the same way; the alternative is near-identical blocks in
     ``main``.
     """
     return [
@@ -253,11 +251,6 @@ def invariants() -> list[tuple[str, list[str], str]]:
             list_dependencies.mismatches(list_dependencies.third_party_imports()),
             "Record the package in ARCH_PACKAGES (helper/list_dependencies.py), and list it\n"
             "under [packages] in setup.toml so a fresh machine installs it.",
-        ),
-        (
-            "The rendered preview no longer matches the palette it shows:",
-            stale_preview(),
-            "Run `python helper/render_preview.py` and commit the images.",
         ),
         (
             "Documentation links that do not resolve:",
@@ -291,24 +284,26 @@ def invariants() -> list[tuple[str, list[str], str]]:
     ]
 
 
+def _module_list(directory: Path, skip: tuple[str, ...] = ()) -> str:
+    """One line per module in ``directory``: its name and the first line of its docstring."""
+    return "\n".join(
+        f"- **{path.stem}** — {module_summary(path) or '(no docstring)'}"
+        for path in sorted(directory.glob("*.py"))
+        if path.name not in skip
+    )
+
+
 def generate_widgets() -> str:
     """Every module under widgets/ is a widget, so every module is listed."""
-    lines = []
-    for path in sorted(WIDGETS_DIR.glob("*.py")):
-        summary = module_summary(path) or "(no docstring)"
-        lines.append(f"- **{path.stem}** — {summary}")
-    return "\n".join(lines)
+    return _module_list(WIDGETS_DIR)
+
+
+def generate_shared() -> str:
+    return _module_list(WIDGETS_DIR.parent / "shared")
 
 
 def generate_helpers() -> str:
-    lines = []
-    helper_dir = REPO_ROOT / "helper"
-    for path in sorted(helper_dir.glob("*.py")):
-        if path.name == "gendocs.py":
-            continue
-        summary = module_summary(path) or "(no docstring)"
-        lines.append(f"- **{path.stem}** — {summary}")
-    return "\n".join(lines)
+    return _module_list(REPO_ROOT / "helper", skip=("gendocs.py",))
 
 
 def generate_presets() -> str:
@@ -348,6 +343,10 @@ GENERATORS = {
         "docs/notes.md",
         generate_widgets,
     ),
+    "SHARED": (
+        "configuration/qtile/shared/README.md",
+        generate_shared,
+    ),
     "HELPERS": (
         "helper/README.md",
         generate_helpers,
@@ -363,6 +362,10 @@ GENERATORS = {
     "KEYBINDINGS": (
         "docs/keybindings.md",
         list_keybindings.generate_markdown,
+    ),
+    "TOUR": (
+        "README.md",
+        list_tour.generate_markdown,
     ),
     "CONFIGURED": (
         "README.md",
@@ -492,6 +495,13 @@ def main() -> int:
         for warning in warnings:
             print(f"  {warning}", file=sys.stderr)
         print("  re-check it and bump the date, or drop the claim.", file=sys.stderr)
+
+    outdated = stale_tour()
+    if outdated:
+        print("The README's screenshots are out of date:", file=sys.stderr)
+        for warning in outdated:
+            print(f"  {warning}", file=sys.stderr)
+        print("  run `python helper/capture_tour.py` and commit the images.", file=sys.stderr)
 
     if args.check:
         stale = stale_blocks()

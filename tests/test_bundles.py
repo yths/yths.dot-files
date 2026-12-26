@@ -2,9 +2,9 @@
 
 `docs/notes.md` states that a bundle's directory name and its manifest's `name` are written
 from one value, "so a bundle can be identified from a file listing rather than by opening the
-JSON inside it". `install.py` used to key on the manifest, which made that untrue: a directory
-`my-bundle` whose manifest said `something-else` answered `--theme my-bundle` with "unknown
-theme" while sitting in plain sight.
+JSON inside it". Keying on the manifest makes that untrue: a directory `my-bundle` whose
+manifest says `something-else` answers `--theme my-bundle` with "unknown theme" while
+sitting in plain sight.
 
 The disagreement is not cosmetic. `--theme <name>` names a directory while everything downstream
 reads the manifest's `name`, so a bundle installed from a
@@ -101,9 +101,9 @@ def test_the_configured_theme_is_a_bundle_that_exists() -> None:
 
 
 def test_the_boot_splash_does_not_depend_on_the_bundle() -> None:
-    """It used to be found by preset name, so a bundle under any other name got none.
+    """Found by preset name, a bundle under any other name would get none.
 
-    That is no longer a property of the bundle at all, so this asserts the absence of the
+    The splash is not a property of the bundle at all, so this asserts the absence of the
     coupling rather than that each bundle satisfies it.
     """
     for name in [*utils.tracked_bundles(), "a-bundle-nobody-has-exported"]:

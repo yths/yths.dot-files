@@ -7,10 +7,28 @@ configuration beside it, which *is* meant to be portable.
 
 ## `hosts/`
 
-One shell fragment per machine, named for its hostname: the monitor layout (`xrandr`) and
-the keyboard (`setxkbmap`). `~/.xinitrc` sources `hosts/$HOSTNAME.sh` before anything else
-starts, and a machine without one keeps X's own defaults. Add a file for your machine, or
-none.
+One shell fragment per machine, named for its hostname: the monitor layout (`xrandr`) and,
+where `localectl` has not been given one, the keyboard (`setxkbmap`). `~/.xinitrc` sources
+`hosts/$HOSTNAME.sh` before anything else starts, and a machine without one keeps X's own
+defaults. Add a file for your machine, or none.
+
+A fragment is usually three lines. `eridu.sh` is not: its dock's link is too narrow for
+the two monitors' own modes and resets when they wake, so it defines modes that fit, keeps
+the monitors from being powered down while the dock is connected — the screen still locks,
+lit and black; see [`../lock/README.md`](../lock/README.md) — and leaves a watcher running
+for the session that brings the monitors back. The file explains all three, and can be run
+by hand: `sh configuration/hardware/hosts/eridu.sh`. What the watcher
+tried, and what `xrandr` answered, is in the journal: `journalctl -t eridu-monitors`.
+
+## `xorg.conf.d/`
+
+Fragments for `/etc/X11/xorg.conf.d/`, which X reads when it starts. Each says in its own
+header what it is for and how to install it; none is installed by `install.py`, since the
+directory is root's.
+
+`30-keychron-q1-he.conf` gives one bluetooth keyboard the US international layout while
+every other keyboard keeps the machine's. A layout that belongs to a keyboard goes here; one
+that belongs to a machine goes in `hosts/`, or better, in `localectl set-x11-keymap`.
 
 ## `icc/`
 
@@ -22,9 +40,13 @@ Files are named `<panel>.icc` — lowercase, hyphen-separated, no version suffix
 stable so that recalibrating a panel overwrites the same path and git carries the history;
 a directory of `_v2`/`_v3` files cannot say which is current, which is what it used to be.
 
-`displays.json` maps hostname to `{display: profile}`. A key is an xrandr output name
-(preferred, survives a reordering) or a dispwin display index. Nothing here is required:
-a machine with no entry runs uncalibrated.
+`displays.json` says which profile a display gets. `monitors` maps a monitor's own name to
+its profile: the model name in its EDID (`U28D590`), or for a panel that carries none, its
+maker and product code (`LGD0521`). A profile found that way follows the monitor to any
+machine and any output. `hosts` is for a display that cannot be named so, as hostname to
+`{display: profile}`, where the display is an xrandr output name or a dispwin index.
+`--list` prints each connected display's name. Nothing here is required: a display with no
+entry runs uncalibrated.
 
 ```bash
 python helper/apply_icc.py --list          # what is connected, and what would apply
@@ -35,6 +57,43 @@ touch ~/.config/icc/disabled               # run uncalibrated
 
 Replace these with your own profiles, or ignore them: an uncalibrated display changes
 nothing except how faithfully the palettes render.
+
+## `backlight.json`
+
+The raw backlight level each machine's panel was calibrated at -- the value that measured
+120 cd/m² in [Calibrating the Display](../../docs/install.md#calibrating-the-display) --
+as hostname to `{device: level}`, where the device is the directory name under
+`/sys/class/backlight/` or `"*"` for whichever one there is.
+
+The bar's backlight cell shows the icon alone at that level (±1 point) and the offset in
+percentage points of the range otherwise. A machine with no entry shows the plain level; one
+with no backlight, nothing. Middle-click the cell to set the backlight back to that level
+(`brightnessctl set <level>`); without an entry the click does nothing. qtile reads the file
+at start, so restart it after an edit.
+
+## `modprobe/`
+
+`blacklist-nouveau.conf` keeps the `nouveau` driver off a laptop's secondary NVIDIA GPU. On
+eridu (ThinkPad T480, GeForce MX150 / GP108) nouveau's probe in the initramfs reads
+`fb: 0 MiB`, faults on the card's registers, hangs for a minute and then oopses in
+`gp102_acr_wpr_patch`, about 62 s after power-on on every boot. A LUKS password typed
+inside that minute waits behind it, so the boot appears stuck right after the password;
+after a shutdown on a drained battery it can stay stuck past the oops until a power cycle.
+The MX150 has no display outputs, so nothing is lost by leaving it without a driver.
+
+Install it, only on a machine with this problem:
+
+```bash
+./bootstrap.sh --blacklist-nouveau        # as part of the install
+# or, on a machine that already runs the desktop:
+sudo install -m 0644 configuration/hardware/modprobe/blacklist-nouveau.conf /etc/modprobe.d/
+sudo mkinitcpio -P
+```
+
+The rebuild matters: the `modconf` hook copies `/etc/modprobe.d/` into the initramfs, and
+that is where the hang happens. Check with
+`journalctl -b -k | grep -E 'nouveau|Oops'` after a reboot -- it should print nothing.
+Undo by deleting `/etc/modprobe.d/blacklist-nouveau.conf` and rebuilding again.
 
 ## `edid/`
 

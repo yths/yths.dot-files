@@ -13,10 +13,7 @@ import json
 import pathlib
 import sys
 
-try:
-    from helper.utils import read_setup
-except ImportError:
-    from utils import read_setup
+from utils import read_setup
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -30,9 +27,9 @@ PURPOSE = {
     "vim": "editor",
     "starship": "shell prompt",
     "qtile": "window manager and bar",
-    "picom": "compositor",
     "tmux": "terminal multiplexer",
     "kitty": "terminal",
+    "btop": "system monitor",
     "lock": "screen lock",
     "dunst": "notifications",
     "gtk 3": "application toolkit",
@@ -52,7 +49,13 @@ def installed_applications() -> list[tuple[str, str]]:
             continue
         if getattr(node.targets[0], "id", "") != "STATIC_INSTALLS":
             continue
-        entries = [tuple(element.value for element in row.elts) for row in node.value.elts]
+        if not isinstance(node.value, ast.Tuple):
+            continue
+        entries = [
+            tuple(element.value for element in row.elts if isinstance(element, ast.Constant))
+            for row in node.value.elts
+            if isinstance(row, ast.Tuple)
+        ]
         seen, applications = set(), []
         for _source, destination, label in entries:
             if label in seen:
@@ -71,8 +74,8 @@ def generate_markdown() -> str:
     font = manifest["font"]["family"]
 
     lines = [
-        f"The bar, the terminal, the launcher and the notifications above are drawn from the "
-        f"`{theme}` theme in `{font}` — the same palette every application below receives.",
+        f"What the installer links into place, and where. The screenshots on this page show "
+        f"the `{theme}` theme in `{font}`, which is what `setup.toml` installs.",
         "",
         "| Application | Installed to | For |",
         "|---|---|---|",

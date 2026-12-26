@@ -1,5 +1,5 @@
-# This repository ships no Python packaging — no sdist, no wheel, no virtualenv, no test
-# runner. What follows is only what this tree actually produces. It replaced GitHub's
+# This repository ships no Python packaging — no sdist, no wheel, no virtualenv.
+# What follows is only what this tree actually produces. It replaced GitHub's
 # Python template, of which 78 of 89 rules could never have matched anything here.
 
 ### Python bytecode ###
@@ -47,6 +47,12 @@ configuration/kitty/kitty.conf.bak
 configuration/kitty/current-theme.conf
 configuration/kitty/themes/
 
+# btop's whole configuration is generated the same way: helper/patch_btop.py writes btop.conf
+# and the theme it names through the ~/.config/btop symlink. btop would rewrite btop.conf on
+# exit as well, which the patcher turns off; settings live in helper/patch_btop.py.
+configuration/btop/btop.conf
+configuration/btop/themes/
+
 # GTK's stylesheet and settings, written whole by helper/patch_gtk.py for each toolkit
 # version. The file chooser and light/dark preferences are not here at all: they are
 # GSettings, which lives in dconf, so the patcher applies them rather than writing them.
@@ -63,6 +69,10 @@ configuration/rofi/theme_config.rasi
 # template, which stays tracked.
 configuration/rofi/config.rasi
 
+# The X server's DPI, written whole by helper/patch_xorg.py through the ~/.Xresources link:
+# the average over the monitors connected, so it differs per machine and per dock.
+configuration/xorg/.Xresources
+
 # The lock screen's colours, written whole by helper/patch_lock.py. lock.sh is the source and
 # stays tracked.
 configuration/lock/environment
@@ -72,19 +82,19 @@ configuration/lock/environment
 configuration/tmux/tmux.conf
 configuration/starship/starship.toml
 configuration/dunst/dunstrc
-# Visual Studio Code is the fourth, and was the exception until now: settings.json was both
-# the hand-written source of a handful of scalars and the generated home of 487 colours, on a
-# tracked path -- so every theme switch dirtied a 76 KB tracked file, and one commit once
-# hand-edited generated colours into it instead of fixing the generator.
+# Visual Studio Code is the fourth. Tracked, its settings.json would be both the hand-written
+# source of a handful of scalars and the generated home of 487 colours: 76 KB that every
+# theme switch dirties, and that invites fixing a colour by hand instead of in the generator.
 configuration/vscode/settings.json
 
 ### makepkg build artifacts ###
 # configuration/lock/pam/ is a real PKGBUILD, so makepkg leaves its scratch directories and
-# the built package beside it. Only the PKGBUILD and the .pam file it installs are source.
+# the built package beside it. The build recipe, PAM service, renderer patch and tests are source.
 configuration/lock/pam/pkg/
 configuration/lock/pam/src/
 configuration/lock/pam/*.pkg.tar.*
 configuration/lock/pam/*.log
+configuration/lock/pam/*.tar.gz
 # packages/<pkgname>/ are the same for the third-party packages the AUR cannot build. bootstrap.sh
 # builds them in a scratch directory, but a `makepkg` run by hand lands here, and the source
 # tarball it downloads with it.

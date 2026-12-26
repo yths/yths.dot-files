@@ -1,10 +1,8 @@
 """Recolouring qutebrowser from its own stock defaults.
 
-The browser themed itself before this existed: `config.py` read the palette at startup and
-indexed it for twenty-eight colours chosen by hand, which left seventy-seven of its
-hundred-and-five colour settings stock. Naming those seventy-seven by hand is the work the
-patcher avoids -- it reads the value qutebrowser itself would use out of the stock dump and
-replaces it with the nearest colour the palette has.
+qutebrowser has a hundred and five colour settings. Naming a palette token for each by hand
+is the work the patcher avoids -- it reads the value qutebrowser itself would use out of the
+stock dump and replaces it with the nearest colour the palette has.
 
 What has to hold is that the *parse* is exhaustive and the *classification* is honest. A
 setting the regex misses, or a value wrongly judged not-a-colour, is a surface that silently
@@ -14,7 +12,9 @@ stays stock -- which is indistinguishable from one the theme chose to leave alon
 import json
 import pathlib
 
+import checked
 import color_match
+import palette_tokens
 import patch_qutebrowser
 import pytest
 
@@ -24,6 +24,14 @@ PALETTE = {
              "success": "#569c67", "notification": "#c07726"},
 }
 PALETTE["light"] = PALETTE["dark"]
+
+
+#: What the theme derives from the palette rather than takes from it: the inactive tabs'
+#: blocks, mixed between two tokens, and the selected tab's font, which is not a colour.
+DERIVED = {
+    *(f"c.colors.tabs.{kind}.bg" for kind in patch_qutebrowser.INACTIVE_TABS),
+    "c.fonts.tabs.selected",
+}
 
 
 @pytest.fixture
@@ -106,9 +114,246 @@ def test_named_colours_are_mapped_not_skipped(configuration: dict) -> None:
 
 def test_every_emitted_value_is_a_palette_colour(configuration: dict) -> None:
     palette = set(PALETTE["dark"].values())
-    for name, value in patch_qutebrowser.theme_settings(configuration, "dark").items():
+    settings = patch_qutebrowser.theme_settings(configuration, "dark")
+    assert settings.pop("c.hints.border").split()[-1] in palette
+    for name, value in settings.items():
+        if name in DERIVED:
+            continue
         for entry in value if isinstance(value, list) else [value]:
             assert entry in palette, f"{name} = {entry!r} is not in the palette"
+
+
+# ------------------------------------------------------------------------- legibility
+#
+# Each colour is matched on its own, so a text colour and the surface under it can land on
+# one token. This palette reproduces the defect as reported: the even tabs' stock `white`
+# (fg) and `darkgrey` (bg) are both nearest the light background grey, which drew the
+# inactive even tabs' titles invisible.
+
+LIGHT_PALETTE = {
+    "light": {"background": "#e3e3e3", "foreground": "#0f0f0f", "neutral": "#717171",
+              "highlight": "#007c9a", "warning": "#a25e39", "failure": "#9f5972",
+              "success": "#567e3f", "notification": "#886f1b",
+              "foreground_variant": "#000000"},
+}
+LIGHT_PALETTE["dark"] = LIGHT_PALETTE["light"]
+
+
+@pytest.fixture
+def light_configuration() -> dict:
+    return {"state": {"theme": "light"}, "palette": LIGHT_PALETTE}
+
+
+def test_the_light_palette_would_collapse_the_even_tabs_without_the_second_look() -> None:
+    """The defect this guards against: both halves of the pair map to one token."""
+    candidates = color_match.build_palette_map(LIGHT_PALETTE)["light"]
+    assert checked.nearest("white", candidates).hex == "#e3e3e3"
+    assert checked.nearest("darkgrey", candidates).hex == "#e3e3e3"
+
+
+def test_a_tab_title_reads_on_the_tab_under_it(light_configuration: dict) -> None:
+    settings = patch_qutebrowser.theme_settings(light_configuration, "light")
+    ratio = checked.contrast(
+        settings["c.colors.tabs.even.fg"], settings["c.colors.tabs.even.bg"]
+    )
+    assert ratio >= color_match.MIN_TEXT_CONTRAST
+
+
+def test_no_fg_lands_on_its_own_bg(light_configuration: dict) -> None:
+    settings = patch_qutebrowser.theme_settings(light_configuration, "light")
+    for name, value in settings.items():
+        if not name.endswith(".fg") or not isinstance(value, str):
+            continue
+        surface = settings.get(name[: -len(".fg")] + ".bg")
+        if isinstance(surface, str):
+            assert value != surface, f"{name} vanished into its surface {value!r}"
+
+
+#: Both modes of one palette: what the hints, the tabs and the reference match are tried on.
+TWO_MODE_PALETTE = {
+    "dark": {"background": "#0f0f0f", "foreground": "#e3e3e3", "neutral": "#717171",
+             "highlight": "#007c9a", "warning": "#a25e39", "failure": "#9f5972",
+             "success": "#567e3f", "notification": "#886f1b",
+             "foreground_variant": "#ffffff"},
+    "light": {"background": "#e3e3e3", "foreground": "#0f0f0f", "neutral": "#717171",
+              "highlight": "#007c9a", "warning": "#a25e39", "failure": "#9f5972",
+              "success": "#567e3f", "notification": "#886f1b",
+              "foreground_variant": "#000000"},
+}
+
+
+# --------------------------------------------------------------------------- the hints
+#
+# hints.bg is a gradient, so matching leaves it qutebrowser's yellow while hints.fg follows
+# the palette: stock `black` is the *background* token, which in light mode is a light grey,
+# on yellow. So the three hint colours are declared together.
+
+
+def hint_contrast(settings: dict, name: str = "c.colors.hints.fg") -> float:
+    return checked.contrast(settings[name], settings["c.colors.hints.bg"])
+
+
+@pytest.mark.parametrize("mode", ["dark", "light"])
+def test_a_hint_reads_on_its_own_plate(mode: str) -> None:
+    configuration = {"state": {"theme": mode}, "palette": TWO_MODE_PALETTE}
+    settings = patch_qutebrowser.theme_settings(configuration, mode)
+    assert settings["c.colors.hints.bg"] in TWO_MODE_PALETTE[mode].values()
+    assert hint_contrast(settings) >= color_match.MIN_TEXT_CONTRAST
+    assert hint_contrast(settings, "c.colors.hints.match.fg") >= patch_qutebrowser.MIN_BOLD_CONTRAST
+
+
+@pytest.mark.parametrize("mode", ["dark", "light"])
+def test_the_typed_part_of_a_hint_stays_distinct(mode: str) -> None:
+    configuration = {"state": {"theme": mode}, "palette": TWO_MODE_PALETTE}
+    settings = patch_qutebrowser.theme_settings(configuration, mode)
+    matched = settings["c.colors.hints.match.fg"]
+    assert matched not in (settings["c.colors.hints.fg"], settings["c.colors.hints.bg"])
+
+
+def test_the_hint_border_is_drawn_in_the_hint_text_colour() -> None:
+    """A white plate on a white page is otherwise only its letters."""
+    configuration = {"state": {"theme": "dark"}, "palette": TWO_MODE_PALETTE}
+    settings = patch_qutebrowser.theme_settings(configuration, "dark")
+    assert settings["c.hints.border"] == f"1px solid {settings['c.colors.hints.fg']}"
+
+
+# ---------------------------------------------------------------------------- the tabs
+#
+# The tabs are the qtile task list one level down, so they are drawn by its scheme rather
+# than matched from qutebrowser's stock greys and greens: the bar is `background`, the
+# selected tab a `highlight` block with `background` text, and every other tab `foreground`
+# text on a block between `background` and `neutral`.
+
+
+def tabs(mode: str, palette: dict = TWO_MODE_PALETTE) -> dict:
+    settings = patch_qutebrowser.theme_settings({"state": {"theme": mode}, "palette": palette}, mode)
+    return {
+        name.removeprefix("c.colors.tabs."): value
+        for name, value in settings.items() if name.startswith("c.colors.tabs.")
+    }
+
+
+def _saturation(colour: str) -> int:
+    channels = [int(colour[index : index + 2], 16) for index in (1, 3, 5)]
+    return max(channels) - min(channels)
+
+
+@pytest.mark.parametrize("mode", ["dark", "light"])
+def test_the_selected_tab_and_the_bar_are_the_task_lists(mode: str) -> None:
+    palette, drawn = TWO_MODE_PALETTE[mode], tabs(mode)
+    assert drawn["bar.bg"] == palette["background"]
+    for kind in patch_qutebrowser.ACTIVE_TABS:
+        assert drawn[f"{kind}.bg"] == palette["highlight"]
+        assert drawn[f"{kind}.fg"] == palette["background"]
+
+
+# Neutral means on the line between two greys: with this palette, no hue at all.
+@pytest.mark.parametrize("mode", ["dark", "light"])
+def test_an_inactive_tab_is_never_a_colour(mode: str) -> None:
+    drawn = tabs(mode)
+    for kind in patch_qutebrowser.INACTIVE_TABS:
+        assert _saturation(drawn[f"{kind}.bg"]) == 0, kind
+        assert drawn[f"{kind}.fg"] == TWO_MODE_PALETTE[mode]["foreground"]
+
+
+# There is no gap between tabs, so the four kinds have to differ -- from each other and from
+# the bar -- and each steps further from the bar than the one before it.
+@pytest.mark.parametrize("mode", ["dark", "light"])
+def test_the_inactive_tabs_step_away_from_the_bar_and_stay_legible(mode: str) -> None:
+    palette, drawn = TWO_MODE_PALETTE[mode], tabs(mode)
+    surfaces = [drawn[f"{kind}.bg"] for kind in patch_qutebrowser.INACTIVE_TABS]
+    from_bar = [checked.contrast(surface, palette["background"]) for surface in surfaces]
+    assert from_bar == sorted(from_bar)
+    assert from_bar[0] > 1
+    assert len(set(surfaces)) == len(surfaces)
+    for surface in surfaces:
+        assert checked.contrast(palette["foreground"], surface) >= color_match.MIN_TEXT_CONTRAST
+
+
+# The furthest tab sits where the title is about to stop reading; a step past it does not.
+@pytest.mark.parametrize("mode", ["dark", "light"])
+def test_the_reach_is_the_last_weight_at_which_the_title_reads(mode: str) -> None:
+    palette = TWO_MODE_PALETTE[mode]
+    reach = patch_qutebrowser.legible_reach(
+        palette["background"], palette["neutral"], palette["foreground"]
+    )
+    assert 0 < reach < 1
+    beyond = palette_tokens.mix(palette["background"], palette["neutral"], reach + 0.01)
+    assert checked.contrast(palette["foreground"], beyond) < color_match.MIN_TEXT_CONTRAST
+
+
+def test_a_selected_title_short_of_body_contrast_is_set_bold() -> None:
+    palette = color_match.build_palette_map(TWO_MODE_PALETTE)["dark"]
+    assert checked.contrast("#0f0f0f", "#007c9a") < color_match.MIN_TEXT_CONTRAST
+    assert patch_qutebrowser.tab_settings(palette)["c.fonts.tabs.selected"].startswith("bold ")
+
+    strong = {**TWO_MODE_PALETTE["dark"], "highlight": "#86bace"}
+    palette = color_match.build_palette_map({"dark": strong, "light": strong})["dark"]
+    assert "c.fonts.tabs.selected" not in patch_qutebrowser.tab_settings(palette)
+
+
+def test_the_load_stripe_ends_in_the_tokens_named_for_it() -> None:
+    drawn = tabs("dark")
+    assert drawn["indicator.stop"] == TWO_MODE_PALETTE["dark"]["success"]
+    assert drawn["indicator.error"] == TWO_MODE_PALETTE["dark"]["failure"]
+
+
+# A palette without the tokens the scheme is built from keeps the plain match, not a crash.
+def test_a_palette_without_the_scheme_tokens_falls_back_to_matching() -> None:
+    sparse = {"background": "#0f0f0f", "foreground": "#e3e3e3"}
+    palette = color_match.build_palette_map({"dark": sparse, "light": sparse})["dark"]
+    assert patch_qutebrowser.tab_settings(palette) == {}
+    assert tabs("dark", {"dark": sparse, "light": sparse})["bar.bg"] in sparse.values()
+
+
+# ----------------------------------------------------------------------- the reference match
+#
+# qutebrowser's stock chrome is a dark one: black statusbar, dark completion popup. Matching
+# it against the light palette preserves that lightness -- stock `black` lands on the light
+# *foreground* -- so light mode shipped a dark browser. The defaults are therefore matched
+# against the dark palette to decide the token, and written in the active mode's colours.
+
+
+
+def test_light_mode_inverts_the_stock_dark_chrome() -> None:
+    """Stock `black` is the *background* token, so light mode paints the statusbar light."""
+    configuration = {"state": {"theme": "light"}, "palette": TWO_MODE_PALETTE}
+    settings = patch_qutebrowser.theme_settings(configuration, "light")
+    assert settings["c.colors.statusbar.normal.bg"] == "#e3e3e3"
+    assert settings["c.colors.statusbar.normal.fg"] in ("#0f0f0f", "#000000")
+
+
+def test_dark_mode_keeps_the_dark_chrome() -> None:
+    configuration = {"state": {"theme": "dark"}, "palette": TWO_MODE_PALETTE}
+    settings = patch_qutebrowser.theme_settings(configuration, "dark")
+    assert settings["c.colors.statusbar.normal.bg"] == "#0f0f0f"
+
+
+def test_every_light_value_comes_from_the_light_palette() -> None:
+    """A dark hex in a light theme is the token lookup failing, not a theme choice."""
+    configuration = {"state": {"theme": "light"}, "palette": TWO_MODE_PALETTE}
+    palette = set(TWO_MODE_PALETTE["light"].values())
+    settings = patch_qutebrowser.theme_settings(configuration, "light")
+    assert settings.pop("c.hints.border").split()[-1] in palette
+    for name, value in settings.items():
+        if name in DERIVED:
+            continue
+        for entry in value if isinstance(value, list) else [value]:
+            assert entry in palette, f"{name} = {entry!r} is not in the light palette"
+
+
+@pytest.mark.parametrize("mode", ["dark", "light"])
+def test_a_page_without_a_background_gets_the_light_one(mode: str) -> None:
+    """Such a page's text is the browser's black, so the surface under it must be light.
+
+    Matched like the rest, stock `white` came out as the light theme's darkest grey, and a
+    page that set no colours was black on near-black.
+    """
+    configuration = {"state": {"theme": mode}, "palette": TWO_MODE_PALETTE}
+    settings = patch_qutebrowser.theme_settings(configuration, mode)
+    surface = settings["c.colors.webpage.bg"]
+    assert surface == TWO_MODE_PALETTE["light"]["background"]
+    assert checked.contrast("#000000", surface) >= color_match.MIN_TEXT_CONTRAST
 
 
 # ------------------------------------------------------------------------ the output
@@ -122,7 +367,8 @@ def test_the_generated_module_is_valid_python(configuration: dict) -> None:
 def test_the_generated_module_sets_what_it_mapped(configuration: dict) -> None:
     module = patch_qutebrowser.theme_module(configuration, "dark")
     expected = len(patch_qutebrowser.theme_settings(configuration, "dark"))
-    assert sum(1 for line in module.splitlines() if line.startswith("c.colors.")) == expected
+    # `c.` rather than `c.colors.`: the hint border is a colour that lives under `c.hints`.
+    assert sum(1 for line in module.splitlines() if line.startswith("c.")) == expected
     assert "Generated by helper/patch_qutebrowser.py" in module
 
 
@@ -171,7 +417,7 @@ def test_config_py_keeps_what_is_not_declarative() -> None:
     config = pathlib.Path("configuration/qutebrowser/config.py").read_text()
     assert "c.tabs.padding" in config
     assert "c.colors.webpage.darkmode.enabled" in config
-    assert "config.bind('td'" in config
+    assert 'config.bind("td"' in config
 
 
 def test_the_darkmode_switch_is_not_also_set_by_the_generated_theme(source: str) -> None:
@@ -189,6 +435,9 @@ def test_the_darkmode_switch_is_not_also_set_by_the_generated_theme(source: str)
 
 class _Section:
     """Stands in for qutebrowser's `c`, recording what a config assigns."""
+
+    _applied: dict[str, object]
+    _path: str
 
     def __init__(self, applied: dict, path: str = "") -> None:
         object.__setattr__(self, "_applied", applied)
@@ -260,7 +509,7 @@ def test_config_py_loads_and_sources_the_generated_theme(loaded: tuple) -> None:
 
 
 def test_the_loaded_colours_are_all_well_formed(loaded: tuple) -> None:
-    """`#569c67en` reached a generated theme once, from an alpha slice taken on length."""
+    """An alpha slice taken on length turns a named colour into `#569c67en`."""
     applied, _ = loaded
     for name, value in applied.items():
         if not name.startswith("colors."):
@@ -288,6 +537,9 @@ CONFIG_PY = pathlib.Path(__file__).resolve().parent.parent / "configuration/qute
 
 class Settings:
     """`c`: any attribute path can be read and assigned, and assignments are kept."""
+
+    _path: str
+    assigned: dict[str, object]
 
     def __init__(self, path: str = "") -> None:
         object.__setattr__(self, "_path", path)

@@ -34,9 +34,10 @@ import json
 import os
 import subprocess
 import sys
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
-from libqtile import bar, hook, layout, qtile, widget
+from libqtile import bar, hook, layout, widget
+from libqtile import qtile as started_qtile
 from libqtile.config import (
     Click,
     Drag,
@@ -51,6 +52,13 @@ from libqtile.config import (
 from libqtile.lazy import lazy
 from libqtile.log_utils import logger
 
+if TYPE_CHECKING:
+    from libqtile.core.manager import Qtile
+
+# libqtile types this as a window manager that may not have started. A configuration is only
+# ever loaded by one that has.
+qtile: Qtile = cast("Qtile", started_qtile)
+
 #: This file's repository, resolved through the ~/.config/qtile symlink qtile loads it
 #: through, so the hooks below can reach helper/ without depending on where it was cloned.
 REPOSITORY_ROOT = os.path.dirname(
@@ -64,10 +72,10 @@ HELPER_DIRECTORY = os.path.join(REPOSITORY_ROOT, "helper")
 sys.path.insert(0, HELPER_DIRECTORY)
 
 # A reload re-executes this file and the modules under ~/.config/qtile, and nothing else: a
-# helper/ module stays at whatever version qtile *started* with. Once that meant a new
-# function in symbols.py did not exist as far as this file was concerned, and every reload
-# was refused as a configuration error until a full restart. Reversed, because a module's
-# own imports enter sys.modules after it, so dependencies are refreshed before dependants.
+# helper/ module stays at whatever version qtile *started* with. A function added to one
+# would not exist as far as this file is concerned, and every reload would be refused as a
+# configuration error until a full restart. Reversed, because a module's own imports enter
+# sys.modules after it, so dependencies are refreshed before dependants.
 for _module in reversed(list(sys.modules.values())):
     _origin = getattr(_module, "__file__", None)
     if _origin and os.path.dirname(os.path.realpath(_origin)) == HELPER_DIRECTORY:
@@ -90,15 +98,19 @@ except ImportError:
 except redis.exceptions.ConnectionError:
     r = None
 
+import palette_tokens
+import shared.desktop_window
 import shared.hover_bar
 import shared.idle_guard
 import shared.launcher
 import shared.monitors
+import shared.screens
 import shared.screenshot
 import shared.session
 import shared.task_list
 import symbols as vocabulary
 import widgets.audio
+import widgets.backlight
 import widgets.bluetooth
 import widgets.broadcast
 import widgets.claude_usage
@@ -108,6 +120,7 @@ import widgets.service_state
 import widgets.updates
 import widgets.vpn
 
+configuration: dict[str, Any]
 try:
     with open(os.path.expanduser("~/.config/config.json"), encoding="utf-8") as handle:
         configuration = json.load(handle)
@@ -118,10 +131,13 @@ except FileNotFoundError:
 
 theme = configuration["state"]["theme"]
 
-# Outline the screen that currently has focus. Set the width to 0 to switch the whole
-# feature off: no extra bars are constructed, the top bar keeps its original geometry, and
-# the hooks below are never registered.
-FOCUS_BORDER_WIDTH = 3
+# A configuration installed before the palette gained its surface greys has no `surface`
+# for the task list to read. Completed here rather than left to raise, because this file
+# runs from the working tree: the code is updated by a pull and the configuration only by
+# `install.py --migrate`, and between the two a KeyError would drop qtile to its defaults.
+configuration["palette"] = palette_tokens.complete(configuration["palette"])
+
+FOCUS_BORDER_WIDTH = 3 if len(configuration["monitors"]) > 1 else 0
 FOCUS_BORDER_ACTIVE = configuration["palette"][theme]["highlight"]
 FOCUS_BORDER_INACTIVE = configuration["palette"][theme]["background"]
 
@@ -144,6 +160,13 @@ icons = {
 }
 
 
+#: This machine's calibrated backlight level, which the backlight cell measures against;
+#: per host, beside the ICC profiles it was calibrated with. See configuration/hardware/.
+BACKLIGHT_TARGET = widgets.backlight.read_target(
+    os.path.join(REPOSITORY_ROOT, "configuration", "hardware", "backlight.json")
+)
+
+
 #: The power menu's entries and actions, as a rofi script mode; see the script itself.
 POWER_MENU = os.path.join(REPOSITORY_ROOT, "configuration", "rofi", "power-menu.sh")
 
@@ -154,11 +177,20 @@ def open_launcher(qtile: Any, mode: str, script: str | None = None) -> None:
     screen = qtile.current_screen
     edges = [edge.size if edge is not None else 0 for edge in (screen.left, screen.right)]
     top = screen.top.size + screen.top.border_width[0] if screen.top is not None else 0
+    output = screen.output.port if screen.output else None
+    # The size the bar on this screen is written in. A screen this configuration has no
+    # geometry for keeps the theme's size.
+    font = (
+        shared.launcher.Font(configuration["font"]["family"], font_units(output))
+        if output is not None and output in configuration["monitors"]
+        else None
+    )
     qtile.spawn(shared.launcher.rofi_command(
         mode,
-        screen.output.port if screen.output else None,
+        output,
         shared.launcher.Clearance(screen.width, top, *edges),
         script,
+        font,
     ))
 
 
@@ -175,6 +207,12 @@ def take_screenshot(qtile: Any, kind: str) -> None:
         shared.screenshot.Geometry(screen.width, screen.height, screen.x, screen.y),
         window.wid if window is not None else None,
     ))
+
+
+@lazy.function
+def toggle_desktop_widgets(qtile: Any) -> None:
+    """Draw every desktop widget focused, or stop; see ``shared.desktop_window``."""
+    shared.desktop_window.toggle_called()
 
 
 keys = [
@@ -321,14 +359,22 @@ keys = [
         [mod], "Escape", open_launcher("power", POWER_MENU),
         desc="Power menu: lock, suspend, log out, reboot, shut down",
     ),
+    # Beside mod+d, which moves a window to a group, and not in its way: that one is a
+    # chord, and shift makes this another key.
     Key(
-        [],
+        [mod, "shift"], "d", toggle_desktop_widgets(),
+        desc="Show every desktop widget focused, with its card and its text; again to stop",
+    ),
+    # With mod: a bare F1 is help and a bare F2 is rename in most applications, and a key
+    # the window manager takes never reaches them.
+    Key(
+        [mod],
         "F1",
         lazy.group["kitty"].dropdown_toggle("vim"),
         desc="Toggle vim scratchpad",
     ),
     Key(
-        [],
+        [mod],
         "F2",
         lazy.group["kitty"].dropdown_toggle("pulsemixer"),
         desc="Toggle pulsemixer scratchpad",
@@ -393,48 +439,21 @@ groups += [
 ]
 
 
-#: A hotplug raises several screen-change events in quick succession as outputs settle, and
-#: each reload tears the bar down and builds it again. Coalescing them into one reload is the
-#: difference between a flicker and a stutter.
+#: How long the outputs are given to settle after a monitor is plugged in or unplugged,
+#: and how long a reload that failed is left before it is tried again.
 SCREEN_SETTLE_SECONDS = 1.0
 
+#: How many times a reload for new monitors is tried before it is left to a restart.
+SCREEN_RELOAD_ATTEMPTS = 5
 
-class _ScreenChange:
-    """Whether a reload is already scheduled.
 
-    An attribute rather than a module global so the handler can set it without rebinding a
-    name it does not own -- which is the thing that makes module state hard to follow.
+def rescale_configurations() -> None:
+    """Rewrite the configurations that scale to the display, for the monitors there are now.
+
+    The X server's DPI, which the patcher also hands to the server, rofi's width and dunst's
+    offset. The running programs are not reloaded: qtile is, by what calls this, and letting
+    the patcher do it too would reload it twice.
     """
-
-    pending = False
-
-
-@hook.subscribe.screen_change
-def handle_screen_change(event: object) -> None:
-    """Re-read the monitors when one is plugged in or unplugged.
-
-    Every size here is derived from monitor geometry, and that geometry was read once by
-    install.py -- so without this a new display got the old display's scaling factor until
-    somebody restarted qtile.
-    """
-    if _ScreenChange.pending:
-        return
-    _ScreenChange.pending = True
-    qtile.call_later(SCREEN_SETTLE_SECONDS, apply_screen_change)
-
-
-def apply_screen_change() -> None:
-    """Record the new layout and rebuild against it, if anything actually changed."""
-    _ScreenChange.pending = False
-
-    if not shared.monitors.refresh():
-        # The event fires for changes that are not a plug or an unplug. Reloading anyway
-        # would drop the bar every time a resolution was queried.
-        return
-
-    # Rewrite the configurations that scale to the display -- the X server's DPI, rofi's
-    # width, dunst's offset -- without reloading the running programs: this function restarts
-    # qtile a line later, and letting the patcher do it too would restart it twice.
     subprocess.Popen(
         args=[
             "python",
@@ -442,8 +461,28 @@ def apply_screen_change() -> None:
             "--no-reload",
         ]
     )
-    logger.warning("Monitor layout changed; reloading the configuration.")
-    qtile.reload_config()
+
+
+screen_changes = shared.screens.Changes(
+    changed=shared.monitors.refresh,
+    rescale=rescale_configurations,
+    # Read once the reload has run this file again, in the same namespace: by then the
+    # names are the new configuration's.
+    layout=lambda: (len(configuration["monitors"]), len(subscript_characters)),
+    settle=SCREEN_SETTLE_SECONDS,
+    attempts=SCREEN_RELOAD_ATTEMPTS,
+)
+
+
+@hook.subscribe.screen_change
+def handle_screen_change(event: object) -> None:
+    """Re-read the monitors when one is plugged in or unplugged; see ``shared.screens``.
+
+    Every size here is derived from monitor geometry, which install.py reads once -- so
+    without this a new display gets the old display's scaling factor until somebody restarts
+    qtile.
+    """
+    screen_changes.notice(qtile)
 
 
 @hook.subscribe.startup
@@ -464,67 +503,39 @@ def relabel_groups() -> None:
 
 @hook.subscribe.startup_complete
 def start_session_programs() -> None:
-    """Start the programs that could not start before qtile did; see ``shared.session``."""
+    """Start guarded session programs; see ``shared.session``."""
     for name in shared.session.start_programs():
         logger.info(f"Started {name}.")
 
 
-class _IdleGuard:
-    """State for the idle guard, in a class for the reason ``_ScreenChange`` is.
-
-    ``timeout`` is read once, at startup, rather than written down again here: ~/.xinitrc
-    has already set it by then, so this is the value this machine was configured with and
-    there is no second copy of it to drift.
-    """
-
-    timeout: int | None = None
-    running = False
+@hook.subscribe.startup_complete
+def start_desktop_widgets() -> None:
+    """Start what is drawn on the desktop; see ``shared.session`` and ``desktop/``."""
+    for name in shared.session.start_desktop_widgets():
+        logger.info(f"Started the desktop widget {name}.")
 
 
 @hook.subscribe.startup_complete
 def start_idle_guard() -> None:
     """Begin watching the X idle counter; see ``shared.idle_guard`` for why it needs one."""
-    if _IdleGuard.running:
-        return
-    _IdleGuard.running = True
-    _IdleGuard.timeout = shared.idle_guard.screensaver_timeout()
-    if not _IdleGuard.timeout:
-        logger.warning(
-            "The X screen saver timeout is 0 at startup: this session will not lock itself. "
-            "Set it in ~/.xinitrc with `xset s <seconds>`."
-        )
-    qtile.call_later(shared.idle_guard.CHECK_SECONDS, run_idle_guard)
-
-
-def run_idle_guard() -> None:
-    """Reset the idle counter while anything is inhibiting, then look again later."""
-    restored, inhibitors = shared.idle_guard.guard(_IdleGuard.timeout)
-    if restored:
-        logger.warning(
-            f"The X screen saver timeout had been set to 0; restored it to "
-            f"{_IdleGuard.timeout}s. Something disabled this session's automatic lock."
-        )
-    if inhibitors:
-        logger.info(f"Holding the screen awake for: {', '.join(w for w, _ in inhibitors)}.")
-    qtile.call_later(shared.idle_guard.CHECK_SECONDS, run_idle_guard)
+    shared.idle_guard.start(qtile)
 
 
 @hook.subscribe.startup_complete
 def send_to_screens() -> None:
-    for m, _ in enumerate(configuration["monitors"]):
-        for i in range(
-            1 + m * len(subscript_characters),
-            len(subscript_characters) + m * len(subscript_characters) + 1,
-        ):
-            qtile.groups_map[str(i)].toscreen(m)
-        qtile.groups_map[str(1 + m * len(subscript_characters))].toscreen(m)
+    """Start every monitor on the first of its own groups.
+
+    Only the monitors that are lit: the dock's are recorded from the session before and come
+    up seconds after qtile does, and the reload that follows places their groups.
+    """
+    shared.screens.reset_groups(qtile, len(configuration["monitors"]), len(subscript_characters))
 
 
-group_chords = []
-group_chords_move = []
+group_chords: list[Key | KeyChord] = []
+group_chords_move: list[Key | KeyChord] = []
 for m, monitor in enumerate(configuration["monitors"]):
-    tmp = []
-    tmp_move = []
+    tmp: list[Key | KeyChord] = []
+    tmp_move: list[Key | KeyChord] = []
     for i in range(
         1 + m * len(subscript_characters),
         len(subscript_characters) + 1 + m * len(subscript_characters),
@@ -557,7 +568,7 @@ for m, monitor in enumerate(configuration["monitors"]):
         )
     )
 
-tmp_focus = []
+tmp_focus: list[Key | KeyChord] = []
 for m, monitor in enumerate(configuration["monitors"]):
     tmp_focus.append(
         Key(
@@ -669,6 +680,29 @@ wallpaper = configuration["wallpapers"].get(
 )
 
 
+def font_units(monitor: str, units: float = 1) -> int:
+    """``units`` font sizes on ``monitor``, in pixels: what every size in a bar derives from."""
+    return round(
+        configuration["monitors"][monitor]["scaling_factor"] * configuration["font"]["size"] * units
+    )
+
+
+def cell(monitor: str) -> dict[str, Any]:
+    """What every cell fed by the backend is built with: the vocabulary it draws from, the
+    client it reads its stream through, and the font size on ``monitor``.
+
+    Passed as ``**cell(monitor)`` and not through a function that builds the widget, so
+    each widget stays the call its colours are passed to: ``helper/list_palette.py`` and
+    ``tests/test_widget_roles.py`` both read them there.
+    """
+    return {"symbols": SYMBOLS, "r": r, "fontsize": font_units(monitor)}
+
+
+def gap(monitor: str) -> widget.Spacer:
+    """The space between two cells of a bar: one font size."""
+    return widget.Spacer(length=font_units(monitor))
+
+
 def focus_border_size(monitor: str) -> int:
     """Outline thickness for one monitor, scaled like every other measurement here."""
     scaled = round(configuration["monitors"][monitor]["scaling_factor"] * FOCUS_BORDER_WIDTH)
@@ -697,10 +731,14 @@ def highlight_focused_screen() -> None:
             FOCUS_BORDER_ACTIVE if screen is qtile.current_screen else FOCUS_BORDER_INACTIVE
         )
         # The top edge is the main bar's own border; the other three are dedicated bars.
-        if screen.top is not None:
+        if isinstance(screen.top, bar.Bar):
             screen.top.border_color = [colour] * 4
             screen.top.draw()
-        for edge in (screen.bottom, screen.left, screen.right):
+        if isinstance(screen.bottom, shared.task_list.SecondaryTaskBar):
+            screen.bottom.set_outline_color(colour)
+            screen.bottom.draw()
+        edges: list[Any] = [screen.left, screen.right]
+        for edge in edges:
             if edge is not None:
                 edge.background = colour
                 edge.draw()
@@ -714,49 +752,55 @@ if FOCUS_BORDER_WIDTH:
     # outlined no screen at all until focus next changed.
     hook.subscribe.startup(highlight_focused_screen)
 
+
+def task_list_for_monitor(monitor: str) -> shared.task_list.CentredTaskList:
+    return shared.task_list.CentredTaskList(
+        icon_size=0,
+        highlight_method="block",
+        borderwidth=0,
+        border=configuration["palette"][theme]["highlight"],
+        markup_focused="<span foreground='" + configuration["palette"][theme]["background"] + "'>{}</span>",
+        # Inactive windows get a block of their own, a step off the bar's colour, so each
+        # one's extent is visible; their text is `foreground` because `neutral` -- legible
+        # on the bar itself -- drops under 3:1 on that block.
+        unfocused_border=configuration["palette"][theme]["surface"],
+        # A window asking for attention stays an inactive cell and its title takes the
+        # accent. Filling the block as well would draw it exactly like the focused window,
+        # and with no window borders that block is the only thing saying where focus is.
+        urgent_border=configuration["palette"][theme]["surface"],
+        markup_urgent=(
+            "<span foreground='" + configuration["palette"][theme]["highlight"]
+            + "' weight='bold'>{}</span>"
+        ),
+        foreground=configuration["palette"][theme]["foreground"],
+        fontsize=font_units(monitor),
+        padding_x=font_units(monitor),
+    )
+
+
 screens = [
     Screen(
-        top=shared.hover_bar.HoverBar(
+        top=shared.task_list.AdaptiveTaskBar(
             [
                 widget.TextBox(
                     f"{icons['monitor']}{subscript_characters[m]}",
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.broadcast.WidgetBroadcast(
-                    symbols=SYMBOLS,
-                    r=r,
-                    notification_color=configuration["palette"][theme]["notification"],
-                    warning_color=configuration["palette"][theme]["warning"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    highlight_color=configuration["palette"][theme]["highlight"],
                     update_interval=1,
+                    **cell(monitor),
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widget.GroupBox(
                     highlight_method="text",
-                    urgent_alert_method="text",
+                    # Outlined, not recoloured: the group on screen is already the one
+                    # label drawn in `highlight`, and a second would not say which is which.
+                    urgent_alert_method="border",
                     hide_unused=False,
                     markup=True,
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     visible_groups=list(
                         map(
                             str,
@@ -773,224 +817,99 @@ screens = [
                     this_current_screen_border=configuration["palette"][theme][
                         "highlight"
                     ],
-                    urgent_text=configuration["palette"][theme]["notification"],
-                    urgent_border=configuration["palette"][theme]["notification"],
+                    urgent_border=configuration["palette"][theme]["highlight"],
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
-                widget.Prompt(
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
-                shared.task_list.CentredTaskList(
-                    icon_size=0,
-                    highlight_method="block",
-                    borderwidth=0,
-                    border=configuration["palette"][theme]["highlight"],
-                    urgent_border=configuration["palette"][theme]["notification"],
-                    markup_focused="<span foreground='"
-                    + configuration["palette"][theme]["background"]
-                    + "'>{}</span>",
-                    foreground=configuration["palette"][theme]["neutral"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
-                    padding_x=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
-                ),
+                gap(monitor),
+                task_list_for_monitor(monitor),
                 widget.Chord(
-                    chords_colors={
-                        "launch": (
-                            configuration["palette"][theme]["highlight"],
-                            configuration["palette"][theme]["foreground"],
-                        ),
-                    },
                     name_transform=lambda name: name.upper(),
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                 ),
                 # StatusNotifier, not Systray. The two are different protocols: Systray is
                 # XEmbed, where the application docks its own X window in the bar, and
                 # StatusNotifier is the freedesktop D-Bus specification. inhibit-bridge
                 # publishes org.kde.StatusNotifierItem and needs a host to register with --
-                # with only a Systray in the bar it logged "systray error: failed to
-                # register: The name is not activatable" and showed nothing.
+                # with only a Systray in the bar it logs "systray error: failed to
+                # register: The name is not activatable" and shows nothing.
                 #
                 # On every bar, unlike Systray, which qtile allows only once: the host behind
                 # this widget is a module-level singleton that every instance shares, so the
                 # tray is reachable from whichever monitor is in front of you.
                 widget.StatusNotifier(
-                    icon_size=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
-                    padding=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                        * 0.5
-                    ),
+                    icon_size=font_units(monitor),
+                    padding=font_units(monitor, 0.5),
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.claude_usage.WidgetClaudeUsage(
-                    symbols=SYMBOLS,
-                    r=r,
-                    warning_color=configuration["palette"][theme]["warning"],
+                    strings=STRINGS,
                     notification_color=configuration["palette"][theme]["notification"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    highlight_color=configuration["palette"][theme]["highlight"],
+                    warning_color=configuration["palette"][theme]["warning"],
                     update_interval=5,
+                    **cell(monitor),
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.audio.WidgetAudio(
-                    symbols=SYMBOLS,
-                    r=r,
                     notification_color=configuration["palette"][theme]["notification"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
                     update_interval=0.1,
+                    **cell(monitor),
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.bluetooth.WidgetBluetooth(
-                    symbols=SYMBOLS,
-                    r=r,
                     devices=vocabulary.bluetooth_devices(configuration, SYMBOLS),
-                    warning_color=configuration["palette"][theme]["warning"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    highlight_color=configuration["palette"][theme]["highlight"],
+                    surface_color=configuration["palette"][theme]["surface"],
                     update_interval=1,
+                    **cell(monitor),
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.updates.WidgetUpdates(
-                    symbols=SYMBOLS,
-                    r=r,
-                    notification_color=configuration["palette"][theme]["highlight"],
-                    warning_color=configuration["palette"][theme]["notification"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    notification_color=configuration["palette"][theme]["notification"],
+                    highlight_color=configuration["palette"][theme]["highlight"],
                     update_interval=1,
+                    **cell(monitor),
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
+                gap(monitor),
+                widgets.backlight.WidgetBacklight(
+                    target=BACKLIGHT_TARGET,
+                    notification_color=configuration["palette"][theme]["notification"],
+                    update_interval=1,
+                    **cell(monitor),
                 ),
+                gap(monitor),
                 widgets.power_supply.WidgetPowerSupply(
-                    symbols=SYMBOLS,
-                    r=r,
-                    warning_color=configuration["palette"][theme]["warning"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    strings=STRINGS,
+                    highlight_color=configuration["palette"][theme]["highlight"],
+                    surface_color=configuration["palette"][theme]["surface"],
                     update_interval=1,
+                    **cell(monitor),
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.location.WidgetLocation(
-                    symbols=SYMBOLS,
-                    r=r,
-                    notification_color=configuration["palette"][theme]["highlight"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    notification_color=configuration["palette"][theme]["notification"],
                     update_interval=1,
+                    **cell(monitor),
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widgets.vpn.WidgetVPN(
-                    symbols=SYMBOLS,
-                    r=r,
-                    warning_color=configuration["palette"][theme]["warning"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    notification_color=configuration["palette"][theme]["notification"],
                     update_interval=1,
+                    **cell(monitor),
                 ),
-                widget.Spacer(
-                    length=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
-                ),
+                gap(monitor),
                 widget.Clock(
                     format="%Y-%m-%d %a %H:%M:%S",
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
-                ),
-                widget.Chord(
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    )
+                    fontsize=font_units(monitor),
                 ),
                 widgets.service_state.WidgetServiceState(
                     symbols=SYMBOLS,
                     service="backend.service",
                     warning_color=configuration["palette"][theme]["warning"],
-                    fontsize=round(
-                        configuration["monitors"][monitor]["scaling_factor"]
-                        * configuration["font"]["size"]
-                    ),
+                    fontsize=font_units(monitor),
                     update_interval=1,
                 ),
             ],
-            size=round(
-                configuration["monitors"][monitor]["scaling_factor"]
-                * configuration["font"]["size"]
-                * 2.75
-            ),
+            size=font_units(monitor, 2.75),
             margin=[0, 0, 0, 0],
             background=configuration["palette"][theme]["background"],
             # North, east and west only: the south edge of the bar is interior to the
@@ -1001,8 +920,19 @@ screens = [
                 else 0
             ),
             border_color=FOCUS_BORDER_INACTIVE,
+            minimum_task_width=font_units(monitor, 18),
         ),
-        bottom=focus_border_bar(monitor) if FOCUS_BORDER_WIDTH else None,
+        bottom=shared.task_list.SecondaryTaskBar(
+            [task_list_for_monitor(monitor)],
+            size=font_units(monitor, 2.75),
+            background=configuration["palette"][theme]["background"],
+            border_width=(
+                [focus_border_size(monitor)] * 4
+                if FOCUS_BORDER_WIDTH else 0
+            ),
+            border_color=FOCUS_BORDER_INACTIVE,
+            outline_size=focus_border_size(monitor) if FOCUS_BORDER_WIDTH else 0,
+        ),
         left=focus_border_bar(monitor) if FOCUS_BORDER_WIDTH else None,
         right=focus_border_bar(monitor) if FOCUS_BORDER_WIDTH else None,
         background=configuration["palette"][theme]["background"],

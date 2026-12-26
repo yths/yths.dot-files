@@ -9,8 +9,8 @@ ways round.
 
 Four views, emitted as markdown:
 
-1. **Palette** -- the active ``token -> hex`` table (light/dark) read from
-   ``~/.config/config.json``.
+1. **Palette** -- the ``token -> hex`` table (light/dark) of the bundle ``setup.toml``
+   configures.
 2. **Theme value -> usage** -- for each value a theme sets, every field that carries it.
    Answers "if I change ``highlight``, what moves?"
 3. **Configuration file -> theme values** -- for each generated file, what it carries and
@@ -27,24 +27,25 @@ explicitly rather than inferred, and ``tests/test_list_palette.py`` cross-checks
 map against what the patchers actually write:
 
 - web-greeter's font size is **pinned** by ``theme.json#font_overrides``, not themed.
-- plymouth always renders the **dark** variant, whatever ``state.theme`` holds.
+- plymouth and web-greeter always render the **dark** variant, whatever ``state.theme`` holds.
 
 ``generate_markdown`` returns the body that ``gendocs.py`` injects into
 ``docs/palette-reference.md``; running the module prints the same body, and ``--value`` /
-``--app`` / ``--file`` narrow it to one lookup. The usage map is repo-derived and identical
-on every machine; the hex values and ΔE distances reflect the active install.
+``--app`` / ``--file`` narrow it to one lookup. Everything is repo-derived -- the usage map
+from the patcher sources, the hex values and ΔE distances from the configured bundle -- so the
+output is identical on every clone, whichever theme that machine is running.
 """
 
 import argparse
 import ast
 import json
 import os
-import pickle
 import re
 import sys
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from markdown_table import cell
 from utils import read_setup
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -60,26 +61,22 @@ except ImportError:
     _HAVE_COLOUR = False
 
 
-def _escape(text: str) -> str:
-    return str(text).replace("|", "\\|").replace("\n", " ").strip()
-
-
 def _load_active_config() -> dict | None:
     """The palette this document describes: the configured bundle's, not the active install's.
 
-    It used to read ``~/.config/config.json``, which made every hex value and every ΔE a fact
-    about whichever theme this machine happened to be running -- so switching themes left the
-    generated block stale and the pre-commit hook refusing the next commit until somebody
-    regenerated it with their own theme's colours. Reading the bundle ``setup.toml`` configures
-    makes the block the same on every clone, the way ``list_color_distance`` already does.
+    Read from ``~/.config/config.json``, every hex value and every ΔE would be a fact about
+    whichever theme this machine happens to be running: switching themes would leave the
+    generated block stale, and the pre-commit hook refusing the next commit. Reading the
+    bundle ``setup.toml`` configures makes the block the same on every clone, the way
+    ``list_color_distance`` does.
 
-    The shape is still a configuration dict, because everything below indexes it that way.
+    The shape is a configuration dict, because everything below indexes it that way.
     """
     try:
         setup = read_setup()
-        path = REPO_ROOT / "assets" / setup["desktop"]["theme"] / "palette.pkl"
-        with path.open("rb") as handle:
-            return {"palette": pickle.load(handle), "state": {"theme": "dark"}}
+        path = REPO_ROOT / "assets" / setup["desktop"]["theme"] / "palette.json"
+        palette = json.loads(path.read_text(encoding="utf-8"))
+        return {"palette": palette, "state": {"theme": "dark"}}
     except (OSError, KeyError):
         return None
 
@@ -87,7 +84,7 @@ def _load_active_config() -> dict | None:
 # ------------------------------------------------------------------ palette table
 
 
-def _palette_section(config: dict) -> str:
+def _palette_section(config: dict | None) -> str:
     lines = ["### Palette (the bundle `setup.toml` configures)", ""]
     if not config or "palette" not in config:
         lines.append(
@@ -103,8 +100,8 @@ def _palette_section(config: dict) -> str:
     lines.append("| --- | --- | --- |")
     for token in tokens:
         lines.append(
-            f"| `{_escape(token)}` | `{_escape(light.get(token, '—'))}` "
-            f"| `{_escape(dark.get(token, '—'))}` |"
+            f"| `{cell(token)}` | `{cell(light.get(token, '—'))}` "
+            f"| `{cell(dark.get(token, '—'))}` |"
         )
     lines.append("")
     lines.append(
@@ -138,7 +135,6 @@ HOW_DIRECT = "direct"
 HOW_EMBEDDED = "embedded"
 HOW_ALIASED = "via role"
 HOW_PINNED = "pinned"
-HOW_NEAREST = "nearest match"
 HOW_RENDERED = "rendered"
 
 #: Where each extracted function's output lands. Keyed by ``(module stem, function)`` rather
@@ -147,6 +143,7 @@ HOW_RENDERED = "rendered"
 #: into fiction the way a hand-written table otherwise would.
 TARGETS: dict[tuple[str, str], str] = {
     ("patch_kitty", "kitty_configuration"): "~/.config/kitty/kitty.conf",
+    ("patch_btop", "btop_theme"): "~/.config/btop/themes/palette.theme",
     ("patch_lock", "lock_environment"): "~/.config/lock/environment",
     ("patch_tmux", "patch_tmux"): "~/.config/tmux/tmux.conf",
     ("patch_starship", "patch_starship"): "~/.config/starship.toml",
@@ -162,6 +159,7 @@ TARGETS: dict[tuple[str, str], str] = {
 #: The app each patcher module configures, for the ``app`` column.
 APPS: dict[str, str] = {
     "patch_kitty": "kitty",
+    "patch_btop": "btop",
     "patch_lock": "lock",
     "patch_tmux": "tmux",
     "patch_starship": "starship",
@@ -257,7 +255,7 @@ def _aliases(function: ast.AST) -> dict[str, list[str]]:
     """Locals that stand for a path into ``configuration``, so ``palette["x"]`` resolves.
 
     ``palette = configuration["palette"][theme]`` is the one that matters; the same pass
-    picks up ``two_step = plymouth_configuration["two-step"]``, which is what lets a field
+    picks up ``settings = plymouth_configuration["script"]``, which is what lets a field
     be reported under its INI section.
     """
     found: dict[str, list[str]] = {}
@@ -413,7 +411,7 @@ def _function_records(
                     target=target,
                     key=field,
                     how=", ".join(steps) or HOW_DIRECT,
-                    source=f"helper/{stem}.py:{node.lineno}",
+                    source=f"helper/{stem}.py",
                 )
             )
     return records
@@ -427,12 +425,14 @@ def _child_of(node: ast.AST, holder: ast.AST, parents: dict[ast.AST, ast.AST]) -
     return current
 
 
-def _module_constant(tree: ast.AST, name: str) -> Any | None:
+def _module_constant(tree: ast.Module, name: str) -> Any | None:
     """A module-level literal, so a table like ``ANSI_SLOTS`` is read rather than restated."""
     for node in tree.body:
         if isinstance(node, ast.Assign | ast.AnnAssign):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             if any(isinstance(t, ast.Name) and t.id == name for t in targets):
+                if node.value is None:
+                    return None
                 try:
                     return ast.literal_eval(node.value)
                 except ValueError:
@@ -440,7 +440,7 @@ def _module_constant(tree: ast.AST, name: str) -> Any | None:
     return None
 
 
-def _module_numbers(tree: ast.AST) -> dict[str, float]:
+def _module_numbers(tree: ast.Module) -> dict[str, float]:
     """Module-level numeric constants, so a named ratio prints as the number it is."""
     numbers = {}
     for node in tree.body:
@@ -459,8 +459,10 @@ def _module_numbers(tree: ast.AST) -> dict[str, float]:
 #: Patchers that pin the palette variant instead of following ``state.theme``. The walker
 #: cannot see this: ``render_theme(configuration, staged, PALETTE_VARIANT, name)`` passes the
 #: variant as an argument, so inside the function it is an ordinary parameter. Declared here
-#: with the fact it stands for, and asserted in tests/test_list_palette.py.
-PINNED_VARIANT: dict[str, str] = {"patch_plymouth": "dark"}
+#: with the fact it stands for, and asserted in tests/test_list_palette.py. web-greeter's
+#: records come from its theme manifests rather than ``_patcher_records``, which reads this
+#: entry itself.
+PINNED_VARIANT: dict[str, str] = {"patch_plymouth": "dark", "patch_web_greeter": "dark"}
 
 
 def _patcher_records(stem: str) -> list[Usage]:
@@ -492,7 +494,7 @@ def _patcher_records(stem: str) -> list[Usage]:
 # ``ANSI_SLOTS`` shows up in this report without anything below changing.
 
 
-def _kitty_ansi(tree: ast.AST) -> list[Usage]:
+def _kitty_ansi(tree: ast.Module) -> list[Usage]:
     """kitty's sixteen ANSI slots: slot *i* takes the first token, slot *i + 8* the second."""
     slots = _module_constant(tree, "ANSI_SLOTS") or ()
     records = []
@@ -511,7 +513,7 @@ def _kitty_ansi(tree: ast.AST) -> list[Usage]:
     return records
 
 
-def _gtk_roles(tree: ast.AST) -> list[Usage]:
+def _gtk_roles(tree: ast.Module) -> list[Usage]:
     """gtk names a role per token, then aliases libadwaita's own colours onto the roles."""
     roles = _module_constant(tree, "ROLES") or {}
     adwaita = _module_constant(tree, "ADWAITA_COLOURS") or {}
@@ -539,7 +541,7 @@ def _gtk_roles(tree: ast.AST) -> list[Usage]:
     return records
 
 
-def _plymouth_assets(tree: ast.AST) -> list[Usage]:
+def _plymouth_assets(tree: ast.Module) -> list[Usage]:
     """The boot splash's images are re-rendered per token, always from the dark palette."""
     target = TARGETS[("patch_plymouth", "render_assets")]
     records = []
@@ -559,7 +561,7 @@ EXPANDERS = {
 }
 
 
-def _expanded(stem: str, tree: ast.AST) -> list[Usage]:
+def _expanded(stem: str, tree: ast.Module) -> list[Usage]:
     expander = EXPANDERS.get(stem)
     return expander(tree) if expander else []
 
@@ -589,8 +591,10 @@ def _qtile_records() -> list[Usage]:
             for lineno, value in _qtile_values(keyword.value):
                 seen.setdefault((f"{consumer}({keyword.arg}=)", value, target), lineno)
     return [
-        Usage(value, "qtile", target, key, HOW_DIRECT, f"configuration/qtile/config.py:{lineno}")
-        for (key, value, target), lineno in sorted(seen.items(), key=lambda item: item[1])
+        # In the order the file reads them, and without the line: a number would change
+        # with every edit above it and take this document with it.
+        Usage(value, "qtile", target, key, HOW_DIRECT, "configuration/qtile/config.py")
+        for (key, value, target), _ in sorted(seen.items(), key=lambda item: item[1])
     ]
 
 
@@ -631,7 +635,8 @@ def _web_greeter_records() -> list[Usage]:
         target = f"configuration/web-greeter/themes/{theme_dir.name}/theme.css"
         source = f"configuration/web-greeter/themes/{theme_dir.name}/theme.json"
         records += [
-            Usage(f"palette.{token}", "web-greeter", target, f"--{role}", HOW_DIRECT,
+            Usage(f"palette.{token}", "web-greeter", target, f"--{role}",
+                  f"{HOW_DIRECT}, always {PINNED_VARIANT['patch_web_greeter']}",
                   f"{source}#role_map")
             for role, token in manifest.get("role_map", {}).items()
         ]
@@ -641,13 +646,13 @@ def _web_greeter_records() -> list[Usage]:
             records.append(
                 Usage(f"font.{field}", "web-greeter", target, name,
                       f"{HOW_PINNED} to {overrides[field]}" if pinned else HOW_DIRECT,
-                      f"{source}#font_overrides" if pinned else "helper/patch_web_greeter.py:68")
+                      f"{source}#font_overrides" if pinned else "helper/patch_web_greeter.py")
             )
         if "wallpaper_key" in manifest:
             records.append(
                 Usage(f"wallpapers.{manifest['wallpaper_key']}", "web-greeter", target,
                       "--wallpaper-url", f"{HOW_RENDERED}, symlinked as wallpaper.png",
-                      "helper/patch_web_greeter.py:96")
+                      "helper/patch_web_greeter.py")
             )
     return records
 
@@ -660,8 +665,11 @@ def _web_greeter_records() -> list[Usage]:
 # settings.json.
 
 
-def _vsc_matches(config: dict) -> dict[str, list[tuple[str, str, float]]]:
-    """``mode -> [(vscode key, token, ΔE)]`` for every colour in the stock themes."""
+def _vsc_matches(config: dict | None) -> dict[str, list[tuple[str, str, float | None]]]:
+    """``mode -> [(vscode key, token, ΔE)]`` for every colour in the stock themes.
+
+    A key whose token is declared rather than matched has no distance: ``None``.
+    """
     if not _HAVE_COLOUR or not config or "palette" not in config:
         return {}
     directory = str(REPO_ROOT / "configuration" / "vscode")
@@ -669,25 +677,28 @@ def _vsc_matches(config: dict) -> dict[str, list[tuple[str, str, float]]]:
         defaults = patch_vsc.load_default_themes(directory)
     except OSError:
         return {}
-    palette_map = patch_vsc.build_palette_map(config["palette"])
+    palette_map = color_match.build_palette_map(config["palette"])
     matches = {}
     for mode in patch_vsc.MODES:
-        rows = []
-        for key, value in sorted(defaults[mode].get("colors", {}).items()):
-            if not isinstance(value, str) or not value.startswith("#"):
+        colors = defaults[mode].get("colors", {})
+        declared = patch_vsc.selection_tokens(colors, palette_map[mode])
+        rows: list[tuple[str, str, float | None]] = [
+            (key, token, None) for key, token in declared.items()
+        ]
+        for key, value in colors.items():
+            if key in declared or not isinstance(value, str) or not value.startswith("#"):
                 continue
-            # The engine strips the alpha itself, so this no longer keeps its own copy of
-            # that rule -- which is where the two implementations had drifted.
+            # The engine strips the alpha itself: one copy of that rule, which cannot drift.
             found = color_match.nearest(
                 value, color_match.filter_candidates(key, palette_map[mode])
             )
             if found is not None:
                 rows.append((key, found.label, found.delta))
-        matches[mode] = rows
+        matches[mode] = sorted(rows, key=lambda row: row[0])
     return matches
 
 
-def _vsc_section(config: dict) -> str:
+def _vsc_section(config: dict | None) -> str:
     lines = ["### vscode — perceptual nearest match (`helper/patch_vsc.py`)", ""]
     matches = _vsc_matches(config)
     if not matches:
@@ -700,7 +711,11 @@ def _vsc_section(config: dict) -> str:
         "Every colour in the stock theme is matched against the active palette in CAM16-UCS "
         "and replaced by the nearest token, so these are resolved rather than declared. "
         "`background` is excluded as a candidate for selection, highlight, hover, focus, "
-        "drop, match and range backgrounds, which would otherwise become invisible."
+        "drop, match and range backgrounds, which would otherwise become invisible. "
+        "`surface` and `surface_variant` are candidates for those washes only. What is "
+        "selected where the selecting is happening is the one thing declared: a `highlight` "
+        "block with `background` text where VSCode lets a theme colour the text, `highlight` "
+        "as a wash where it does not. Those rows have no ΔE."
     )
     for mode, rows in matches.items():
         lines += ["", f"#### `{mode}` — {len(rows)} keys "
@@ -708,7 +723,7 @@ def _vsc_section(config: dict) -> str:
         lines.append("| VSCode key | Token | ΔE |")
         lines.append("| --- | --- | --- |")
         lines += [
-            f"| `{_escape(key)}` | `{_escape(token)}` | {delta:.1f} |"
+            f"| `{cell(key)}` | `{cell(token)}` | {'—' if delta is None else f'{delta:.1f}'} |"
             for key, token, delta in rows
         ]
     return "\n".join(lines)
@@ -738,8 +753,8 @@ def _usage_by_value_section(records: list[Usage]) -> str:
         lines += ["", f"#### `{value}`", "", "| App | Target | Field | How | Declared |",
                   "| --- | --- | --- | --- | --- |"]
         lines += [
-            f"| {_escape(r.app)} | `{_escape(r.target)}` | `{_escape(r.key)}` "
-            f"| {_escape(r.how)} | `{_escape(r.source)}` |"
+            f"| {cell(r.app)} | `{cell(r.target)}` | `{cell(r.key)}` "
+            f"| {cell(r.how)} | `{cell(r.source)}` |"
             for r in rows
         ]
     return "\n".join(lines)
@@ -754,7 +769,7 @@ def _usage_by_target_section(records: list[Usage]) -> str:
         lines += ["", f"#### `{target}` ({app})", "", "| Field | Value | How |",
                   "| --- | --- | --- |"]
         lines += [
-            f"| `{_escape(r.key)}` | `{_escape(r.value)}` | {_escape(r.how)} |" for r in rows
+            f"| `{cell(r.key)}` | `{cell(r.value)}` | {cell(r.how)} |" for r in rows
         ]
     return "\n".join(lines)
 
@@ -774,7 +789,7 @@ def _pairs(relative: str, pattern: str) -> list[tuple[str, str]]:
         text = path.read_text()
     except OSError:
         return []
-    return [match.groups() for match in re.finditer(pattern, text, re.MULTILINE)]
+    return [(match.group(1), match.group(2)) for match in re.finditer(pattern, text, re.MULTILINE)]
 
 
 def _dunst_pairs() -> list[tuple[str, str]]:
@@ -807,7 +822,7 @@ DRIFT_TOOLS = [
 ]
 
 
-def _drift_section(config: dict) -> str:
+def _drift_section(config: dict | None) -> str:
     lines = ["### Drift report — hardcoded hex vs. nearest palette token", ""]
     if not config or "palette" not in config:
         lines.append("_No active palette available; skipping reverse-mapping._")
@@ -824,8 +839,9 @@ def _drift_section(config: dict) -> str:
     lines.append("")
 
     exact_lookup = {v.lower(): k for k, v in palette_variant.items()}
-    candidates = (color_match.build_palette_map({"one": palette_variant})["one"]
-                  if _HAVE_COLOUR else None)
+    candidates = (
+        color_match.build_palette_map({"one": palette_variant})["one"] if _HAVE_COLOUR else []
+    )
 
     for tool, rel_path, extractor in DRIFT_TOOLS:
         rows = list(dict.fromkeys(extractor()))
@@ -836,14 +852,14 @@ def _drift_section(config: dict) -> str:
         lines += ["| Local name | Hex | Nearest token | ΔE |", "| --- | --- | --- | --- |"]
         for label, hex_value in rows:
             exact = exact_lookup.get(hex_value.lower())
+            found = color_match.nearest(hex_value, candidates) if candidates else None
             if exact is not None:
                 token, delta = exact, "exact"
-            elif _HAVE_COLOUR:
-                found = color_match.nearest(hex_value, candidates)
+            elif found is not None:
                 token, delta = found.label, f"{found.delta:.1f}"
             else:
                 token, delta = "—", "drift"
-            lines.append(f"| `{_escape(label)}` | `{hex_value}` | `{_escape(token)}` | {delta} |")
+            lines.append(f"| `{cell(label)}` | `{hex_value}` | `{cell(token)}` | {delta} |")
         lines.append("")
     return "\n".join(lines).rstrip()
 

@@ -45,7 +45,7 @@ This section is only required when creating and running the system as a VM with 
 yay -S qemu-base edk2-ovmf
 ```
 
-`yay` is an AUR helper installed in the [final step](#installing-the-aur-helper) of this guide. On a fresh host system, use `pacman -S qemu-base` and install `edk2-ovmf` from AUR separately.
+`yay` is an AUR helper; on a machine set up from this guide, `./bootstrap.sh` installs it. On a fresh host system, use `pacman -S qemu-base` and install `edk2-ovmf` from AUR separately.
 
 Create the disk image:
 
@@ -237,16 +237,19 @@ echo "LANG=en_US.UTF-8" > /etc/locale.conf
 
 ### Configuring the Virtual Console
 
-Adjust the keymap, layout, and font to your preference:
+Adjust the console keymap and font to your preference:
 
 ```bash
 cat > /etc/vconsole.conf << 'EOF'
 KEYMAP=us
-XKBLAYOUT=us
-XKBVARIANT=intl
 FONT=LatGrkCyr-12x22
 EOF
 ```
+
+This configures the text console, not X11. After booting the installed system, desktop
+bootstrap derives an unset X11 layout from this console keymap using `localectl`.
+For a different graphical layout or variant, configure X11 separately; see
+[install.md](install.md#keyboard-layout).
 
 ### Setting the Hostname
 
@@ -343,6 +346,14 @@ Edit `/etc/mkinitcpio.conf`:
   ```
   HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)
   ```
+
+On a laptop with a secondary NVIDIA GPU that hangs the boot under `nouveau` (a ThinkPad T480's
+MX150, for one), blacklist the driver before regenerating; see
+[configuration/hardware/](../configuration/hardware/README.md#modprobe):
+
+```bash
+printf 'blacklist nouveau\noptions nouveau modeset=0\n' > /etc/modprobe.d/blacklist-nouveau.conf
+```
 
 Regenerate the boot images:
 
