@@ -126,6 +126,12 @@ The two modes are mirror images. A token keeps its role and its hue across a the
 and stands as far from the dark background as it did from the light one, which is what keeps
 it recognisable.
 
+One colour gives way to a second demand. What has focus is a filled `highlight` block with
+`background` text on it, and that text has to read, so chromalytica moves the dark
+`highlight` off its mirrored place, lighter, until the pair reaches the contrast its
+parameters ask for: 4.5:1 and a margin of 0.1. The light `highlight` is past it where it
+stands.
+
 The shipped `default` bundle is such a palette, made from chromalytica's proposed
 parameters. `assets/default/chromalytica.toml` records them, and `chromalytica generate`
 makes the same `palette.json` from that file.

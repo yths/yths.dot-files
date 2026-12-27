@@ -98,7 +98,7 @@ A data colour is not a role, and not a spare hue. It is chosen to be told apart 
 
 ## Light vs Dark Variants
 
-Both `light` and `dark` keys must be present with the same token set, data colours included. The active variant is selected by `state.theme` in `~/.config/config.json`. How the two relate is the generator's decision: chromalytica makes them mirror images, so a token has the same saliency against its background in both modes and a role keeps its hue across a theme switch.
+Both `light` and `dark` keys must be present with the same token set, data colours included. The active variant is selected by `state.theme` in `~/.config/config.json`. How the two relate is the generator's decision: chromalytica makes them mirror images, so a token has the same saliency against its background in both modes and a role keeps its hue across a theme switch. The dark `highlight` is the one it places by a second rule as well; [notes.md](notes.md#palette-design) says which.
 
 ## A Bundle from Before the Newest Tokens
 

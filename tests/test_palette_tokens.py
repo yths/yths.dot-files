@@ -299,10 +299,13 @@ def _carrying(colours: dict[str, str]) -> dict[str, str]:
 
 
 def test_the_roles_of_a_mode_are_what_is_left_without_its_data_colours() -> None:
-    plain = _palette("default")["light"]
+    bundle = _palette("default")["light"]
+    plain = {token: bundle[token] for token in palette_tokens.TOKENS}
     assert palette_tokens.roles(_carrying(plain)) == plain
     assert list(palette_tokens.roles(_carrying(plain))) == list(plain)
     assert palette_tokens.roles(plain) == plain
+    # The tracked bundle carries data colours of its own, and they are what it loses.
+    assert palette_tokens.roles(bundle) == plain
     # A key the vocabulary does not know is not this function's to drop.
     assert palette_tokens.roles({"background": "#000000", "accent": "#ff0000"}) == {
         "background": "#000000", "accent": "#ff0000"

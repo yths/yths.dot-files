@@ -48,7 +48,7 @@ configured bundle — so it is the same on every machine, whichever theme that m
 | --- | --- | --- |
 | `background` | `#fffaf9` | `#141313` |
 | `foreground` | `#535151` | `#d5d1d0` |
-| `highlight` | `#c20082` | `#b85e8b` |
+| `highlight` | `#c20082` | `#bb618e` |
 | `success` | `#00893f` | `#619168` |
 | `failure` | `#a82300` | `#e68770` |
 | `notification` | `#004946` | `#b5cecb` |
@@ -70,6 +70,32 @@ configured bundle — so it is the same on every machine, whichever theme that m
 | `surface` | `#e3dfde` | `#292828` |
 | `surface_variant` | `#cac6c5` | `#3f3e3e` |
 | `foreground_muted` | `#6b6969` | `#b0adac` |
+| `categorical_1` | `#f73800` | `#a7422a` |
+| `categorical_2` | `#009993` | `#3e6c69` |
+| `categorical_3` | `#8a00e2` | `#9166b6` |
+| `categorical_4` | `#006460` | `#8aaaa7` |
+| `categorical_5` | `#6b4300` | `#ebc8a0` |
+| `categorical_6` | `#002d7e` | `#b9c3ea` |
+| `sequential_1` | `#e3dfde` | `#292828` |
+| `sequential_2` | `#c5c3c8` | `#3c3c3e` |
+| `sequential_3` | `#aeafba` | `#4c4c51` |
+| `sequential_4` | `#989bad` | `#5c5d66` |
+| `sequential_5` | `#7d849f` | `#707381` |
+| `sequential_6` | `#646f94` | `#84889b` |
+| `sequential_7` | `#4b5b8b` | `#969cb6` |
+| `sequential_8` | `#304683` | `#a8b0d0` |
+| `sequential_9` | `#002d7e` | `#b9c3ea` |
+| `diverging_1` | `#3672ff` | `#485c97` |
+| `diverging_2` | `#698ae8` | `#47547d` |
+| `diverging_3` | `#899ddc` | `#434b66` |
+| `diverging_4` | `#a9b2d5` | `#3c404f` |
+| `diverging_5` | `#c5c6d5` | `#33343a` |
+| `diverging_6` | `#e3dfde` | `#292828` |
+| `diverging_7` | `#e4c3bc` | `#3f322f` |
+| `diverging_8` | `#eaa797` | `#553932` |
+| `diverging_9` | `#f1866d` | `#703f33` |
+| `diverging_10` | `#f6613e` | `#8d4230` |
+| `diverging_11` | `#f73800` | `#a7422a` |
 
 _The bundle `setup.toml` names, so this is the same on every clone. A machine running a different bundle draws different colours from the same tokens._
 
@@ -978,13 +1004,13 @@ Every colour in the stock theme is matched against the active palette in CAM16-U
 | `terminal.ansiBrightBlue` | `blue_variant` | 17.9 |
 | `terminal.ansiBrightCyan` | `blue_variant` | 18.7 |
 | `terminal.ansiBrightGreen` | `green` | 19.2 |
-| `terminal.ansiBrightMagenta` | `highlight` | 16.0 |
+| `terminal.ansiBrightMagenta` | `highlight` | 15.2 |
 | `terminal.ansiBrightRed` | `red_variant` | 12.7 |
 | `terminal.ansiBrightWhite` | `foreground` | 6.4 |
 | `terminal.ansiBrightYellow` | `yellow` | 21.1 |
 | `terminal.ansiCyan` | `blue_variant` | 14.6 |
 | `terminal.ansiGreen` | `success` | 16.1 |
-| `terminal.ansiMagenta` | `highlight` | 13.9 |
+| `terminal.ansiMagenta` | `highlight` | 14.1 |
 | `terminal.ansiRed` | `red_variant` | 13.4 |
 | `terminal.ansiWhite` | `foreground` | 6.4 |
 | `terminal.ansiYellow` | `yellow` | 21.1 |

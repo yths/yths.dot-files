@@ -9,7 +9,7 @@ PALETTE = {
     "neutral": "#908d8c",
     "foreground_muted": "#b0adac",
     "foreground": "#d5d1d0",
-    "highlight": "#b85e8b",
+    "highlight": "#bb618e",
     "notification": "#b5cecb",
     "warning": "#c9a375",
     "blue": "#b7ccd9",

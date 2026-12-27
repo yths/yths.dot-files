@@ -71,6 +71,28 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       land on `warning`. Readable, and less distinct than the stock themes. A lower floor
       for syntax colours, or a re-pick that keeps two rules apart, would change it.
 
+- [ ] The README's screenshots show the dark `highlight` of the palette before this one
+    - (2026-12-27) the palette moved its dark `highlight` from `#b85e8b` to `#bb618e` and
+      gained the data colours, and the screenshots were not retaken: `gendocs.py` says so on
+      every run until they are. What they show wrongly is that colour, three steps of 255 a
+      channel, and the selected tab's title in the dark browser, which is no longer set bold
+      now that it reads at 4.5:1 without. The data colours are on no screen.
+    - (2026-12-27) `python helper/capture_tour.py` took none where it was tried, a machine
+      with the NVIDIA driver: `Xvfb` from `xorg-server-xvfb` 26.1.0 aborts as it starts
+      inside the sandbox, in `libnvidia-egl-gbm.so.1` of `nvidia-utils` 620.85.02, so every
+      capture fails at its first frame with `Failed to open X display`. Started in the same
+      sandbox with
+      `__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json` the server
+      comes up. Not checked: whether the programs it then hosts draw as they did, and
+      whether the staged environment is the place for that variable.
+
+- [ ] The on-air wallpaper is drawn in the dark `highlight` of the palette before this one
+    - (2026-12-27) `assets/default/wallpapers/wallpaper-dark-highlight.png` is filled with
+      `#b85e8b`, as `assets/default/wallpapers.json` records, and the palette's dark
+      `highlight` is now `#bb618e`. yths.themes draws the wallpapers and nothing here can:
+      export the bundle's wallpapers again from the new palette, and replace the image and
+      the record together.
+
 ## Code
 
 - [ ] Migration code for installs written by older versions
