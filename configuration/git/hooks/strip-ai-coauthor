@@ -1,0 +1,134 @@
+#!/bin/sh
+# Take the Co-authored-by trailers that name an AI tool out of a commit message.
+#
+# Git runs this in every repository on the machine, on prepare-commit-msg and on commit-msg,
+# with the message file as its first argument -- `python helper/git_hooks.py` is what tells
+# it to, and configuration/git/README.md has why it is registered the way it is.
+#
+# A co-author is an AI tool when the trailer carries
+#   - an address one of the tools signs with, listed under `addresses` below, or
+#   - a tool's name, listed under `names`, on a no-reply address.
+# A name alone decides nothing, because Claude, Devin, Cody and Jules are also people. A
+# tool that is missed is one line in either list.
+#
+# Only a trailer is taken out: a line that starts with the key. One quoted in the body,
+# indented, stays, and so does everything under the scissors line of `git commit -v`.
+#
+# Never fails. A hook that exits non-zero here refuses the commit, in every repository, so
+# anything that goes wrong leaves the message as it was.
+
+message="${1:-}"
+[ -n "$message" ] && [ -f "$message" ] || exit 0
+
+# The address, lowercase, then whose it is. A GitHub no-reply address is listed without the
+# account number in front of it: `175728472+Copilot@users.noreply.github.com` is the second
+# Copilot line.
+addresses='
+noreply@anthropic.com                                   Claude Code
+copilot@github.com                                      GitHub Copilot, in VS Code
+copilot@users.noreply.github.com                        GitHub Copilot
+copilot-swe-agent[bot]@users.noreply.github.com         GitHub Copilot, the coding agent
+cursoragent@cursor.com                                  Cursor
+noreply@cursor.sh                                       Cursor
+noreply@openai.com                                      Codex
+codex@openai.com                                        Codex
+aider@aider.chat                                        aider
+noreply@aider.chat                                      aider
+gemini@google.com                                       Gemini
+jules@google.com                                        Jules
+google-labs-jules[bot]@users.noreply.github.com         Jules
+devin-ai-integration[bot]@users.noreply.github.com      Devin
+devin@cognition.ai                                      Devin
+devin@cognition-labs.com                                Devin
+amazon-q-developer[bot]@users.noreply.github.com        Amazon Q Developer
+cline@cline.ai                                          Cline
+continue@continue.dev                                   Continue
+noreply@sourcegraph.com                                 Cody, Amp
+amp@ampcode.com                                         Amp
+noreply@opencode.ai                                     opencode
+'
+
+# A word of the co-author's name, lowercase. It counts only on a no-reply address.
+names='
+claude copilot cursor codex chatgpt gemini jules aider devin windsurf cline amp opencode
+kiro junie qwen cody grok
+'
+
+# awk exits 0 only when it took a trailer out, so the file is rewritten only then, and an
+# awk that is missing or fails leaves it alone.
+if stripped="$(AI_ADDRESSES="$addresses" AI_NAMES="$names" awk '
+    BEGIN {
+        count = split(ENVIRON["AI_ADDRESSES"], lines, "\n")
+        for (i = 1; i <= count; i++)
+            if (split(lines[i], fields, " "))
+                address[fields[1]] = 1
+        count = split(ENVIRON["AI_NAMES"], words, " ")
+        for (i = 1; i <= count; i++)
+            name[words[i]] = 1
+    }
+
+    # Whether `who`, the value of a Co-authored-by trailer, is an AI tool.
+    function ai_tool(who,    start, mail, mailbox, count, words, i) {
+        who = tolower(who)
+        start = index(who, "<")
+        if (!start)
+            return 0
+        mail = substr(who, start + 1)
+        sub(/>.*/, "", mail)
+        sub(/^[0-9]+\+/, "", mail)
+        if (mail in address)
+            return 1
+        mailbox = mail
+        sub(/@.*/, "", mailbox)
+        if (mailbox != "noreply" && mailbox != "no-reply")
+            return 0
+        count = split(substr(who, 1, start - 1), words, /[^a-z0-9]+/)
+        for (i = 1; i <= count; i++)
+            if (words[i] in name)
+                return 1
+        return 0
+    }
+
+    # Blank lines are held back until the line after them is known, so that the ones a
+    # removed trailer leaves at the end of the message go with it.
+    function release() {
+        for (; blank > 0; blank--)
+            print ""
+    }
+
+    verbatim { print; next }
+
+    index($0, "------------------------ >8 ------------------------") {
+        release()
+        verbatim = 1
+        print
+        next
+    }
+
+    /^[ \t]*$/ { blank++; next }
+
+    {
+        line = $0
+        if (tolower(line) ~ /^co-authored-by[ \t]*:/) {
+            sub(/^[^:]*:/, "", line)
+            if (ai_tool(line)) {
+                removed++
+                trailing = 1
+                next
+            }
+        }
+        release()
+        trailing = 0
+        print
+    }
+
+    END {
+        if (!trailing)
+            release()
+        exit !removed
+    }
+' "$message" 2>/dev/null)"; then
+    printf '%s\n' "$stripped" > "$message"
+fi
+
+exit 0

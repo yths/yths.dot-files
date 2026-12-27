@@ -45,6 +45,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "he
 
 import apply_icc
 import fonts
+import git_hooks
 import palette_tokens
 import patch_configurations
 import screen_configuration
@@ -95,6 +96,20 @@ def enable_git_hooks() -> None:
         logger.info(
             f"The pre-commit gate is not armed ({reported}). Run helper/hooks/enable "
             "from a clone of this repository to arm it."
+        )
+
+
+def install_global_git_hooks() -> None:
+    """Install the hooks git runs in every repository, not only in this clone.
+
+    Apart from ``enable_git_hooks``, which arms this repository's gates: these are the
+    user's, and go with every commit the machine makes -- see configuration/git/README.md.
+    Never fatal, for the same reason: a desktop installs without them.
+    """
+    if not git_hooks.install():
+        logger.info(
+            "Run `python helper/git_hooks.py` once the cause is fixed; the desktop does not "
+            "depend on it."
         )
 
 
@@ -647,6 +662,7 @@ def main(argv: list[str] | None = None) -> int:
     bundle_path = theme_paths[selected_theme]
 
     install_static_configuration(configuration_folder_path)
+    install_global_git_hooks()
     report_display_calibration()
 
     # Only what the file lacks: a re-run, or yths.backend-service's installer having asked

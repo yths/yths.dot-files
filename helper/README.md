@@ -13,6 +13,7 @@ The Python modules that back `install.py`, patch per-app configurations from the
 - **color_match** — Match an arbitrary colour to the nearest palette token, perceptually.
 - **convert_palette** — Convert a theme bundle's legacy ``palette.pkl`` into the ``palette.json`` it now ships.
 - **fonts** — The theme's font: which Arch package provides it, and whether this machine has it.
+- **git_hooks** — Install the git hooks that run in every repository on this machine.
 - **list_color_distance** — How far each recoloured value moved, for the two applications whose colours are resolved.
 - **list_configured** — List the applications this repository configures, and the theme it ships.
 - **list_dependencies** — Map every third-party Python import in this repo to the Arch package providing it.
@@ -63,7 +64,9 @@ while a structural rule is broken.
 
 `hooks/` holds shell rather than Python, so the generated inventory above does not list it.
 `hooks/pre-commit` and `hooks/pre-push` are the gates and `hooks/enable` arms them — see
-[CONTRIBUTING.md](../CONTRIBUTING.md).
+[CONTRIBUTING.md](../CONTRIBUTING.md). They are this repository's. The hooks `git_hooks.py`
+installs are the machine's, for every repository on it, and live in
+[../configuration/git/](../configuration/git/README.md).
 
 `tour/` holds no helpers either: it is what `capture_tour.py` stages for the README's
 screenshots — a sample project, two pages, and stand-ins for the few programs that would

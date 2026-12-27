@@ -61,7 +61,8 @@ In order, so a failure is easy to place:
    packages, the credentials it needs, the user service and its pacman hook. Re-running
    bootstrap re-runs it, which is how the backend is updated. Backend setup failures are not
    fatal; the bar runs without its metrics.
-7. Runs `python install.py --system`: symlinks the configuration into `~/.config`, writes
+7. Runs `python install.py --system`: symlinks the configuration into `~/.config`, installs
+   the [git hooks](../configuration/git/README.md) that run in every repository, writes
    `~/.config/config.json` from the theme bundle, patches every application, then -- as root,
    asked for once -- installs the login screen, points LightDM at `nody-greeter`, enables
    `lightdm.service` *without starting it* (started from the console it would take the console
@@ -288,6 +289,11 @@ directory per preset. The installer also arms this clone's pre-commit gate (`ruf
 `helper/gendocs.py --check`), reported and never prompted; see
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
+It names one hook in `~/.gitconfig` as well, for every repository on the machine: it takes
+the `Co-authored-by` trailers of AI tools out of commit messages.
+[configuration/git/](../configuration/git/README.md) has what counts as one and how to
+switch it off.
+
 The login screen installer writes `/etc/lightdm/lightdm.conf.d/50-nody-greeter.conf` and runs
 `systemctl enable lightdm.service` -- enable, not `--now`. By hand, those two are the same;
 do not start the display manager from the console you are installing from. Both system
@@ -309,6 +315,13 @@ python install.py --migrate
 
 Re-running a plain `python install.py` instead resets `state` — a pinned theme goes back to
 automatic switching — so keep that for a new machine.
+
+A migration links nothing new, so what a plain install has gained since is installed by its
+own command. The [git hooks](../configuration/git/README.md) are:
+
+```bash
+python helper/git_hooks.py
+```
 
 ## Switching Themes
 
