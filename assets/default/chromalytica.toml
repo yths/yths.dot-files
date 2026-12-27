@@ -44,6 +44,16 @@ muted_text_contrast = 4.5
 # Proposed value: 3.0
 accent_contrast = 3.0
 
+# WCAG contrast ratio for text on a highlight fill.
+# Text in the background colour on a fill in the highlight colour gets this ratio or more. 4.5 is WCAG level AA.
+# Proposed value: 4.5
+highlight_text_contrast = 4.5
+
+# Margin above the contrast ratio for text on a highlight fill.
+# The highlight gets the ratio for text on a highlight fill plus this margin. With 0, the ratio can be at its limit.
+# Proposed value: 0.1
+highlight_text_margin = 0.1
+
 # Smallest colour difference between two colours of the palette (CAM16-SCD).
 # Two colours with this difference or more count as distinct. A larger value gives a smaller palette with colours that are easier to tell apart.
 # Proposed value: 8.0
@@ -53,3 +63,18 @@ distinct_distance = 8.0
 # The saliency of a palette colour can differ by this fraction between the light mode and the dark mode. Integer codes cause a small difference.
 # Proposed value: 0.1
 tolerance = 0.1
+
+# Number of colours for categories in data.
+# The palette file gets this number of categorical colours. More colours are nearer to each other. With 0 the file has none. The file format has names for 6.
+# Proposed value: 6
+categorical_colours = 6
+
+# Smallest colour difference between two colours for data (OKLab).
+# Each two categorical colours, each categorical colour and the highlight, and the two ends of a scale have this difference or more, with normal colour vision and with each colour vision deficiency. The theme that reads the palette checks the same value.
+# Proposed value: 0.05
+data_distance = 0.05
+
+# Just-noticeable colour difference (OKLab).
+# A step of a scale for data is nearer than this to its place in equal spacing, and the midpoint of the diverging scale is nearer than this to grey. 0.02 is the value of CSS Color 4.
+# Proposed value: 0.02
+just_noticeable_difference = 0.02
