@@ -13,6 +13,7 @@ from pathlib import Path
 import git_hooks
 import pytest
 import utils
+from conftest import environment_without_git
 
 HOOK = Path(utils.REPOSITORY_ROOT) / "configuration" / "git" / "hooks" / "strip-ai-coauthor"
 
@@ -94,12 +95,12 @@ def test_it_never_refuses_a_commit(arguments: list[str]) -> None:
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A home directory git reads its configuration from, and nothing of the real one.
 
-    Every ``GIT_*`` variable goes too: run from the pre-commit gate, the tests inherit the
-    ones that point git at this repository and its index, and a commit made in a temporary
-    repository would otherwise land in the one being committed to.
+    Every ``GIT_*`` variable goes too, for the reason ``environment_without_git`` gives: a
+    commit made in a temporary repository would otherwise land in the one being committed to.
     """
+    kept = environment_without_git()
     for variable in os.environ:
-        if variable.startswith("GIT_") or variable == "XDG_CONFIG_HOME":
+        if variable not in kept or variable == "XDG_CONFIG_HOME":
             monkeypatch.delenv(variable)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")

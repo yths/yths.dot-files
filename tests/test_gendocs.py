@@ -8,13 +8,13 @@ to resolve.
 """
 
 import datetime
-import os
 import pathlib
 import subprocess
 import sys
 
 import gendocs
 import pytest
+from conftest import environment_without_git
 
 
 @pytest.fixture
@@ -186,12 +186,18 @@ def test_the_gate_passes_while_the_real_documentation_is_stale() -> None:
 # that way.
 
 
+def _git(directory: pathlib.Path, *arguments: str) -> str:
+    """What git prints, asked in ``directory`` about the repository found there and no other."""
+    return subprocess.run(
+        ["git", *arguments], cwd=directory, capture_output=True, text=True, check=True,
+        env={**environment_without_git(),
+             "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"},
+    ).stdout
+
+
 def _tracked_checkout(destination: pathlib.Path) -> pathlib.Path:
     """The working tree's *tracked* files only -- a fresh clone of this state."""
-    listing = subprocess.run(
-        ["git", "-C", str(gendocs.REPO_ROOT), "ls-files", "-z"],
-        capture_output=True, text=True, check=True,
-    ).stdout.split("\0")
+    listing = _git(gendocs.REPO_ROOT, "ls-files", "-z").split("\0")
     for name in filter(None, listing):
         source = gendocs.REPO_ROOT / name
         if not source.is_file():          # a gitignored path git still lists, or a dead symlink
@@ -203,9 +209,8 @@ def _tracked_checkout(destination: pathlib.Path) -> pathlib.Path:
     # It has to be a repository, not just a directory of files: `list_dependencies` and
     # `utils.tracked_bundles` both ask git what this repository ships, so without an index they
     # see nothing and every recorded package looks unused. An index is enough; no commit needed.
-    for command in (["git", "init", "-q"], ["git", "add", "-A"]):
-        subprocess.run(command, cwd=destination, check=True,
-                       env={**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null"})
+    _git(destination, "init", "-q")
+    _git(destination, "add", "-A")
     return destination
 
 
@@ -222,6 +227,8 @@ def test_gendocs_runs_on_a_checkout_the_installer_has_never_touched(
     result = subprocess.run(
         [sys.executable, "helper/gendocs.py", "--check"],
         cwd=checkout, capture_output=True, text=True, check=False,
+        # The generators ask git what the copy tracks, and have to be told about the copy.
+        env=environment_without_git(),
     )
     assert "Traceback" not in result.stderr, (
         f"a generator raised with no generated files present:\n{result.stderr}"
@@ -231,3 +238,65 @@ def test_gendocs_runs_on_a_checkout_the_installer_has_never_touched(
         f"the blocks a fresh clone generates differ from the committed ones, so they depend on "
         f"this machine:\n{result.stdout}{result.stderr}"
     )
+
+
+# A push from a linked worktree runs the tests with `GIT_DIR` naming that worktree's
+# directory inside the repository pushed from, and a commit adds `GIT_INDEX_FILE`. The copy
+# was made by a git that inherited both: `git init` in the temporary directory wrote
+# `core.bare = true` into the configuration every worktree of the real repository shares, and
+# `git add -A` replaced the real worktree's index with the copy's. The repository below
+# stands in for the real one, and is compared file by file.
+
+
+def _files(directory: pathlib.Path) -> dict[str, bytes]:
+    return {
+        str(path.relative_to(directory)): path.read_bytes()
+        for path in sorted(directory.rglob("*")) if path.is_file()
+    }
+
+
+@pytest.mark.parametrize(
+    "exported",
+    [
+        pytest.param(("GIT_DIR",), id="pre-push"),
+        pytest.param(("GIT_DIR", "GIT_INDEX_FILE"), id="pre-commit"),
+        # Not from a hook: `git --work-tree`, or an alias that runs the tests.
+        pytest.param(("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"), id="work-tree-named"),
+    ],
+)
+def test_the_copy_is_a_repository_of_its_own_when_git_names_another(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, exported: tuple[str, ...],
+) -> None:
+    main, linked = tmp_path / "main", tmp_path / "linked"
+    main.mkdir()
+    (main / "tracked.md").write_text("# Tracked\n")
+    for command in (
+        ["init", "--quiet", "--initial-branch", "main"],
+        ["add", "tracked.md"],
+        ["-c", "user.name=Test", "-c", "user.email=test@example.com",
+         "commit", "--quiet", "-m", "one"],
+        ["worktree", "add", "--quiet", "-b", "linked", str(linked)],
+    ):
+        _git(main, *command)
+    (linked / "untracked.md").write_text("# Untracked\n")
+    before = _files(main)
+
+    # As git exports them to a hook run from the linked worktree, which is where the tests
+    # run from and so what they copy.
+    worktree_directory = main / ".git" / "worktrees" / "linked"
+    values = {
+        "GIT_DIR": str(worktree_directory),
+        "GIT_INDEX_FILE": str(worktree_directory / "index"),
+        "GIT_WORK_TREE": str(linked),
+    }
+    for variable in exported:
+        monkeypatch.setenv(variable, values[variable])
+    monkeypatch.setattr(gendocs, "REPO_ROOT", linked)
+
+    checkout = _tracked_checkout(tmp_path / "clone")
+
+    after = _files(main)
+    assert sorted(name for name in before.keys() | after.keys()
+                  if before.get(name) != after.get(name)) == []
+    assert (checkout / ".git").is_dir()
+    assert _git(checkout, "ls-files").split() == ["tracked.md"]

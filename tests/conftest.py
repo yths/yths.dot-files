@@ -5,6 +5,7 @@ the helpers run as scripts from ``helper/``. Tests import them the same way rath
 inventing a packaging layout that production never uses.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -16,6 +17,19 @@ for path in (REPO_ROOT, REPO_ROOT / "helper", REPO_ROOT / "configuration" / "qti
     sys.path.insert(0, str(path))
 
 import patch_configurations  # noqa: E402 -- importable only once the paths above are set
+
+
+def environment_without_git() -> dict[str, str]:
+    """The environment of the tests, without the variables that tell git where to work.
+
+    For every git a test runs on a repository of its own. Git hands its hooks ``GIT_DIR``
+    and ``GIT_INDEX_FILE``, absolute when the commit or push is made from a linked worktree,
+    and the gates run the tests from those hooks. A git that inherits them works on the
+    repository being committed to whatever directory it is started in: ``git init`` in a
+    temporary directory then marks the real repository bare, and ``git add`` there replaces
+    the real index.
+    """
+    return {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
 
 
 @pytest.fixture(autouse=True)
