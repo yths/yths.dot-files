@@ -1,21 +1,28 @@
 """The palette's vocabulary: the tokens a theme sets, in the order ``palette.json`` holds them.
 
-A palette is ``{"light": {token: hex}, "dark": {token: hex}}`` with exactly these tokens in
-both modes. chromalytica writes that file and holds the same tuple in its
-``vocabulary.TOKENS``, with a test that reads this repository's tracked bundle and fails if
-the two disagree; ``tests/test_palette_tokens.py`` holds the bundle to the tuple from this
-side. What each token means is in docs/palette-semantics.md.
+A palette is ``{"light": {token: hex}, "dark": {token: hex}}``. Each mode holds every role
+token in ``TOKENS``, and after them the data colours the bundle carries, if it carries any:
+``categorical_1`` up to ``categorical_6``, then ``sequential_1`` to ``sequential_9``, then
+``diverging_1`` to ``diverging_11``. :func:`file_keys` is that sequence for one mode and
+:func:`violations` is what a file breaks of it. chromalytica writes the file and holds the
+same names in its ``vocabulary``, with a test that reads this repository's tracked bundle and
+fails if the two disagree; ``tests/test_palette_tokens.py`` holds the bundle to them from
+this side. What each token means is in docs/palette-semantics.md.
 
-The three greys at the end are the newest. A bundle exported before them carries twenty-one
-tokens, and :func:`complete` gives it the missing three from the greys it does have, so an
-older theme keeps working until it is exported again.
+The three greys at the end of ``TOKENS`` are the newest of the roles. A bundle exported
+before them carries twenty-one tokens, and :func:`complete` gives it the missing three from
+the greys it does have, so an older theme keeps working until it is exported again.
 
 No third-party import: qtile's ``config.py`` and every patcher load this, and
 ``patch_configurations`` keeps ``colour`` off the path of the patchers that do not need it.
 """
 
-#: Every token, in file order. The order is part of the format: an exported palette is
-#: diffed against the one it replaces, and a reordered file is a diff of every line.
+import re
+from collections.abc import Mapping
+
+#: Every role token, in file order, and every palette carries all of them. The order is part
+#: of the format: an exported palette is diffed against the one it replaces, and a reordered
+#: file is a diff of every line.
 TOKENS: tuple[str, ...] = (
     "background",
     "foreground",
@@ -42,6 +49,24 @@ TOKENS: tuple[str, ...] = (
     "surface_variant",
     "foreground_muted",
 )
+
+#: The colours of unordered categories: one series of a chart each. A palette carries the
+#: first n of them, with n from none to all six and the same n in both modes. The number is
+#: a name and not a rank.
+CATEGORICAL: tuple[str, ...] = tuple(f"categorical_{step}" for step in range(1, 7))
+
+#: The scale for a quantity that runs from low to high, step 1 the low end. A palette
+#: carries all nine steps or none, and the same in both modes.
+SEQUENTIAL: tuple[str, ...] = tuple(f"sequential_{step}" for step in range(1, 10))
+
+#: The scale for a quantity that runs both ways from a reference value, which is step 6.
+#: A palette carries all eleven steps or none, and the same in both modes.
+DIVERGING: tuple[str, ...] = tuple(f"diverging_{step}" for step in range(1, 12))
+
+#: Every data colour, in file order: what a palette may carry after ``TOKENS``. They colour
+#: the marks of a chart and nothing of an interface, so no patcher is handed one and the two
+#: matchers never choose one; :func:`roles` is a mode without them.
+DATA_TOKENS: tuple[str, ...] = CATEGORICAL + SEQUENTIAL + DIVERGING
 
 #: The greys, from the background outward. Nothing chromatic: these are what a surface or a
 #: run of text may be without saying anything.
@@ -73,6 +98,99 @@ DERIVED: dict[str, tuple[str, str, float]] = {
     "surface_variant": ("background", "neutral", 0.5),
     "foreground_muted": ("neutral", "foreground", 0.5),
 }
+
+
+_SCALES = {"sequential": SEQUENTIAL, "diverging": DIVERGING}
+_DATA = {"categorical": CATEGORICAL, **_SCALES}
+_FILE_ORDER = {token: index for index, token in enumerate(TOKENS + DATA_TOKENS)}
+_HEX = re.compile(r"#[0-9a-f]{6}")
+
+
+def file_keys(
+    categorical: int = 0, *, sequential: bool = False, diverging: bool = False
+) -> tuple[str, ...]:
+    """The keys of one mode, in file order, for a palette that carries these data colours.
+
+    With no argument that is ``TOKENS``: a palette without data colours. Both modes of a
+    palette carry the same, so the keys of a valid file are this sequence twice.
+    """
+    if not 0 <= categorical <= len(CATEGORICAL):
+        raise ValueError(
+            f"a palette carries 0 to {len(CATEGORICAL)} categorical colours, not {categorical}"
+        )
+    return (
+        TOKENS
+        + CATEGORICAL[:categorical]
+        + (SEQUENTIAL if sequential else ())
+        + (DIVERGING if diverging else ())
+    )
+
+
+def roles(colours: Mapping[str, str]) -> dict[str, str]:
+    """One mode without its data colours: what an interface may be drawn in.
+
+    A data colour is chosen to be told apart from the other marks of a chart, not to mean
+    anything, so a matcher that took one as the nearest colour to a stock theme's would
+    draw a border in it. Every other key is kept, whether ``TOKENS`` names it or not.
+    """
+    return {token: value for token, value in colours.items() if token not in DATA_TOKENS}
+
+
+def violations(palette: Mapping[str, Mapping[str, object]]) -> list[str]:
+    """What ``palette`` breaks of the file format, one line each; nothing for a valid file.
+
+    This is the file as chromalytica writes it, so every role token is required. A bundle
+    from before the newest roles is not held to it: the installer does not ask, and
+    :func:`complete` is what such a bundle is given instead.
+    """
+    found = []
+    if list(palette) != ["light", "dark"]:
+        found.append(f"the modes are ['light', 'dark'], in that order; found: {list(palette)}")
+    for mode, colours in palette.items():
+        found += [f"{mode}: {problem}" for problem in _mode_violations(colours)]
+    carried = {
+        mode: {name: sum(token in colours for token in group) for name, group in _DATA.items()}
+        for mode, colours in palette.items()
+    }
+    if len({tuple(counts.values()) for counts in carried.values()}) > 1:
+        found.append(f"every mode carries the same data colours; found: {carried}")
+    return found
+
+
+def _mode_violations(colours: Mapping[str, object]) -> list[str]:
+    found = []
+    missing = [token for token in TOKENS if token not in colours]
+    if missing:
+        found.append(f"missing: {missing}")
+    unknown = [token for token in colours if token not in _FILE_ORDER]
+    if unknown:
+        found.append(f"unknown: {unknown}")
+    categorical = [token for token in CATEGORICAL if token in colours]
+    if tuple(categorical) != CATEGORICAL[: len(categorical)]:
+        found.append(
+            f"categorical is numbered from 1 without a gap; found: {_numbers(categorical)}"
+        )
+    for name, steps in _SCALES.items():
+        scale = [token for token in steps if token in colours]
+        if scale and len(scale) < len(steps):
+            found.append(
+                f"{name} has exactly {len(steps)} steps, numbered from 1 to {len(steps)}; "
+                f"found: {_numbers(scale)}"
+            )
+    known = [token for token in colours if token in _FILE_ORDER]
+    if known != sorted(known, key=_FILE_ORDER.__getitem__):
+        found.append(f"the keys are not in file order: {known}")
+    malformed = {
+        token: value for token, value in colours.items()
+        if not (isinstance(value, str) and _HEX.fullmatch(value))
+    }
+    if malformed:
+        found.append(f"not a lowercase '#rrggbb' string: {malformed}")
+    return found
+
+
+def _numbers(tokens: list[str]) -> list[int]:
+    return [int(token.rpartition("_")[2]) for token in tokens]
 
 
 def mix(first: str, second: str, weight: float) -> str:

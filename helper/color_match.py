@@ -91,15 +91,17 @@ def _token_rgb(label: str, hex_value: str) -> tuple[float, float, float]:
 
 
 def build_palette_map(palette: dict[str, dict[str, str]]) -> dict[str, list[dict[str, Any]]]:
-    """Precompute each palette colour's CAM16-UCS coordinates, per mode.
+    """Precompute each role colour's CAM16-UCS coordinates, per mode.
 
     Done once up front because the search compares every candidate against every colour it is
-    asked about, and the conversion is the expensive half of that.
+    asked about, and the conversion is the expensive half of that. The data colours a palette
+    may carry are not candidates: they are for the marks of a chart, and one that happened to
+    lie nearest a stock theme's colour would otherwise become a border or a keyword.
     """
     return {
         mode: [
             {"label": label, "hex": hex_value, "cam16": _cam16(_token_rgb(label, hex_value))}
-            for label, hex_value in colours.items()
+            for label, hex_value in palette_tokens.roles(colours).items()
         ]
         for mode, colours in palette.items()
     }

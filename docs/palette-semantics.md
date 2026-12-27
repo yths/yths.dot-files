@@ -22,13 +22,13 @@ The palette is a dict of two keys, `light` and `dark`. Each key maps to another 
 }
 ```
 
-Abridged: a real file carries every token below, in both modes, and nothing else.
+Abridged: a real file carries every role token below, in both modes, then the data colours it has, and nothing else.
 
 [chromalytica](https://github.com/yths/chromalytica) writes this file as `out/palette.json`, and it is the whole interface between the two repositories: the token names, their order, and the shape above. No colour value is shared, and nothing here needs chromalytica installed. `install.py` writes the active bundle's palette into `~/.config/config.json` under `"palette"`; qtile and the patchers read it via `configuration["palette"][theme][<token>]` where `theme` is `"light"` or `"dark"`. See [config-schema.md](config-schema.md) for the surrounding schema.
 
 ## The Vocabulary
 
-Twenty-four tokens, and the set is closed rather than a floor. [`helper/palette_tokens.py`](../helper/palette_tokens.py) holds it as `TOKENS`, in file order; chromalytica holds the same tuple in `vocabulary.TOKENS`. Each side tests the other: chromalytica reads this repository's tracked `assets/default/palette.json` and fails if the key sequences differ, and `tests/test_palette_tokens.py` holds that file to `TOKENS`. The vocabulary cannot move in one repository alone.
+Twenty-four role tokens, which every palette carries, and after them up to twenty-six [data colours](#the-data-colours), which a palette may carry. The set is closed rather than a floor. [`helper/palette_tokens.py`](../helper/palette_tokens.py) holds the roles as `TOKENS` and the data colours as `DATA_TOKENS`, both in file order; chromalytica holds the same names in its `vocabulary` module. Each side tests the other: chromalytica reads this repository's tracked `assets/default/palette.json` and fails if the key sequences differ, and `tests/test_palette_tokens.py` holds that file to the vocabulary with `palette_tokens.violations`. The vocabulary cannot move in one repository alone.
 
 ### The Greys
 
@@ -82,9 +82,23 @@ A hue and its `_variant` are a pair: `patch_kitty` builds ANSI slot *i* from the
 
 Do not reach for a hue to say something. `red` is not `failure`: a theme may draw the two differently, and only the second is promised to mean what it says.
 
+### The Data Colours
+
+Optional, and the only part of the vocabulary that is. They are what the marks of a chart are drawn in — a line for each series, a cell for each value — and they mean nothing outside one. A palette without them is complete, and nothing in this repository reads them: they are in the file for whatever draws a chart in the palette's colours.
+
+| Tokens | Means | A palette carries |
+|---|---|---|
+| `categorical_1` … `categorical_6` | categories with no order among them, one series each; the number is a name and not a rank | the first *n*, for *n* from none to six |
+| `sequential_1` … `sequential_9` | a quantity from low to high: step 1 is the low end and step 9 the high end | all nine, or none |
+| `diverging_1` … `diverging_11` | a quantity on both sides of a reference value: step 6 is the reference, steps 1 and 11 are the two extremes | all eleven, or none |
+
+They follow the role tokens in the file, in the order of the table, numbered from 1 without a gap and without padding: `sequential_1`, not `sequential_01`. Each of the three is independent of the other two, and what one mode carries the other carries too, so `categorical_3` is one category and `diverging_6` one position whichever mode is drawn. `palette_tokens.file_keys` is the key sequence of a palette that carries a given set of them, and `palette_tokens.violations` says what a file breaks of all this.
+
+A data colour is not a role, and not a spare hue. It is chosen to be told apart from the marks beside it, which says nothing as a border or a keyword, so the two matchers leave the data colours out of their candidates (`palette_tokens.roles`) and a patcher that needs a colour takes a role.
+
 ## Light vs Dark Variants
 
-Both `light` and `dark` keys must be present with the same token set. The active variant is selected by `state.theme` in `~/.config/config.json`. How the two relate is the generator's decision: chromalytica makes them mirror images, so a token has the same saliency against its background in both modes and a role keeps its hue across a theme switch.
+Both `light` and `dark` keys must be present with the same token set, data colours included. The active variant is selected by `state.theme` in `~/.config/config.json`. How the two relate is the generator's decision: chromalytica makes them mirror images, so a token has the same saliency against its background in both modes and a role keeps its hue across a theme switch.
 
 ## A Bundle from Before the Newest Tokens
 

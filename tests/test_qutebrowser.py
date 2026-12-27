@@ -9,6 +9,7 @@ setting the regex misses, or a value wrongly judged not-a-colour, is a surface t
 stays stock -- which is indistinguishable from one the theme chose to leave alone.
 """
 
+import itertools
 import json
 import pathlib
 
@@ -340,6 +341,20 @@ def test_every_light_value_comes_from_the_light_palette() -> None:
             continue
         for entry in value if isinstance(value, list) else [value]:
             assert entry in palette, f"{name} = {entry!r} is not in the light palette"
+
+
+# Stock qutebrowser is drawn in the plain primaries, so these data colours are exact hits on
+# its defaults: were they candidates, the chrome would be drawn in them.
+@pytest.mark.parametrize("mode", ["dark", "light"])
+def test_data_colours_in_the_palette_change_no_setting(mode: str) -> None:
+    primaries = ["#000000", "#ffffff", "#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff"]
+    data = dict(zip(palette_tokens.DATA_TOKENS, itertools.cycle(primaries)))
+    carrying = {name: colours | data for name, colours in TWO_MODE_PALETTE.items()}
+    assert patch_qutebrowser.theme_settings(
+        {"state": {"theme": mode}, "palette": carrying}, mode
+    ) == patch_qutebrowser.theme_settings(
+        {"state": {"theme": mode}, "palette": TWO_MODE_PALETTE}, mode
+    )
 
 
 @pytest.mark.parametrize("mode", ["dark", "light"])
