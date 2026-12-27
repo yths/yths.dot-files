@@ -233,6 +233,42 @@ def test_every_themed_field_in_a_written_file_is_in_the_map(
                     )
 
 
+# ------------------------------------------------------- a palette that carries data colours
+#
+# After its roles a palette may carry the colours of a chart's marks. No patcher draws a
+# chart, so a palette that gains them has to leave every file here as it was.
+
+#: Every data colour a palette may carry, each a colour none of the roles above has.
+DATA = {
+    token: f"#00{index:02x}00"
+    for index, token in enumerate(palette_tokens.DATA_TOKENS, start=1)
+}
+
+
+def test_data_colours_in_the_palette_change_nothing_a_patcher_writes(
+    configuration: dict, home: pathlib.Path
+) -> None:
+    plain = written_fields(configuration, home)
+    carrying = {
+        **configuration,
+        "palette": {mode: colours | DATA for mode, colours in configuration["palette"].items()},
+    }
+    assert written_fields(carrying, home) == plain
+
+
+# The table is the bundle's own, so it shows what the bundle carries. The drift report asks
+# which token a template's colour stands for, and that is a role even where a data colour has
+# the very same hex -- which it may: the generator picks both from one grid.
+def test_the_drift_report_never_names_a_data_colour() -> None:
+    hardcoded = [stock.lower() for _, _, pairs in list_palette.DRIFT_TOOLS for _, stock in pairs()]
+    shared = dict(zip(palette_tokens.DATA_TOKENS, dict.fromkeys(hardcoded), strict=False))
+    assert shared, "no template hardcodes a colour, so there is no drift report to hold"
+    plain = {"state": {"theme": "dark"}, "palette": {"dark": PALETTE}}
+    carrying = {"state": {"theme": "dark"}, "palette": {"dark": PALETTE | shared}}
+    assert list_palette._drift_section(carrying) == list_palette._drift_section(plain)
+    assert "`categorical_1`" in list_palette._palette_section(carrying)
+
+
 # --------------------------------------------------------------- the two known divergences
 
 

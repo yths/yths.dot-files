@@ -45,6 +45,7 @@ import sys
 from pathlib import Path
 from typing import Any, NamedTuple
 
+import palette_tokens
 from markdown_table import cell
 from utils import read_setup
 
@@ -838,7 +839,9 @@ def _drift_section(config: dict | None) -> str:
     )
     lines.append("")
 
-    exact_lookup = {v.lower(): k for k, v in palette_variant.items()}
+    # The roles only, as the matcher's candidates are: a data colour may share its hex with a
+    # hue, and the token a template's colour stands for is the hue.
+    exact_lookup = {v.lower(): k for k, v in palette_tokens.roles(palette_variant).items()}
     candidates = (
         color_match.build_palette_map({"one": palette_variant})["one"] if _HAVE_COLOUR else []
     )

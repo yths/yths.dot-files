@@ -116,6 +116,23 @@ def test_a_lookup_writes_the_other_palettes_colour(palette_map: dict) -> None:
     assert found.hex == "#ff0000", "matched in light, written from dark"
 
 
+# A palette may carry data colours after its roles: what the marks of a chart are drawn in,
+# chosen to be told apart and not to mean anything. As candidates they would win wherever one
+# lay nearest, and a border or a keyword would be drawn in a colour no role answers for.
+def test_a_data_colour_is_never_a_candidate() -> None:
+    carrying = {
+        mode: colours
+        | {"categorical_1": "#fe0101", "sequential_9": "#010199", "diverging_6": "#808080"}
+        for mode, colours in PALETTE.items()
+    }
+    palette_map = color_match.build_palette_map(carrying)
+    for mode, colours in PALETTE.items():
+        assert [entry["label"] for entry in palette_map[mode]] == list(colours)
+    found = checked.nearest("#fe0101", palette_map["dark"])
+    assert (found.label, found.hex) == ("red", "#ff0000"), "the data colour was an exact hit"
+    assert checked.nearest("#010199", palette_map["light"], palette_map["dark"]).label == "blue"
+
+
 # ------------------------------------------------------- the selection-invisibility rule
 
 

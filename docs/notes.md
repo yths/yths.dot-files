@@ -51,8 +51,9 @@ another tool, and unpickling a file runs whatever code it holds; a bundle export
 change converts once with `python helper/convert_palette.py assets/<name>`, which refuses any
 pickle that is more than plain data.
 
-The file is chromalytica's `out/palette.json`, unchanged: twenty-four tokens, in a fixed
-order, the same in both modes. The vocabulary is in
+The file is chromalytica's `out/palette.json`, unchanged: twenty-four role tokens and after
+them the data colours the bundle carries, in a fixed order, the same in both modes. The
+vocabulary is in
 [palette-semantics.md](palette-semantics.md) and in
 [`helper/palette_tokens.py`](../helper/palette_tokens.py); chromalytica holds the same tuple
 and has a contract test that reads this repository's tracked bundle, and
