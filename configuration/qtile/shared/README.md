@@ -37,6 +37,7 @@ Each module's docstring says what it is for and why it exists; this is the first
 - **stream** — Shared Redis stream access for the qtile bar cells.
 - **task_list** — A task list whose window titles sit on the same centre line as every other cell.
 - **timezone** — Keep the system timezone at the zone the machine is geolocated in.
+- **unchecked_requests** — Answer the ``<Request>Unchecked`` names that xcffib 1.11 stopped answering and qtile calls.
 <!-- END: SHARED -->
 
 ## What Belongs Here

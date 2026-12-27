@@ -108,6 +108,7 @@ import shared.screens
 import shared.screenshot
 import shared.session
 import shared.task_list
+import shared.unchecked_requests
 import symbols as vocabulary
 import widgets.audio
 import widgets.backlight
@@ -119,6 +120,10 @@ import widgets.power_supply
 import widgets.service_state
 import widgets.updates
 import widgets.vpn
+
+# Before anything else here: qtile 0.37.1 hides a window by a request name that xcffib 1.11
+# no longer answers, and it hides windows as soon as this file has been read.
+shared.unchecked_requests.restore()
 
 configuration: dict[str, Any]
 try:

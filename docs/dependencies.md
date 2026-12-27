@@ -31,7 +31,7 @@ entry there and running `python helper/gendocs.py`; nothing else needs editing.
 | `screeninfo` | `python-screeninfo` **(AUR)** | `configuration/qtile/shared/monitors.py`, `helper/capture_tour.py` | detects monitor geometry, at install and on hotplug |
 | `toml` | `python-toml` | `helper/patch_starship.py` | reads and rewrites `~/.config/starship.toml` |
 | `websockets` | `python-websockets` | `configuration/web-greeter/preview/server.py` | live theme editing and reload broadcast |
-| `xcffib` | `python-xcffib` | `configuration/qtile/shared/desktop_window.py`, `helper/capture_tour.py` | makes the desktop widgets' windows, and the windows and key presses of the README's screenshots; qtile already requires it |
+| `xcffib` | `python-xcffib` | `configuration/qtile/shared/desktop_window.py`, `configuration/qtile/shared/unchecked_requests.py`, `helper/capture_tour.py` | makes the desktop widgets' windows, and the windows and key presses of the README's screenshots; qtile already requires it |
 <!-- END: DEPENDENCIES -->
 
 There is deliberately no `[project]` table in `pyproject.toml` and no `requirements.txt`:
