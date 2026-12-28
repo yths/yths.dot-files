@@ -51,9 +51,9 @@ def test_a_tracked_bundle_holds_exactly_the_vocabulary_in_order(bundle: str) -> 
 
 
 def test_the_vocabulary_names_each_token_once() -> None:
-    assert len(set(palette_tokens.TOKENS)) == len(palette_tokens.TOKENS) == 24
+    assert len(set(palette_tokens.TOKENS)) == len(palette_tokens.TOKENS) == 25
     everything = palette_tokens.TOKENS + palette_tokens.DATA_TOKENS
-    assert len(set(everything)) == len(everything) == 24 + 6 + 9 + 11
+    assert len(set(everything)) == len(everything) == 25 + 6 + 9 + 11
 
 
 # Spelled out rather than counted: the numbers start at one and are not padded, and a range
@@ -82,6 +82,14 @@ def test_every_grey_group_is_part_of_the_vocabulary() -> None:
                   palette_tokens.SURFACE_GREYS, palette_tokens.DERIVED):
         assert set(group) <= set(palette_tokens.TOKENS)
     assert not palette_tokens.TEXT_GREYS & palette_tokens.SURFACE_GREYS
+
+
+# The fill of a state is a role like any other in the file, and a grey in no sense: it is
+# neither what text is re-picked from nor a wash.
+def test_the_fills_of_a_state_are_roles_and_not_greys() -> None:
+    assert palette_tokens.STATE_FILLS.issubset(palette_tokens.TOKENS)
+    assert palette_tokens.STATE_FILLS.isdisjoint(palette_tokens.GREYS)
+    assert palette_tokens.STATE_FILLS.isdisjoint(palette_tokens.DERIVED)
 
 
 # ------------------------------------------------------------ the shapes a file may have
@@ -130,7 +138,7 @@ def test_every_combination_of_data_colours_is_accepted(
     categorical: int, sequential: bool, diverging: bool
 ) -> None:
     keys = palette_tokens.file_keys(categorical, sequential=sequential, diverging=diverging)
-    assert len(keys) == 24 + categorical + 9 * sequential + 11 * diverging
+    assert len(keys) == 25 + categorical + 9 * sequential + 11 * diverging
     assert palette_tokens.violations(_file(keys)) == []
 
 
@@ -312,6 +320,23 @@ def test_the_roles_of_a_mode_are_what_is_left_without_its_data_colours() -> None
     }
 
 
+# A matcher takes the nearest token to a stock theme's colour, and the fill of a state is
+# the nearest to something: handed the tracked palette whole, VSCode's dark terminal printed
+# its bright magenta in `highlight_variant`.
+def test_a_matcher_is_handed_neither_a_data_colour_nor_the_fill_of_a_state() -> None:
+    bundle = _palette("default")["dark"]
+    kept = palette_tokens.matchable(bundle)
+    assert list(kept) == [
+        token for token in palette_tokens.TOKENS if token not in palette_tokens.STATE_FILLS
+    ]
+    assert "highlight_variant" in palette_tokens.roles(bundle), "it is a role all the same"
+    assert kept == {token: bundle[token] for token in kept}
+    # A key the vocabulary does not know is not this function's to drop either.
+    assert palette_tokens.matchable({"accent": "#ff0000", "highlight_variant": "#00ff00"}) == {
+        "accent": "#ff0000"
+    }
+
+
 def test_completing_a_palette_leaves_its_data_colours_where_they_are() -> None:
     palette = {mode: _carrying(colours) for mode, colours in _palette("default").items()}
     assert palette_tokens.violations(palette) == []
@@ -383,6 +408,24 @@ def test_only_what_is_missing_is_reported_as_derived() -> None:
     assert palette_tokens.derived(palette_tokens.complete(LEGACY)) == []
     one_mode_short = {"light": palette_tokens.complete(LEGACY)["light"], "dark": LEGACY["dark"]}
     assert "surface" in palette_tokens.derived(one_mode_short)
+
+
+# `highlight_variant` is a colour the generator picks from the palette, by what text reads
+# on it and by being told from `highlight`. No mix of a bundle's own colours promises
+# either, so a bundle exported before it is told what it lacks and is given nothing.
+def test_a_bundle_from_before_the_fill_of_a_state_is_given_no_stand_in_for_it() -> None:
+    older = {
+        mode: {
+            token: value for token, value in colours.items()
+            if token not in palette_tokens.STATE_FILLS
+        }
+        for mode, colours in _palette("default").items()
+    }
+    assert palette_tokens.violations(older) == [
+        "light: missing: ['highlight_variant']", "dark: missing: ['highlight_variant']"
+    ]
+    assert palette_tokens.derived(older) == []
+    assert palette_tokens.complete(older) == older
 
 
 # A mode without the greys to mix from is left without the token, so the consumer fails on

@@ -51,15 +51,17 @@ another tool, and unpickling a file runs whatever code it holds; a bundle export
 change converts once with `python helper/convert_palette.py assets/<name>`, which refuses any
 pickle that is more than plain data.
 
-The file is chromalytica's `out/palette.json`, unchanged: twenty-four role tokens and after
+The file is chromalytica's `out/palette.json`, unchanged: twenty-five role tokens and after
 them the data colours the bundle carries, in a fixed order, the same in both modes. The
 vocabulary is in
 [palette-semantics.md](palette-semantics.md) and in
 [`helper/palette_tokens.py`](../helper/palette_tokens.py); chromalytica holds the same tuple
 and has a contract test that reads this repository's tracked bundle, and
 `tests/test_palette_tokens.py` holds that bundle to the tuple from this side. A bundle
-exported before the newest three tokens is given stand-ins for them at install time rather
-than refused.
+exported before the three surface greys is given stand-ins for them at install time rather
+than refused, and one exported before `highlight_variant` is installed without it:
+[palette-semantics.md](palette-semantics.md#a-bundle-from-before-the-newest-tokens) says
+why.
 
 Of the manifest, `install.py` consumes `name`, `font` and — since the symbol vocabulary —
 the optional `symbols` and `strings` blocks. `font` is the family and the size the whole
@@ -131,6 +133,11 @@ One colour gives way to a second demand. What has focus is a filled `highlight` 
 `highlight` off its mirrored place, lighter, until the pair reaches the contrast its
 parameters ask for: 4.5:1 and a margin of 0.1. The light `highlight` is past it where it
 stands.
+
+`highlight_variant` is chosen after that, among the other colours of the `highlight` hue:
+the most salient one that `background` text reads on at the contrast asked of `highlight`
+and that every viewer, with or without a colour vision deficiency, can tell from
+`highlight`. It keeps its mirrored place in both modes.
 
 The shipped `default` bundle is such a palette, made from chromalytica's proposed
 parameters. `assets/default/chromalytica.toml` records them, and `chromalytica generate`

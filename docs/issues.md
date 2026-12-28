@@ -85,6 +85,8 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       `__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json` the server
       comes up. Not checked: whether the programs it then hosts draw as they did, and
       whether the staged environment is the place for that variable.
+    - (2026-12-28) the palette gained `highlight_variant`, which nothing here draws: the
+      screenshots are as far from the palette as they were, and no further.
 
 ## Code
 
@@ -141,6 +143,16 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       `timezone`, `glyph_centre` and `glyph_gap` each have one; `widgets/README.md` gives
       `InLoopPollText` to the audio cell alone, and two more use it. Decide the rule, then
       bring either the modules or the text to it.
+
+- [ ] A bundle from before `highlight_variant` is given nothing for it
+    - (2026-12-28) the role is in the vocabulary for what draws a primary action under the
+      pointer, and nothing here does: `READ_ELSEWHERE` in `tests/test_list_palette.py`
+      names it. A bundle exported before it installs and is patched as before, without the
+      key and without a word, and `DERIVED` has no mix for it, because no mix of two tokens
+      promises what chromalytica chooses it by. The first patcher or widget to read it by
+      name fails on such a bundle at every theme switch. Decide before that one lands: a
+      stand-in after all, a refusal that says to export the theme again, or `highlight`
+      where the token is absent.
 
 - [ ] `docs/palettes/default/` is written by hand
     - (2026-12-05) the swatch page and its images follow `assets/default/palette.json` only

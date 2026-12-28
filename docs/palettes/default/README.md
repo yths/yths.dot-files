@@ -8,8 +8,9 @@ Written from `assets/default/palette.json`, which is the same file qtile and the
 read. Nothing regenerates it yet: it is rewritten by hand when the bundle changes, and
 [palette-reference.md](../../palette-reference.md) holds the generated table.
 
-The rows follow the file. The first twenty-four are the role tokens, which qtile and the
-patchers draw with. The twenty-six after them are the
+The rows follow the file. The first twenty-five are the role tokens, which qtile and the
+patchers draw with, all but the last: `highlight_variant` is the fill of a `highlight` block
+under the pointer, and nothing here draws one. The twenty-six after them are the
 [data colours](../../palette-semantics.md#the-data-colours) — six categorical colours, the
 sequential scale and the diverging scale — which only something that draws a chart reads.
 A hex code repeats among them as it does between `success` and `green_variant`: the low
@@ -45,6 +46,7 @@ consumers read them), see [../../palette-semantics.md](../../palette-semantics.m
 | surface                      | `#e3dfde` | `(0.890, 0.875, 0.871)` | ![#e3dfde](e3dfde.png) | ![#292828](292828.png) | `(0.161, 0.157, 0.157)` | `#292828` |
 | surface_variant              | `#cac6c5` | `(0.792, 0.776, 0.773)` | ![#cac6c5](cac6c5.png) | ![#3f3e3e](3f3e3e.png) | `(0.247, 0.243, 0.243)` | `#3f3e3e` |
 | foreground_muted             | `#6b6969` | `(0.420, 0.412, 0.412)` | ![#6b6969](6b6969.png) | ![#b0adac](b0adac.png) | `(0.690, 0.678, 0.675)` | `#b0adac` |
+| highlight_variant            | `#9b0067` | `(0.608, 0.000, 0.404)` | ![#9b0067](9b0067.png) | ![#d784ab](d784ab.png) | `(0.843, 0.518, 0.671)` | `#d784ab` |
 | categorical_1                | `#f73800` | `(0.969, 0.220, 0.000)` | ![#f73800](f73800.png) | ![#a7422a](a7422a.png) | `(0.655, 0.259, 0.165)` | `#a7422a` |
 | categorical_2                | `#009993` | `(0.000, 0.600, 0.576)` | ![#009993](009993.png) | ![#3e6c69](3e6c69.png) | `(0.243, 0.424, 0.412)` | `#3e6c69` |
 | categorical_3                | `#8a00e2` | `(0.541, 0.000, 0.886)` | ![#8a00e2](8a00e2.png) | ![#9166b6](9166b6.png) | `(0.569, 0.400, 0.714)` | `#9166b6` |

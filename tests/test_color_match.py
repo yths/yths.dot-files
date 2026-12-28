@@ -133,6 +133,21 @@ def test_a_data_colour_is_never_a_candidate() -> None:
     assert checked.nearest("#010199", palette_map["light"], palette_map["dark"]).label == "blue"
 
 
+# `highlight_variant` is the fill of a `highlight` block while the pointer is on it or it is
+# pressed. A stock theme has no colour that means that, but it has colours that lie nearest
+# to it, and each of those would be drawn in the fill of a state.
+def test_the_fill_of_a_state_is_never_a_candidate() -> None:
+    carrying = {
+        mode: colours | {"highlight_variant": "#01fe01"} for mode, colours in PALETTE.items()
+    }
+    palette_map = color_match.build_palette_map(carrying)
+    for mode, colours in PALETTE.items():
+        assert [entry["label"] for entry in palette_map[mode]] == list(colours)
+    found = checked.nearest("#01fe01", palette_map["dark"])
+    assert (found.label, found.hex) == ("highlight", "#00ff00"), "the fill was an exact hit"
+    assert checked.nearest("#01fe01", palette_map["light"], palette_map["dark"]).label == "highlight"
+
+
 # ------------------------------------------------------- the selection-invisibility rule
 
 
