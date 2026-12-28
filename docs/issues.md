@@ -86,13 +86,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       comes up. Not checked: whether the programs it then hosts draw as they did, and
       whether the staged environment is the place for that variable.
 
-- [ ] The on-air wallpaper is drawn in the dark `highlight` of the palette before this one
-    - (2026-12-27) `assets/default/wallpapers/wallpaper-dark-highlight.png` is filled with
-      `#b85e8b`, as `assets/default/wallpapers.json` records, and the palette's dark
-      `highlight` is now `#bb618e`. yths.themes draws the wallpapers and nothing here can:
-      export the bundle's wallpapers again from the new palette, and replace the image and
-      the record together.
-
 ## Code
 
 - [ ] Migration code for installs written by older versions
