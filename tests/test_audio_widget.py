@@ -212,6 +212,9 @@ def _waiting_worker(connection: Connection, num_bars: int, name: str | None, dir
     threading.Event().wait(timeout=10)
 
 
+# Each start of the worker is a new interpreter that imports this module again, which takes
+# seconds on a busy machine. The 30 seconds are the most a start may take there, not a wait:
+# a run that passes goes on as soon as the first frame arrives.
 @pytest.mark.slow
 def test_native_worker_death_is_contained_and_capture_recovers(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shared.audio_capture, "capture_worker", _waiting_worker)
@@ -219,7 +222,7 @@ def test_native_worker_death_is_contained_and_capture_recovers(monkeypatch: pyte
     try:
         capture.read()
         assert capture._connection is not None
-        assert capture._connection.poll(timeout=5)
+        assert capture._connection.poll(timeout=30)
         assert capture.read() == (1, "speakers", [0.5] * 16)
         process = capture._process
         assert process is not None
@@ -233,7 +236,7 @@ def test_native_worker_death_is_contained_and_capture_recovers(monkeypatch: pyte
         capture._next_start = 0
         capture.read()
         assert capture._connection is not None
-        assert capture._connection.poll(timeout=5)
+        assert capture._connection.poll(timeout=30)
         assert capture.read() == (1, "speakers", [0.5] * 16)
     finally:
         capture.close()
