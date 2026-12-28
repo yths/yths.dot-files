@@ -28,7 +28,7 @@ Abridged: a real file carries every role token below, in both modes, then the da
 
 ## The Vocabulary
 
-Twenty-four role tokens, which every palette carries, and after them up to twenty-six [data colours](#the-data-colours), which a palette may carry. The set is closed rather than a floor. [`helper/palette_tokens.py`](../helper/palette_tokens.py) holds the roles as `TOKENS` and the data colours as `DATA_TOKENS`, both in file order; chromalytica holds the same names in its `vocabulary` module. Each side tests the other: chromalytica reads this repository's tracked `assets/default/palette.json` and fails if the key sequences differ, and `tests/test_palette_tokens.py` holds that file to the vocabulary with `palette_tokens.violations`. The vocabulary cannot move in one repository alone.
+Twenty-five role tokens, which every palette carries, and after them up to twenty-six [data colours](#the-data-colours), which a palette may carry. The set is closed rather than a floor. [`helper/palette_tokens.py`](../helper/palette_tokens.py) holds the roles as `TOKENS` and the data colours as `DATA_TOKENS`, both in file order; chromalytica holds the same names in its `vocabulary` module. Each side tests the other: chromalytica reads this repository's tracked `assets/default/palette.json` and fails if the key sequences differ, and `tests/test_palette_tokens.py` holds that file to the vocabulary with `palette_tokens.violations`. The vocabulary cannot move in one repository alone.
 
 ### The Greys
 
@@ -48,11 +48,12 @@ The two surfaces are never text and never a structural background. A side bar ma
 
 ### The Attention Tokens
 
-Three tokens ask for attention, and they are not interchangeable. Which one a consumer reaches for says what kind of thing happened, so each has one meaning and keeps it everywhere.
+Three tokens ask for attention, and they are not interchangeable. Which one a consumer reaches for says what kind of thing happened, so each has one meaning and keeps it everywhere. A fourth, `highlight_variant`, is `highlight` in a state and asks for nothing of its own.
 
 | Token | Means | Examples |
 |---|---|---|
 | `highlight` | what to look at now: where focus is, and what is urgent | the focused window, the selected launcher entry, a window asking for attention, being on air, a battery about to run out, a critical notification |
+| `highlight_variant` | a filled `highlight` block in a state: the pointer is on it, or it is pressed | a primary action under the pointer |
 | `notification` | worth knowing, nothing to act on | updates are available, a tunnel is up, the sound is muted, the next sunrise, a normal notification |
 | `warning` | an error state: something is broken and stays so until it is fixed | the backend is down, a sign-in stopped working |
 
@@ -62,6 +63,8 @@ Two rules follow from the table:
 - **Urgency is not severity.** dunst's `critical` urgency is how soon something wants reading, so it is `highlight`; the notification's own text says whether anything failed.
 
 `highlight` carries both focus and urgency because both answer *where should I look*. The two are told apart by form: what has focus is a filled `highlight` block with `background` text, and what is asking for attention is `highlight` text or a `highlight` outline, never a second filled block. Where the text on what has focus keeps colours of its own — code selected in an editor — the block is thinned to a wash those colours still read on.
+
+`highlight_variant` is a fourth name and not a fourth meaning. A filled `highlight` block that can be pointed at or pressed is drawn in it for as long as it is, with the same `background` text, and is `highlight` again afterwards; nothing else is drawn in it. chromalytica gives it another colour of the `highlight` hue: one that `background` text reads on at the contrast `highlight` is held to, and that a viewer with a colour vision deficiency can still tell from `highlight`. It is not an accent, as the `_variant` of a hue is, and the two matchers are never handed it (`palette_tokens.matchable`): no colour of a stock theme means a state of this palette's focus. Nothing in this repository draws it. It is in the palette for what draws a primary action.
 
 chromalytica chooses these colours by the same order. `highlight` is the most salient colour the palette has; `failure` and `success` come next; `warning` and `notification` follow in equal steps down to plain text. A consumer that uses `notification` for something urgent is using the quietest of them for the loudest thing.
 
@@ -102,13 +105,19 @@ Both `light` and `dark` keys must be present with the same token set, data colou
 
 ## A Bundle from Before the Newest Tokens
 
-`surface`, `surface_variant` and `foreground_muted` are the newest three. A bundle exported before them carries twenty-one tokens and still installs: `install.py` gives it stand-ins mixed from its own greys — a quarter and a half of the way from `background` to `neutral`, and halfway from `neutral` to `foreground` — and says so. qtile and `patch_configurations.py` do the same for a `~/.config/config.json` written before them, so a pull does not break a running desktop:
+The last four roles are the ones a bundle in use may lack: the greys `surface`, `surface_variant` and `foreground_muted`, and after them `highlight_variant`.
+
+A bundle exported before the three greys carries twenty-one tokens and still installs: `install.py` gives it stand-ins mixed from its own greys — a quarter and a half of the way from `background` to `neutral`, and halfway from `neutral` to `foreground` — and says so. qtile and `patch_configurations.py` do the same for a `~/.config/config.json` written before them, so a pull does not break a running desktop:
 
 ```bash
 python install.py --migrate    # rewrite ~/.config/config.json with the stand-ins in it
 ```
 
 The stand-ins approximate what the generator would choose against the whole grid. A new palette for the theme, made in `yths.themes`, replaces them.
+
+`highlight_variant` has no stand-in. A bundle exported before it installs and is patched exactly as before, because nothing in this repository reads the token: `install.py` says nothing about it, `--migrate` adds nothing, and `~/.config/config.json` holds the palette without the key. Only `palette_tokens.violations`, which holds a file to what chromalytica writes, reports `missing: ['highlight_variant']`. A stand-in would have to be a colour that `background` text reads on and that is told from `highlight`, and a mix of two of a bundle's colours promises neither. A consumer that reads the token by name fails on such a bundle, by that name, until the theme is exported again.
+
+A `~/.config/config.json` is another matter where its bundle has gained the token since it was written, as the tracked one has: the key arrives with the next `python install.py --migrate`. qtile and the patchers do not add it on their own.
 
 ## Where Tokens Are Consumed
 
@@ -128,11 +137,12 @@ splash always renders the dark variant, because it is drawn before anyone has lo
 
 ## Adding a New Token
 
-When a new consumer (widget, patcher) needs a colour no token means:
+When a consumer needs a colour no token means — a widget or a patcher here, or something else that draws from the palette:
 
 1. Add the token to the tables above, with what it means — not which consumer uses it.
 2. Add it to `TOKENS` in `helper/palette_tokens.py`, and to `vocabulary.TOKENS` in chromalytica with a rule for choosing its colour. Each repository's contract test fails until the other carries it too, which is the point: the two halves land together or not at all.
-3. If an older bundle can be given a stand-in for it, add the mix to `DERIVED` in `helper/palette_tokens.py`.
-4. Regenerate `assets/default/palette.json` and commit it.
+3. If an older bundle can be given a stand-in for it, add the mix to `DERIVED` in `helper/palette_tokens.py`. If it cannot, say [above](#a-bundle-from-before-the-newest-tokens) what such a bundle meets.
+4. A token the two matchers must not choose is kept from them in `palette_tokens.matchable`, and a token nothing here reads is named in `READ_ELSEWHERE` in `tests/test_list_palette.py`, which otherwise fails on it.
+5. Regenerate `assets/default/palette.json` and commit it, with [its swatch page](palettes/default/README.md), which is written by hand.
 
 Avoid adding tokens lightly — each one is a constraint every preset must honour.

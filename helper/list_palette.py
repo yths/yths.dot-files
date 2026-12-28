@@ -839,9 +839,9 @@ def _drift_section(config: dict | None) -> str:
     )
     lines.append("")
 
-    # The roles only, as the matcher's candidates are: a data colour may share its hex with a
-    # hue, and the token a template's colour stands for is the hue.
-    exact_lookup = {v.lower(): k for k, v in palette_tokens.roles(palette_variant).items()}
+    # The matcher's candidates and no other token: a data colour or the fill of a state may
+    # share its hex with a hue, and the token a template's colour stands for is the hue.
+    exact_lookup = {v.lower(): k for k, v in palette_tokens.matchable(palette_variant).items()}
     candidates = (
         color_match.build_palette_map({"one": palette_variant})["one"] if _HAVE_COLOUR else []
     )

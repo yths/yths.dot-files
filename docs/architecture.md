@@ -9,7 +9,7 @@ A *theme bundle* is the unit of theming. Bundles are produced by [yths.themes](h
 ```text
 chromalytica (external)
        │
-       ▼  writes out/palette.json: {mode: {token: hex}}, twenty-four role tokens, then data colours
+       ▼  writes out/palette.json: {mode: {token: hex}}, twenty-five role tokens, then data colours
 yths.themes (external)
        │
        ▼  emits a self-contained bundle

@@ -45,12 +45,12 @@ muted_text_contrast = 4.5
 accent_contrast = 3.0
 
 # WCAG contrast ratio for text on a highlight fill.
-# Text in the background colour on a fill in the highlight colour gets this ratio or more. 4.5 is WCAG level AA.
+# Text in the background colour on a fill in the highlight colour gets this ratio or more. This is also the ratio on a fill in the colour of the highlight variant. 4.5 is WCAG level AA.
 # Proposed value: 4.5
 highlight_text_contrast = 4.5
 
 # Margin above the contrast ratio for text on a highlight fill.
-# The highlight gets the ratio for text on a highlight fill plus this margin. With 0, the ratio can be at its limit.
+# The highlight and the highlight variant get the ratio for text on a highlight fill plus this margin. With 0, the ratio can be at its limit.
 # Proposed value: 0.1
 highlight_text_margin = 0.1
 
@@ -75,6 +75,6 @@ categorical_colours = 6
 data_distance = 0.05
 
 # Just-noticeable colour difference (OKLab).
-# A step of a scale for data is nearer than this to its place in equal spacing, and the midpoint of the diverging scale is nearer than this to grey. 0.02 is the value of CSS Color 4.
+# A step of a scale for data is nearer than this to its place in equal spacing, and the midpoint of the diverging scale is nearer than this to grey. The highlight variant has this difference or more to the highlight, with normal colour vision and with each colour vision deficiency. 0.02 is the value of CSS Color 4.
 # Proposed value: 0.02
 just_noticeable_difference = 0.02

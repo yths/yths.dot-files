@@ -70,6 +70,7 @@ configured bundle — so it is the same on every machine, whichever theme that m
 | `surface` | `#e3dfde` | `#292828` |
 | `surface_variant` | `#cac6c5` | `#3f3e3e` |
 | `foreground_muted` | `#6b6969` | `#b0adac` |
+| `highlight_variant` | `#9b0067` | `#d784ab` |
 | `categorical_1` | `#f73800` | `#a7422a` |
 | `categorical_2` | `#009993` | `#3e6c69` |
 | `categorical_3` | `#8a00e2` | `#9166b6` |

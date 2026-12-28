@@ -51,6 +51,11 @@ PALETTE = {
 #: surface grey is the stronger of the two washes, and nothing declared draws a wash on a wash.
 MATCHED_ONLY = {"surface_variant"}
 
+#: Tokens nothing here reads at all, by name or by nearness: the palette carries them for
+#: what draws something no patcher does. `highlight_variant` is the fill of a `highlight`
+#: block under the pointer or pressed, and no application here is handed a colour for that.
+READ_ELSEWHERE = {"highlight_variant"}
+
 MONITORS = {"HDMI-0": {"diagonal_dpi": 160.0, "width": 3840, "scaling_factor": 1.6}}
 
 
@@ -269,6 +274,31 @@ def test_the_drift_report_never_names_a_data_colour() -> None:
     assert "`categorical_1`" in list_palette._palette_section(carrying)
 
 
+# ------------------------------------------------ a palette from before the fill of a state
+#
+# `highlight_variant` has no stand-in, so a bundle exported before it reaches the patchers
+# without it. While no patcher names the token that costs nothing. Once one does, such a
+# bundle fails on the name at every theme switch, and this is where that shows first.
+
+
+def test_a_palette_from_before_the_fill_of_a_state_is_patched_the_same(
+    configuration: dict, home: pathlib.Path
+) -> None:
+    whole = written_fields(configuration, home)
+    older = {
+        **configuration,
+        "palette": {
+            mode: {
+                token: value for token, value in colours.items()
+                if token not in palette_tokens.STATE_FILLS
+            }
+            for mode, colours in configuration["palette"].items()
+        },
+    }
+    assert all(len(colours) == len(PALETTE) - 1 for colours in older["palette"].values())
+    assert written_fields(older, home) == whole
+
+
 # --------------------------------------------------------------- the two known divergences
 
 
@@ -388,8 +418,8 @@ def test_the_patchers_that_declare_no_token_really_declare_none() -> None:
 def test_every_palette_token_reaches_at_least_one_consumer() -> None:
     used = {r.value.removeprefix("palette.") for r in list_palette.usages()
             if r.value.startswith("palette.")}
-    assert set(PALETTE) - MATCHED_ONLY == used, (
-        f"tokens no consumer reads: {sorted(set(PALETTE) - MATCHED_ONLY - used)}; "
+    assert set(PALETTE) - MATCHED_ONLY - READ_ELSEWHERE == used, (
+        f"tokens no consumer reads: {sorted(set(PALETTE) - MATCHED_ONLY - READ_ELSEWHERE - used)}; "
         f"consumed but not in the vocabulary: {sorted(used - set(PALETTE))}"
     )
 
@@ -406,6 +436,8 @@ def test_a_token_no_patcher_names_is_still_one_the_matchers_use() -> None:
         for _, token, _ in rows
     }
     assert matched >= MATCHED_ONLY
+    # And the other way round: a token set aside as read by nothing here is drawn by nothing.
+    assert not matched & READ_ELSEWHERE
 
 
 # What justifies registering this block with gendocs at all: if any of it varied per machine,

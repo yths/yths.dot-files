@@ -9,9 +9,13 @@ same names in its ``vocabulary``, with a test that reads this repository's track
 fails if the two disagree; ``tests/test_palette_tokens.py`` holds the bundle to them from
 this side. What each token means is in docs/palette-semantics.md.
 
-The three greys at the end of ``TOKENS`` are the newest of the roles. A bundle exported
-before them carries twenty-one tokens, and :func:`complete` gives it the missing three from
-the greys it does have, so an older theme keeps working until it is exported again.
+A new role goes to the end of ``TOKENS``, so the keys a file already has keep their order,
+and a bundle exported before a role lacks it. For the three greys in ``DERIVED`` such a
+bundle is given stand-ins: :func:`complete` mixes each from the greys the bundle does have,
+so an older theme keeps working until it is exported again. ``highlight_variant``, the last
+role, has none. The generator picks it from the palette by what text reads on it and by
+being told from ``highlight``, which a mix of two neighbours does not promise, and nothing
+in this repository draws in it.
 
 No third-party import: qtile's ``config.py`` and every patcher load this, and
 ``patch_configurations`` keeps ``colour`` off the path of the patchers that do not need it.
@@ -48,6 +52,7 @@ TOKENS: tuple[str, ...] = (
     "surface",
     "surface_variant",
     "foreground_muted",
+    "highlight_variant",
 )
 
 #: The colours of unordered categories: one series of a chart each. A palette carries the
@@ -89,7 +94,13 @@ TEXT_GREYS: frozenset[str] = frozenset(
 #: The greys a raised surface may be drawn in: a cell, a hovered row, an inactive selection.
 SURFACE_GREYS: frozenset[str] = frozenset({"surface", "surface_variant"})
 
-#: How :func:`complete` makes each token a bundle may predate: (from, toward, weight). A
+#: The fills of a state: what a filled block is drawn in while the pointer is on it or it is
+#: pressed. A consumer draws one because it knows the state, and a colour of a stock theme
+#: says nothing of one, so the two matchers never choose one; :func:`matchable` is a mode
+#: without them.
+STATE_FILLS: frozenset[str] = frozenset({"highlight_variant"})
+
+#: How :func:`complete` makes each grey a bundle may predate: (from, toward, weight). A
 #: quarter of the way from ``background`` to ``neutral`` shows a cell's edges against the bar
 #: and keeps ``foreground`` text above 4.5:1 on it; twice that is the next step out; and
 #: muted text sits halfway between the border grey and the text grey.
@@ -136,12 +147,24 @@ def roles(colours: Mapping[str, str]) -> dict[str, str]:
     return {token: value for token, value in colours.items() if token not in DATA_TOKENS}
 
 
+def matchable(colours: Mapping[str, str]) -> dict[str, str]:
+    """The roles of one mode a matcher may choose from: all but the fills of a state.
+
+    A matcher asks which token a stock theme's colour is nearest. ``highlight_variant`` is
+    ``highlight`` in a state, which no colour of a stock theme is, and as a candidate it
+    wins wherever it lies nearest: a terminal's bright magenta is then printed in the fill
+    of a button under the pointer.
+    """
+    return {token: value for token, value in roles(colours).items() if token not in STATE_FILLS}
+
+
 def violations(palette: Mapping[str, Mapping[str, object]]) -> list[str]:
     """What ``palette`` breaks of the file format, one line each; nothing for a valid file.
 
     This is the file as chromalytica writes it, so every role token is required. A bundle
     from before the newest roles is not held to it: the installer does not ask, and
-    :func:`complete` is what such a bundle is given instead.
+    :func:`complete` is what such a bundle is given instead, for the roles that have a
+    stand-in.
     """
     found = []
     if list(palette) != ["light", "dark"]:

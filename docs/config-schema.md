@@ -46,7 +46,7 @@ The single configuration file that every downstream consumer (qtile, the patcher
 | `name` | string | bundle `config.json#name` | `install.py --migrate`, to stay on the installed bundle; the login screen and the boot splash, which install under it (`installed_theme_name` in `helper/utils.py`) |
 | `monitors` | object | `helper/screen_configuration.py` at install; `shared/monitors.py` in qtile whenever the monitors change | qtile (bar geometry, per-monitor scaling) |
 | `font` | object | bundle `config.json#font`, or `setup.toml`'s `[desktop] fallback_font_family` at the bundle's size when fontconfig lacks the family (`helper/fonts.py`) | qtile, web-greeter (via `font_overrides`) |
-| `palette` | object | bundle `palette.json`, with stand-ins for any token the bundle predates (`helper/palette_tokens.py`) | qtile widgets, patchers reading by semantic role (e.g. `success`, `failure`) |
+| `palette` | object | bundle `palette.json`, with stand-ins for the greys the bundle predates (`helper/palette_tokens.py`) | qtile widgets, patchers reading by semantic role (e.g. `success`, `failure`) |
 | `wallpapers` | object | rewritten by `install.py` to installed paths | qtile, web-greeter (via `wallpaper_key`) |
 | `state` | object | initialised by `install.py`; mutated at runtime | qtile, patchers — drives the active light/dark variant |
 | `symbols` | object | `helper/symbols.py` ASCII defaults, with the bundle's `config.json#symbols` merged over them | qtile widgets, plymouth, dunst, rofi, starship, web-greeter — see [symbols.md](symbols.md) |
@@ -75,7 +75,7 @@ block does not name is drawn as `bluetooth.device`.
 
 ## Palette
 
-`palette` is the only colour vocabulary downstream consumers read. Both `light` and `dark` keys are required; each maps to a dict of token name → hex string. The token set is closed — twenty-four role tokens and after them the data colours the bundle carries, the same in both modes — see [palette-semantics.md](palette-semantics.md) for the contract and what each token means.
+`palette` is the only colour vocabulary downstream consumers read. Both `light` and `dark` keys are required; each maps to a dict of token name → hex string. The token set is closed — twenty-five role tokens and after them the data colours the bundle carries, the same in both modes — see [palette-semantics.md](palette-semantics.md) for the contract and what each token means.
 
 ## `state` Subfields
 
