@@ -32,10 +32,10 @@ that belongs to a machine goes in `hosts/`, or better, in `localectl set-x11-key
 
 ## `lightdm-redraw-docked`
 
-A script and the LightDM setting that runs it, for eridu on its dock. After a boot the login
-form is on none of the monitors until something switches to a text console and back; the
-script does that once per boot, about ten seconds after the login screen appears. Wait for
-it before typing the password. The `.conf` says how to install both.
+A script and the LightDM setting that runs it, for eridu on its dock. After a boot the
+monitors can show the wrong part of the desktop, with the login form on none; the script
+turns both off and on again before the form appears, once per boot, in about five seconds.
+The `.conf` says how to install both.
 
 ## `icc/`
 

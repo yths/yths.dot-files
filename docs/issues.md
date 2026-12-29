@@ -23,7 +23,7 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       only be read on them: run `python helper/apply_icc.py --list` there, move each entry to
       `monitors`, and delete `hosts` and the code that reads it once it is empty.
 
-- [ ] The dock drops its link, and nothing says why
+- [ ] The dock drops its link when the U28D590 wakes
     - (2026-12-05) eridu's DockCase dock lost and regained its DisplayPort link repeatedly:
       ninety-five reloads of qtile in one morning.
     - (2026-12-29) both monitors hold when X starts them at 60 Hz and side by side
@@ -32,7 +32,10 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       readings in 12 seconds lost the dock. One login each way, so not proof. Lit again in
       a running session they dropped within seconds, every time it was tried.
     - (2026-12-29) three of the day's boots lost it before X or the login screen ran, and had
-      it back seconds later.
+      it back seconds later. The kernel then keeps the link slots it had handed out, though
+      the dock has forgotten them, and X shows the wrong pictures by them.
+      `configuration/hardware/lightdm-redraw-docked.sh` clears that before the login form.
+      Not reported to the kernel's developers.
     - (2026-12-29) the U28D590 waking is what does it. Dark for 25 seconds and lit again, with
       the S27B550 lit throughout, it lost the dock 1.5 seconds later, twice out of twice;
       the S27B550, tried once, did not. After a second or so of dark nothing drops. The
@@ -42,19 +45,6 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
     - (2026-12-29) `hosts/eridu.sh` lights them again after a drop: two blanks and a replug
       came back by themselves, in one round or two. The cause remains, and the U28D590
       runs at 1920x1080.
-
-- [ ] eridu's first X after a boot shows monitors the wrong part of the desktop
-    - (2026-12-29) the login form is then on none of them, though it runs, and the desktop is
-      wrong after login too. Ctrl+Alt+F3 and back puts it right.
-      `configuration/hardware/lightdm-redraw-docked.sh` does that once per boot: two boots,
-      both right. Switching before the greeter runs lost the pointer on two monitors.
-    - (2026-12-29) the cause is not known. `Option "Primary"` in `20-eridu-monitors.conf` has
-      X drive the monitors from other pipes than the boot splash did. Without it the form
-      shows, on the panel, but both docked monitors show the left one's picture, and the
-      dock's payload table (DPCD 0x2C0) has no slots for the S27B550 where the driver has
-      1-28. The splash and X use the same mode, so a change of mode is not what loses them.
-    - (2026-12-29) tried, and the dock dropped within seconds of X starting, once each:
-      TearFree off, and having the console take over before X starts.
 
 - [ ] Delete `shared/unchecked_requests.py` once qtile stops calling `UnmapWindowUnchecked`
     - (2026-12-27) `python-xcffib` 1.11.0 dropped the `__getattr__` that answered every
