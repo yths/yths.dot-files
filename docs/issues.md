@@ -32,10 +32,16 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       readings in 12 seconds lost the dock. One login each way, so not proof. Lit again in
       a running session they dropped within seconds, every time it was tried.
     - (2026-12-29) three of the day's boots lost it before X or the login screen ran, and had
-      it back seconds later. A drop while X runs leaves both monitors black until X restarts.
-    - (2026-12-29) not done: nothing keeps the monitors from blanking after 512 seconds or
-      behind the lock, nothing lights them again after a drop or a replug, and the U28D590
-      runs at 1920x1080. The script that did these is in the history, `hosts/eridu.sh`.
+      it back seconds later.
+    - (2026-12-29) the U28D590 waking is what does it. Dark for 25 seconds and lit again, with
+      the S27B550 lit throughout, it lost the dock 1.5 seconds later, twice out of twice;
+      the S27B550, tried once, did not. After a second or so of dark nothing drops. The
+      dock reports nothing first. The monitor's DisplayPort 1.1 instead of 1.2 makes no
+      difference; its power saving and automatic source were off already. Not tried: another
+      DisplayPort cable, and the monitor over HDMI.
+    - (2026-12-29) `hosts/eridu.sh` lights them again after a drop: two blanks and a replug
+      came back by themselves, in one round or two. The cause remains, and the U28D590
+      runs at 1920x1080.
 
 - [ ] eridu's first X after a boot shows monitors the wrong part of the desktop
     - (2026-12-29) the login form is then on none of them, though it runs, and the desktop is
