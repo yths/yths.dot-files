@@ -413,7 +413,13 @@
         });
     }
 
+    // Both ways to start can come true: LightDM is there when the theme has loaded, and
+    // GreeterReady follows. A second start would restart the prompt under the first.
+    let started = false;
+
     async function run() {
+        if (started) return;
+        started = true;
         if (typeof window.show_message !== "function") window.show_message = show_message;
         if (typeof window.show_prompt !== "function") window.show_prompt = show_prompt;
         if (typeof window.handle_input !== "function") window.handle_input = handle_input;
