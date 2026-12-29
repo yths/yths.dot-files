@@ -65,6 +65,7 @@ the parser cannot read from the files are summarised from curated knowledge inst
 | `Super + Ctrl + p` | `take_screenshot('window')` | Screenshot the focused window: saved, copied to the clipboard |
 | `Super + Escape` | `open_launcher('power', POWER_MENU)` | Power menu: lock, suspend, log out, reboot, shut down |
 | `Super + Shift + d` | `toggle_desktop_widgets()` | Show every desktop widget focused, with its card and its text; again to stop |
+| `Super + m` | `toggle_size_overlay()` | Measure the screens: rulers and the sizes of bars, gaps and text in mm; again to stop |
 | `Super + F1` | `lazy.group['kitty'].dropdown_toggle('vim')` | Toggle vim scratchpad |
 | `Super + F2` | `lazy.group['kitty'].dropdown_toggle('pulsemixer')` | Toggle pulsemixer scratchpad |
 | `Super + s` | `chord → Switch focus to screen` | Switch focus to screen using subscript characters |

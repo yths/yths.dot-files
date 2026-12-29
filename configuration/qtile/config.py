@@ -108,6 +108,7 @@ import shared.quiet_outputs
 import shared.screens
 import shared.screenshot
 import shared.session
+import shared.size_overlay
 import shared.task_list
 import shared.unchecked_requests
 import symbols as vocabulary
@@ -216,6 +217,31 @@ def take_screenshot(qtile: Any, kind: str) -> None:
         shared.screenshot.Geometry(screen.width, screen.height, screen.x, screen.y),
         window.wid if window is not None else None,
     ))
+
+
+@lazy.function
+def toggle_size_overlay(qtile: Any) -> None:
+    """Draw rulers and the sizes in millimetres over every screen, or stop; see ``shared.size_overlay``."""
+    screens = []
+    for screen in qtile.screens:
+        output = screen.output.port if screen.output else None
+        if output is None or output not in configuration["monitors"]:
+            continue
+        monitor = configuration["monitors"][output]
+        left, top = screen.dx - screen.x, screen.dy - screen.y
+        screens.append(shared.size_overlay.Screen(
+            name=output,
+            x=screen.x,
+            y=screen.y,
+            width=screen.width,
+            height=screen.height,
+            width_mm=monitor["width_mm"],
+            height_mm=monitor["height_mm"],
+            bars=(top, screen.width - screen.dwidth - left, screen.height - screen.dheight - top, left),
+            gaps=window_gaps(output),
+            font=font_units(output),
+        ))
+    subprocess.Popen(shared.size_overlay.command(screens), cwd=os.path.dirname(os.path.realpath(__file__)))
 
 
 @lazy.function
@@ -374,6 +400,10 @@ keys = [
         [mod, "shift"], "d", toggle_desktop_widgets(),
         desc="Show every desktop widget focused, with its card and its text; again to stop",
     ),
+    Key(
+        [mod], "m", toggle_size_overlay(),
+        desc="Measure the screens: rulers and the sizes of bars, gaps and text in mm; again to stop",
+    ),
     # With mod: a bare F1 is help and a bare F2 is rename in most applications, and a key
     # the window manager takes never reaches them.
     Key(
@@ -405,12 +435,55 @@ for vt in range(1, 8):
 
 subscript_characters = ["<sub>j</sub>", "<sub>k</sub>", "<sub>l</sub>", "<sub>;</sub>"]
 characters = ["j", "k", "l", "semicolon"]
+
+#: The monitors in the order qtile numbers their screens, the primary first.
+screen_monitors = sorted(
+    configuration["monitors"],
+    key=lambda name: configuration["monitors"][name]["is_primary"],
+    reverse=True,
+)
+
+#: What a window keeps from the bars, the outline and its neighbours -- top, right, bottom and
+#: left -- in pixels at 100 dpi.
+WINDOW_GAPS = (10, 9.2, 20, 9.2)
+
+
+def window_gaps(monitor: str | None) -> list[int]:
+    """``WINDOW_GAPS`` on ``monitor``: as many millimetres on each. Unscaled without one."""
+    scale = configuration["monitors"][monitor]["scaling_factor"] if monitor else 1.0
+    return [round(scale * gap) for gap in WINDOW_GAPS]
+
+
+def window_layouts(monitor: str | None) -> list[Any]:
+    """The layouts of the groups that belong to ``monitor``, with that monitor's gaps."""
+    return [
+        layout.Columns(
+            border_normal=configuration["palette"][theme]["neutral"],
+            border_normal_stack=configuration["palette"][theme]["foreground"],
+            border_focus=configuration["palette"][theme]["neutral"],
+            border_focus_stack=configuration["palette"][theme]["foreground"],
+            border_width=0,
+            margin=window_gaps(monitor),
+            margin_on_single=window_gaps(monitor),
+            border_on_single=True,
+            initial_ratio=16 / 9,
+        ),
+        layout.Max(
+            border_normal=configuration["palette"][theme]["neutral"],
+            border_focus=configuration["palette"][theme]["foreground"],
+            border_width=0,
+            margin=window_gaps(monitor),
+        ),
+    ]
+
+
 groups = []
-for m, _ in enumerate(configuration["monitors"]):
+for m, monitor in enumerate(screen_monitors):
     groups += [
         Group(
             str(i),
             label=f"{icons['group']}{subscript_characters[(i - 1) % len(subscript_characters)]}",
+            layouts=window_layouts(monitor),
         )
         for i in range(
             1 + m * len(subscript_characters),
@@ -624,52 +697,14 @@ keys.extend(
     ]
 )
 
-# `layouts` and `widget_defaults` are module-level, so they cannot vary per screen: they
-# need one monitor's scaling factor, chosen deliberately. Name the primary monitor, which is
-# the one `screens` puts first. Indexing with a loop variable left over from the loops above
-# reads as if it were per-screen and is not — it picks whichever monitor sorted last.
-primary_monitor = next(
-    (name for name in configuration["monitors"] if configuration["monitors"][name]["is_primary"]),
-    next(iter(configuration["monitors"]), None),
-)
+# What a group without layouts of its own gets, which is the scratchpad. `layouts` and
+# `widget_defaults` are module-level, so they cannot vary per screen: they go by the primary
+# monitor, which is the one `screens` puts first.
+primary_monitor = next(iter(screen_monitors), None)
 primary_scaling_factor = (
     configuration["monitors"][primary_monitor]["scaling_factor"] if primary_monitor else 1.0
 )
-
-layouts = [
-    layout.Columns(
-        border_normal=configuration["palette"][theme]["neutral"],
-        border_normal_stack=configuration["palette"][theme]["foreground"],
-        border_focus=configuration["palette"][theme]["neutral"],
-        border_focus_stack=configuration["palette"][theme]["foreground"],
-        border_width=0,
-        margin=[
-            round(primary_scaling_factor * 10),
-            round(primary_scaling_factor * 9.2),
-            round(primary_scaling_factor * 20),
-            round(primary_scaling_factor * 9.2),
-        ],
-        margin_on_single=[
-            round(primary_scaling_factor * 10),
-            round(primary_scaling_factor * 9.2),
-            round(primary_scaling_factor * 20),
-            round(primary_scaling_factor * 9.2),
-        ],
-        border_on_single=True,
-        initial_ratio=16 / 9,
-    ),
-    layout.Max(
-        border_normal=configuration["palette"][theme]["neutral"],
-        border_focus=configuration["palette"][theme]["foreground"],
-        border_width=0,
-        margin=[
-            round(primary_scaling_factor * 10),
-            round(primary_scaling_factor * 9.2),
-            round(primary_scaling_factor * 20),
-            round(primary_scaling_factor * 9.2),
-        ],
-    ),
-]
+layouts = window_layouts(primary_monitor)
 
 widget_defaults = {
     "foreground": configuration["palette"][theme]["foreground"],
@@ -950,13 +985,7 @@ screens = [
         # If dragging or resizing floating windows feels laggy on X11, capping the event
         # rate helps: set x11_drag_polling_rate to e.g. 60. Uncapped by default.
     )
-    for m, monitor in enumerate(
-        sorted(
-            configuration["monitors"],
-            key=lambda x: configuration["monitors"][x]["is_primary"],
-            reverse=True,
-        )
-    )
+    for m, monitor in enumerate(screen_monitors)
 ]
 
 # Drag floating layouts.

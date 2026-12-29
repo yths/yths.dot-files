@@ -33,6 +33,7 @@ Each module's docstring says what it is for and why it exists; this is the first
 - **screens** — Which group each monitor shows.
 - **screenshot** — The command line behind the screenshot keys: capture, save, copy, and say where it went.
 - **session** — Start the session's programs and the desktop widgets, each once, for LightDM and startx logins.
+- **size_overlay** — What the desktop measures on each screen, in millimetres, drawn over the screens themselves.
 - **spectrum** — Shared FFT-to-block-glyph rendering for the audio level meter.
 - **state** — Atomic access to ``~/.config/config.json`` for the qtile bar cells.
 - **stream** — Shared Redis stream access for the qtile bar cells.
