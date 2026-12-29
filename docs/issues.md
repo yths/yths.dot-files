@@ -43,8 +43,7 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       difference; its power saving and automatic source were off already. Not tried: another
       DisplayPort cable, and the monitor over HDMI.
     - (2026-12-29) `hosts/eridu.sh` lights them again after a drop: two blanks and a replug
-      came back by themselves, in one round or two. The cause remains, and the U28D590
-      runs at 1920x1080.
+      came back by themselves, in one round or two. The cause remains.
 
 - [ ] Delete `shared/unchecked_requests.py` once qtile stops calling `UnmapWindowUnchecked`
     - (2026-12-27) `python-xcffib` 1.11.0 dropped the `__getattr__` that answered every

@@ -12,9 +12,9 @@ where `localectl` has not been given one, the keyboard (`setxkbmap`). `~/.xinitr
 `hosts/$HOSTNAME.sh` before anything else starts, and a machine without one keeps X's own
 defaults. Add a file for your machine, or none.
 
-A fragment is usually three lines. eridu's lays nothing out: X does that as it starts, from
-`xorg.conf.d/` below. It leaves a watcher running that lights the monitors again when the
-dock drops them, which it does whenever they wake. Its header has the details.
+A fragment is usually three lines. eridu's gives the larger of its two docked monitors
+2560x1440, which X does not start it in, and leaves a watcher running that lights both again
+when the dock drops them, which it does whenever they wake. Its header has the details.
 
 ## `xorg.conf.d/`
 
