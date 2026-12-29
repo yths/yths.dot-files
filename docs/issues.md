@@ -31,14 +31,24 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
       have X read them again: 21 minutes, then a second login. Before, a login with 35 such
       readings in 12 seconds lost the dock. One login each way, so not proof. Lit again in
       a running session they dropped within seconds, every time it was tried.
+    - (2026-12-29) three of the day's boots lost it before X or the login screen ran, and had
+      it back seconds later. A drop while X runs leaves both monitors black until X restarts.
     - (2026-12-29) not done: nothing keeps the monitors from blanking after 512 seconds or
       behind the lock, nothing lights them again after a drop or a replug, and the U28D590
       runs at 1920x1080. The script that did these is in the history, `hosts/eridu.sh`.
 
-- [ ] eridu's login screen shows only its background after a boot
-    - (2026-12-29) since the monitors are side by side. `systemctl restart lightdm` brings the
-      form up. LightDM's log has the form asking for the password in the failed start too, so
-      it runs and is not seen: covered by the page of another monitor, or not redrawn.
+- [ ] eridu's first X after a boot shows monitors the wrong part of the desktop
+    - (2026-12-29) the login form is then on none of them, though it runs, and the desktop is
+      wrong after login too. Ctrl+Alt+F3 and back puts it right.
+      `configuration/hardware/lightdm-redraw-docked.sh` does that once per boot: two boots,
+      both right. Switching before the greeter runs lost the pointer on two monitors.
+    - (2026-12-29) the cause is not known. `Option "Primary"` in `20-eridu-monitors.conf` has
+      X drive the monitors from other pipes than the boot splash did. Without it the form
+      shows, on the panel, but both docked monitors show the left one's picture, and the
+      dock's payload table (DPCD 0x2C0) has no slots for the S27B550 where the driver has
+      1-28. The splash and X use the same mode, so a change of mode is not what loses them.
+    - (2026-12-29) tried, and the dock dropped within seconds of X starting, once each:
+      TearFree off, and having the console take over before X starts.
 
 - [ ] Delete `shared/unchecked_requests.py` once qtile stops calling `UnmapWindowUnchecked`
     - (2026-12-27) `python-xcffib` 1.11.0 dropped the `__getattr__` that answered every

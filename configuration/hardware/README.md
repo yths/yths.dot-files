@@ -30,6 +30,13 @@ outputs of one USB-C port, the one without the lightning symbol.
 every other keyboard keeps the machine's. A layout that belongs to a keyboard goes here; one
 that belongs to a machine goes in `hosts/`, or better, in `localectl set-x11-keymap`.
 
+## `lightdm-redraw-docked`
+
+A script and the LightDM setting that runs it, for eridu on its dock. After a boot the login
+form is on none of the monitors until something switches to a text console and back; the
+script does that once per boot, about ten seconds after the login screen appears. Wait for
+it before typing the password. The `.conf` says how to install both.
+
 ## `icc/`
 
 Display calibration profiles, one per panel, generated with `displaycal`. `install.py`
