@@ -119,7 +119,7 @@ def parse_identities(listing: str) -> dict[str, str]:
 
 def detect_identities() -> dict[str, str]:
     try:
-        result = subprocess.run(["xrandr", "--prop"], capture_output=True, text=True, check=False)
+        result = subprocess.run(["xrandr", "--current", "--prop"], capture_output=True, text=True, check=False)
     except OSError:
         return {}
     return parse_identities(result.stdout)

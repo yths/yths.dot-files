@@ -104,6 +104,7 @@ import shared.hover_bar
 import shared.idle_guard
 import shared.launcher
 import shared.monitors
+import shared.quiet_outputs
 import shared.screens
 import shared.screenshot
 import shared.session
@@ -124,6 +125,9 @@ import widgets.vpn
 # Before anything else here: qtile 0.37.1 hides a window by a request name that xcffib 1.11
 # no longer answers, and it hides windows as soon as this file has been read.
 shared.unchecked_requests.restore()
+
+# And before qtile lists its screens, which would have X read every monitor again.
+shared.quiet_outputs.install()
 
 configuration: dict[str, Any]
 try:

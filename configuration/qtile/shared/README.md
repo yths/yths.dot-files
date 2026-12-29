@@ -29,6 +29,7 @@ Each module's docstring says what it is for and why it exists; this is the first
 - **level_chart** — A level over time with its change under it: the chart a desktop widget draws a measure as.
 - **measure** — Reading the values of a measurement: a number that may not be one, and a level on a ramp.
 - **monitors** — Detect connected monitors, and keep ``~/.config/config.json`` in step with them.
+- **quiet_outputs** — Have qtile read the monitors X knows of, without X asking every monitor again.
 - **screens** — Which group each monitor shows.
 - **screenshot** — The command line behind the screenshot keys: capture, save, copy, and say where it went.
 - **session** — Start the session's programs and the desktop widgets, each once, for LightDM and startx logins.
