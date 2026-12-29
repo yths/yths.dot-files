@@ -20,9 +20,13 @@ class FakeMonitor:
 
 
 @pytest.fixture(autouse=True)
-def identities(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
-    """The monitors' own names by output, in place of asking the X server: none, to begin with."""
+def identities(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """The monitors' own names by output, in place of asking the X server: none, to begin with.
+
+    And no scales chosen, whatever the machine the tests run on has.
+    """
     names: dict[str, str] = {}
+    monkeypatch.setattr(monitors, "SCALES_FILE", str(tmp_path / "scales.json"))
     monkeypatch.setattr(monitors.apply_icc, "detect_identities", lambda: names)
     return names
 
@@ -132,3 +136,34 @@ def test_without_the_file_the_reported_size_stands(
                         lambda: [FakeMonitor("DP-2-6", (2560, 1440), (607, 345), True)])
     identities["DP-2-6"] = "U28D590"
     assert monitors.detect()["DP-2-6"]["width_mm"] == 607
+
+
+def test_a_chosen_scale_is_kept_by_the_monitors_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, identities: dict[str, str]
+) -> None:
+    path = write(tmp_path / "config.json", configuration({}))
+    monkeypatch.setattr(monitors.shared.state, "CONFIGURATION_FILE_PATH", str(path))
+    monkeypatch.setattr(monitors.screeninfo, "get_monitors",
+                        lambda: [FakeMonitor("DP-2-5", (1920, 1080), (598, 336), True),
+                                 FakeMonitor("eDP-1", (1920, 1080), (309, 174))])
+    identities.update({"DP-2-5": "S27B550", "eDP-1": "LGD0521"})
+    assert monitors.rescale("DP-2-5", 0.05) is True
+    assert monitors.rescale("DP-2-5", 0.05) is True
+    assert json.loads(Path(monitors.SCALES_FILE).read_text()) == {"S27B550": 1.1}
+    recorded = json.loads(path.read_text())["monitors"]
+    assert recorded["DP-2-5"]["scaling_factor"] == pytest.approx(0.82 * 1.1)
+    assert recorded["eDP-1"]["scaling_factor"] == pytest.approx(1.58)
+
+    # On another output it is the same monitor.
+    identities.clear()
+    identities.update({"HDMI-1": "S27B550"})
+    monkeypatch.setattr(monitors.screeninfo, "get_monitors",
+                        lambda: [FakeMonitor("HDMI-1", (1920, 1080), (598, 336), True)])
+    assert monitors.detect()["HDMI-1"]["scale"] == 1.1
+
+
+def test_a_scale_stops_at_its_limits_and_needs_a_name(identities: dict[str, str]) -> None:
+    write(Path(monitors.SCALES_FILE), {"U28D590": monitors.SCALES[1]})
+    identities["DP-2-6"] = "U28D590"
+    assert monitors.rescale("DP-2-6", 0.05) is False
+    assert monitors.rescale("DP-9", 0.05) is False

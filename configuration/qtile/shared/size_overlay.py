@@ -10,7 +10,9 @@ card held against the rectangle shows whether it is telling the truth.
 It is a program of its own, ``python -m shared.size_overlay SCREENS``, so that nothing it does
 can take the bar down. ``command`` builds the line and the key in ``config.py`` runs it. Run
 while it is showing, it takes the overlay away: whoever shows it owns a selection, and a
-second one clears that and leaves. It also goes when the monitors change, because its
+second one clears that and leaves. With ``--again`` it is the other way round: an overlay
+that is showing is replaced, for sizes that have just changed, and none is put up where
+there was none. It also goes when the monitors change, because its
 millimetres were the old ones'. The pointer passes through its windows.
 """
 
@@ -64,6 +66,8 @@ class Screen:
     bars: Sequence[int]
     gaps: Sequence[int]
     font: int
+    #: How much larger than life things are on it, by choice.
+    scale: float = 1.0
 
     def across(self, mm: float) -> int:
         """``mm`` from left to right, in pixels."""
@@ -80,10 +84,13 @@ class Screen:
         return pixels * self.height_mm / self.height
 
 
-def command(screens: Sequence[Screen]) -> list[str]:
-    """The command line that shows the overlay for ``screens``, or takes it away."""
+def command(screens: Sequence[Screen], *, again: bool = False) -> list[str]:
+    """The command line that shows the overlay for ``screens``, or takes it away.
+
+    With ``again`` it brings one that is showing up to date, and otherwise does nothing.
+    """
     described = json.dumps([dataclasses.asdict(screen) for screen in screens])
-    return [sys.executable, "-m", "shared.size_overlay", described]
+    return [sys.executable, "-m", "shared.size_overlay", described, *(["--again"] if again else [])]
 
 
 def rows(screen: Screen, program_dpi: float | None) -> list[tuple[str, str, str]]:
@@ -213,7 +220,8 @@ class Pen:
         dpi = screen.width / screen.width_mm * 25.4
         y = screen.down(LINE)
         ctx.move_to(screen.across(3), y)
-        ctx.show_text(f"{screen.name}  {screen.width_mm:.0f} × {screen.height_mm:.0f} mm  {dpi:.0f} dpi")
+        size = f"{screen.width_mm:.0f} × {screen.height_mm:.0f} mm"
+        ctx.show_text(f"{screen.name}  {size}  {dpi:.0f} dpi  {screen.scale:.0%}")
         ctx.set_source_rgb(*self.ink.text)
         for name, pixels, mm in rows(screen, self.dpi):
             y += screen.down(LINE)
@@ -274,11 +282,11 @@ def take_away(conn: xcffib.Connection, selection: int) -> bool:
     return True
 
 
-def main(described: str) -> None:
+def main(described: str, *, again: bool) -> None:
     screens = [Screen(**screen) for screen in json.loads(described)]
     conn = xcffib.connect()
     selection = intern_atom(conn, SHOWN)
-    if take_away(conn, selection) or not screens:
+    if take_away(conn, selection) != again or not screens:
         conn.disconnect()
         return
 
@@ -317,4 +325,4 @@ def main(described: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], again="--again" in sys.argv[2:])

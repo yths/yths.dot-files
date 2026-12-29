@@ -97,7 +97,7 @@ When `audio_mode` is `"automatic"`, the audio widget follows the default PipeWir
 
 ## `monitors` Subfields
 
-One key per output (e.g. `HDMI-0`, `eDP-1`). Values mirror what `screeninfo` exposes plus a derived `scaling_factor` (`diagonal_dpi / 100`, capped to two decimals). Used by qtile to size bar fonts per monitor.
+One key per output (e.g. `HDMI-0`, `eDP-1`). Values mirror what `screeninfo` exposes plus a derived `scaling_factor` (`diagonal_dpi / 100`, times `scale`). `scale` is how much larger than life things are to be on that monitor: `Super + Up` and `Super + Down` change it for the focused screen, and it is kept by the monitor's own name in `~/.config/monitor-scales.json`, which no install touches. A monitor that reports a wrong size is corrected from [`configuration/hardware/sizes.json`](../configuration/hardware/README.md#sizesjson). Used by qtile to size the bars, their text and the window gaps per monitor.
 
 ## Backup Behaviour
 

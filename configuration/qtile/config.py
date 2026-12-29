@@ -219,9 +219,8 @@ def take_screenshot(qtile: Any, kind: str) -> None:
     ))
 
 
-@lazy.function
-def toggle_size_overlay(qtile: Any) -> None:
-    """Draw rulers and the sizes in millimetres over every screen, or stop; see ``shared.size_overlay``."""
+def run_size_overlay(qtile: Any, again: bool = False) -> None:
+    """Run ``shared.size_overlay`` with what is on the screens now."""
     screens = []
     for screen in qtile.screens:
         output = screen.output.port if screen.output else None
@@ -240,8 +239,29 @@ def toggle_size_overlay(qtile: Any) -> None:
             bars=(top, screen.width - screen.dwidth - left, screen.height - screen.dheight - top, left),
             gaps=window_gaps(output),
             font=font_units(output),
+            scale=monitor.get("scale", 1.0),
         ))
-    subprocess.Popen(shared.size_overlay.command(screens), cwd=os.path.dirname(os.path.realpath(__file__)))
+    subprocess.Popen(
+        shared.size_overlay.command(screens, again=again),
+        cwd=os.path.dirname(os.path.realpath(__file__)),
+    )
+
+
+@lazy.function
+def toggle_size_overlay(qtile: Any) -> None:
+    """Draw rulers and the sizes in millimetres over every screen, or stop."""
+    run_size_overlay(qtile)
+
+
+@lazy.function
+def rescale_screen(qtile: Any, step: float) -> None:
+    """Make the bars, their text and the window gaps on the focused screen larger by ``step``."""
+    output = qtile.current_screen.output.port if qtile.current_screen.output else None
+    if output is None or not shared.monitors.rescale(output, step):
+        return
+    qtile.reload_config()
+    # The reload ran this file again in the same namespace, so these are the new sizes.
+    run_size_overlay(qtile, again=True)
 
 
 @lazy.function
@@ -403,6 +423,14 @@ keys = [
     Key(
         [mod], "m", toggle_size_overlay(),
         desc="Measure the screens: rulers and the sizes of bars, gaps and text in mm; again to stop",
+    ),
+    Key(
+        [mod], "Up", rescale_screen(0.05),
+        desc="Make the bars, their text and the window gaps on the focused screen 5% larger",
+    ),
+    Key(
+        [mod], "Down", rescale_screen(-0.05),
+        desc="Make the bars, their text and the window gaps on the focused screen 5% smaller",
     ),
     # With mod: a bare F1 is help and a bare F2 is rename in most applications, and a key
     # the window manager takes never reaches them.
