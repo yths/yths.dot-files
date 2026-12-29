@@ -65,6 +65,15 @@ touch ~/.config/icc/disabled               # run uncalibrated
 Replace these with your own profiles, or ignore them: an uncalibrated display changes
 nothing except how faithfully the palettes render.
 
+## `sizes.json`
+
+The real width and height in millimetres of monitors that report a wrong size, by the
+monitor's own name, as in `icc/displays.json`. Every size on the desktop is scaled from
+these. To check a monitor, press Super+m and hold a bank card against the rectangle: if it
+is off, enter the size of the picture, measured or from the data sheet. The U28D590 is here because
+it reports 607 mm in its 2560x1440 mode and is 620. qtile picks an edit up the next time the
+monitors change, or after `./install.py`.
+
 ## `backlight.json`
 
 The raw backlight level each machine's panel was calibrated at -- the value that measured

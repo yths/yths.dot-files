@@ -9,20 +9,45 @@ Lives here rather than in ``helper/`` because qtile has to reach it on a hotplug
 from the other side, the way ``helper/preview_audio.py`` reaches ``shared.spectrum``.
 """
 
+import json
+import os
 from typing import Any
 
+import apply_icc
 import screeninfo
 import shared.state
 
 MILLIMETRES_PER_INCH = 25.4
 
+#: The sizes of monitors that report a wrong one; see configuration/hardware/README.md.
+SIZES_FILE = os.path.join(apply_icc.REPOSITORY_ROOT, "configuration", "hardware", "sizes.json")
 
-def _monitor(monitor: screeninfo.Monitor) -> dict[str, Any]:
+
+def measured_sizes() -> dict[str, tuple[float, float]]:
+    """Width and height in millimetres of the connected monitors ``SIZES_FILE`` names, by output.
+
+    A monitor is found by its own name, as its colour profile is. Empty where the file or the
+    names cannot be read: the size a monitor reports is close enough to go on with.
+    """
+    try:
+        with open(SIZES_FILE, encoding="utf-8") as handle:
+            sizes = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return {
+        output: (sizes[identity][0], sizes[identity][1])
+        for output, identity in apply_icc.detect_identities().items()
+        if identity in sizes
+    }
+
+
+def _monitor(monitor: screeninfo.Monitor, size: tuple[float, float] | None = None) -> dict[str, Any]:
     """One monitor's geometry, in the shape config.json records.
 
-    For a monitor that reports its physical size; ``detect`` passes no other.
+    ``size`` is its measured size, where the one it reports is wrong. For a monitor that
+    reports one at all; ``detect`` passes no other.
     """
-    width_mm, height_mm = monitor.width_mm or 0, monitor.height_mm or 0
+    width_mm, height_mm = size or (monitor.width_mm or 0, monitor.height_mm or 0)
     diagonal = (monitor.width**2 + monitor.height**2) ** 0.5
     diagonal_mm = (width_mm**2 + height_mm**2) ** 0.5
     diagonal_dpi = round(diagonal / diagonal_mm * MILLIMETRES_PER_INCH)
@@ -48,8 +73,9 @@ def detect() -> dict[str, dict[str, Any]]:
         monitors = screeninfo.get_monitors()
     except (screeninfo.ScreenInfoError, OSError):
         return {}
+    sizes = measured_sizes()
     return {
-        monitor.name: _monitor(monitor)
+        monitor.name: _monitor(monitor, sizes.get(monitor.name))
         for monitor in monitors
         if monitor.name and monitor.width_mm and monitor.height_mm
     }

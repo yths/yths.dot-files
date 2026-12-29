@@ -19,6 +19,14 @@ class FakeMonitor:
         self.width_mm, self.height_mm = millimetres
 
 
+@pytest.fixture(autouse=True)
+def identities(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """The monitors' own names by output, in place of asking the X server: none, to begin with."""
+    names: dict[str, str] = {}
+    monkeypatch.setattr(monitors.apply_icc, "detect_identities", lambda: names)
+    return names
+
+
 def configuration(monitors_block: dict[str, Any]) -> dict[str, Any]:
     return {"name": "default", "state": {"theme": "dark"}, "monitors": monitors_block}
 
@@ -98,3 +106,29 @@ def test_refresh_leaves_the_rest_of_the_configuration_alone(
     written = shared.state.read_state(str(path))
     assert written["name"] == "default"
     assert written["state"]["theme"] == "dark"
+
+
+# The U28D590 says 607 mm in its 2560x1440 mode and is 620: a bank card drawn 85.6 mm wide
+# measured 88 on the glass.
+def test_a_measured_size_replaces_the_reported_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, identities: dict[str, str]
+) -> None:
+    monkeypatch.setattr(monitors, "SIZES_FILE", str(write(tmp_path / "sizes.json", {"U28D590": [620, 349]})))
+    monkeypatch.setattr(monitors.screeninfo, "get_monitors",
+                        lambda: [FakeMonitor("DP-2-6", (2560, 1440), (607, 345), True),
+                                 FakeMonitor("eDP-1", (1920, 1080), (309, 174))])
+    identities.update({"DP-2-6": "U28D590", "eDP-1": "LGD0521"})
+    detected = monitors.detect()
+    assert (detected["DP-2-6"]["width_mm"], detected["DP-2-6"]["height_mm"]) == (620, 349)
+    assert detected["DP-2-6"]["scaling_factor"] == pytest.approx(1.05)
+    assert detected["eDP-1"]["width_mm"] == 309
+
+
+def test_without_the_file_the_reported_size_stands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, identities: dict[str, str]
+) -> None:
+    monkeypatch.setattr(monitors, "SIZES_FILE", str(tmp_path / "absent.json"))
+    monkeypatch.setattr(monitors.screeninfo, "get_monitors",
+                        lambda: [FakeMonitor("DP-2-6", (2560, 1440), (607, 345), True)])
+    identities["DP-2-6"] = "U28D590"
+    assert monitors.detect()["DP-2-6"]["width_mm"] == 607
