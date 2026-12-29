@@ -25,10 +25,20 @@ Open work only. An item is deleted when it is done; the commit that closes it sa
 
 - [ ] The dock drops its link, and nothing says why
     - (2026-12-05) eridu's DockCase dock lost and regained its DisplayPort link repeatedly:
-      ninety-five reloads of qtile in one morning. The watcher now recovers and writes what
-      it tried to the journal (`journalctl -t eridu-monitors`), and a reload that fails
-      halfway is tried again, so the desktop survives it. The cause is still unknown: outputs
-      X kept lit after their monitor had gone fit what was seen, and that is not proof.
+      ninety-five reloads of qtile in one morning.
+    - (2026-12-29) both monitors hold when X starts them at 60 Hz and side by side
+      (`configuration/hardware/xorg.conf.d/20-eridu-monitors.conf`) and the session does not
+      have X read them again: 21 minutes, then a second login. Before, a login with 35 such
+      readings in 12 seconds lost the dock. One login each way, so not proof. Lit again in
+      a running session they dropped within seconds, every time it was tried.
+    - (2026-12-29) not done: nothing keeps the monitors from blanking after 512 seconds or
+      behind the lock, nothing lights them again after a drop or a replug, and the U28D590
+      runs at 1920x1080. The script that did these is in the history, `hosts/eridu.sh`.
+
+- [ ] eridu's login screen shows only its background after a boot
+    - (2026-12-29) since the monitors are side by side. `systemctl restart lightdm` brings the
+      form up. LightDM's log has the form asking for the password in the failed start too, so
+      it runs and is not seen: covered by the page of another monitor, or not redrawn.
 
 - [ ] Delete `shared/unchecked_requests.py` once qtile stops calling `UnmapWindowUnchecked`
     - (2026-12-27) `python-xcffib` 1.11.0 dropped the `__getattr__` that answered every

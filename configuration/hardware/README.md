@@ -12,19 +12,19 @@ where `localectl` has not been given one, the keyboard (`setxkbmap`). `~/.xinitr
 `hosts/$HOSTNAME.sh` before anything else starts, and a machine without one keeps X's own
 defaults. Add a file for your machine, or none.
 
-A fragment is usually three lines. `eridu.sh` is not: its dock's link is too narrow for
-the two monitors' own modes and resets when they wake, so it defines modes that fit, keeps
-the monitors from being powered down while the dock is connected — the screen still locks,
-lit and black; see [`../lock/README.md`](../lock/README.md) — and leaves a watcher running
-for the session that brings the monitors back. The file explains all three, and can be run
-by hand: `sh configuration/hardware/hosts/eridu.sh`. What the watcher
-tried, and what `xrandr` answered, is in the journal: `journalctl -t eridu-monitors`.
+A fragment is usually three lines. eridu has none: its monitors hang off a dock that drops
+them when they are lit again in a running session, so X lays them out as it starts, from
+`xorg.conf.d/` below.
 
 ## `xorg.conf.d/`
 
 Fragments for `/etc/X11/xorg.conf.d/`, which X reads when it starts. Each says in its own
 header what it is for and how to install it; none is installed by `install.py`, since the
 directory is root's.
+
+`20-eridu-monitors.conf` starts eridu's two docked monitors at 60 Hz and side by side, with
+the panel to their right. Its header says why that cannot wait for the login. It names the
+outputs of one USB-C port, the one without the lightning symbol.
 
 `30-keychron-q1-he.conf` gives one bluetooth keyboard the US international layout while
 every other keyboard keeps the machine's. A layout that belongs to a keyboard goes here; one
