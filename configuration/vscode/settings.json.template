@@ -6,5 +6,12 @@
     "claudeCode.preferredLocation": "panel",
     "claudeCode.hideOnboarding": true,
     "window.titleBarStyle": "native",
-    "window.menuStyle": "custom"
+    "window.menuStyle": "custom",
+    "dev.containers.gitCredentialHelperConfigLocation": "none",
+    "dev.containers.dockerCredentialHelper": false,
+    "dev.containers.forwardWSLServices": false,
+    "dev.containers.githubCLILoginWithToken": false,
+    "dev.containers.cacheVolume": false,
+    "dev.containers.stateVolume.enabled": false,
+    "dev.containers.mountWaylandSocket": false
 }
